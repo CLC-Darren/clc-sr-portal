@@ -83,10 +83,10 @@
 
         // Special events pills (all >= 16px)
         const eventsHtml = eventsList.length > 0
-          ? `<div class="pt-2.5 flex flex-wrap gap-2">
+          ? `<div class="flex flex-wrap gap-1.5">
               ${eventsList.map(ev => {
                 const cCfg = EVENT_COLORS[ev.color] || EVENT_COLORS.red;
-                return `<span class="text-[16px] font-bold px-3 py-1 rounded-xl ${cCfg.badgeBg}">${escapeHtml(ev.text)}</span>`;
+                return `<span class="text-[14px] font-bold px-2 py-0.5 rounded-lg ${cCfg.badgeBg}">${escapeHtml(ev.text)}</span>`;
               }).join('')}
             </div>`
           : '';
@@ -96,26 +96,24 @@
         const rolesHtml = roleBlocks.length > 0
           ? roleBlocks.map(block => {
               const peopleHtml = block.items.map((it, idx) => {
-                if (it.bento) return `<span class="inline-flex items-center ml-1.5 text-[12px] font-black px-1.5 py-0.5 rounded-md bg-[#FFF1E0] text-[#C2410C] border border-[#FDBA74]">訂便當</span>`;
-                const trailingComma = idx < block.items.length - 1 && !block.items[idx + 1].bento
-                  ? '<span class="text-[17px] text-[#9BBF9F] mr-1.5">、</span>'
-                  : '';
+                if (it.bento) return `<span class="inline-flex items-center text-[12px] font-black px-1.5 py-0.5 rounded-md bg-[#FFF1E0] text-[#C2410C] border border-[#FDBA74]">訂便當</span>`;
+                // 精簡版（2026-11-30）：名字之間用間距不用頓號；招待位置、接送車輛放在名字前面的小標
+                const trailingComma = '';
                 const tagBadge = it.tag
-                  ? `<span class="inline-block ml-1.5 px-2.5 py-0.5 rounded-lg bg-[#EEF6EE] text-[#2C5E34] border border-[#C5DEC8] text-[16px] font-bold">${escapeHtml(it.tag)}</span>`
+                  ? `<span class="mr-1 px-1.5 rounded bg-[#EEF6EE] text-[#4B7A53] text-[12px] font-bold leading-[18px] whitespace-nowrap">${escapeHtml(it.tag)}</span>`
                   : '';
                 if (it.isChanged) {
-                  return `<span class="inline-flex items-center flex-wrap"><span class="bg-[#E53E3E] text-white px-2.5 py-0.5 rounded-xl text-[17px] font-black">${escapeHtml(it.name)}・異動</span>${tagBadge}${trailingComma}</span>`;
+                  return `<span class="inline-flex items-center">${tagBadge}<span class="bg-[#E53E3E] text-white px-1.5 rounded-md text-[17px] font-black">${escapeHtml(it.name)}・異動</span></span>`;
                 }
-                return `<span class="inline-flex items-center flex-wrap"><span class="text-[18px] font-bold ${it.name === '讚美操' ? 'text-[#E0007F]' : it.name === '健康操' ? 'text-[#8E3FD6]' : 'text-[#1E3323]'}">${escapeHtml(it.name)}</span>${tagBadge}${trailingComma}</span>`;
+                return `<span class="inline-flex items-center">${tagBadge}<span class="text-[17px] font-bold ${it.name === '讚美操' ? 'text-[#E0007F]' : it.name === '健康操' ? 'text-[#8E3FD6]' : 'text-[#1E3323]'}">${escapeHtml(it.name)}</span></span>`;
               }).join('');
 
               return `
-                <div class="py-3.5 px-4 border-b border-[#EDF3EE] last:border-b-0 flex flex-col gap-1.5">
-                  <div class="flex items-center gap-2 text-[16px] font-black text-[#3D7A47]">
-                    <span>${block.icon}</span>
-                    <span>${block.label}</span>
+                <div class="py-2 px-4 flex items-start gap-2">
+                  <div class="shrink-0 min-w-[5.6em] pr-1 flex items-center gap-1 text-[14px] leading-[26px] font-black text-[#3D7A47] whitespace-nowrap">
+                    <span class="text-[13px]">${block.icon}</span><span>${block.label}</span>
                   </div>
-                  <div class="pl-7 leading-relaxed flex flex-wrap items-center gap-y-1">${peopleHtml}</div>
+                  <div class="min-w-0 flex-1 leading-[26px] flex flex-wrap items-center gap-x-3 gap-y-0.5">${peopleHtml}</div>
                 </div>
               `;
             }).join('')
@@ -123,10 +121,10 @@
 
         card.innerHTML = `
           <!-- Card Header: Date + Speaker + Topic + Events -->
-          <div class="p-5 bg-[#FCFDFB] border-b border-[#E3EDE4] space-y-2.5">
+          <div class="px-4 py-3 bg-[#FCFDFB] border-b border-[#E3EDE4] space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="text-[24px] font-black text-[#2C5E34] tracking-tight">${escapeHtml(week.date) || '日期未定'}</span>
-              <span class="text-[18px] font-black px-3.5 py-1 rounded-2xl border-2 ${spStyle.cls}">
+              <span class="text-[22px] font-black text-[#2C5E34] tracking-tight">${escapeHtml(week.date) || '日期未定'}</span>
+              <span class="text-[16px] font-black px-3 py-0.5 rounded-2xl border-2 ${spStyle.cls}">
                 ${escapeHtml(week.speaker) || '講員待定'}
               </span>
             </div>
@@ -135,26 +133,17 @@
           </div>
 
           <!-- Worship Songs Surface Card -->
-          <div class="bg-[#F2F7F2] px-5 py-3.5 border-b border-[#E3EDE4] space-y-2">
-            <div class="text-[16px] font-black text-[#2C5E34]">🎵 敬拜詩歌</div>
-            <div class="space-y-1.5">
-              <div class="flex items-baseline gap-2.5">
-                <span class="px-2.5 py-0.5 rounded-lg bg-[#FEF5DC] text-[#9A6700] border border-[#F4BD3E] font-black text-[16px] shrink-0">快歌</span>
-                <span class="text-[17px] font-bold text-[#1E3323]">${escapeHtml(week.songs.fast) || '—'}</span>
-              </div>
-              <div class="flex items-baseline gap-2.5">
-                <span class="px-2.5 py-0.5 rounded-lg bg-[#E6F4F6] text-[#1E5B70] border border-[#8BC3CB] font-black text-[16px] shrink-0">慢歌</span>
-                <span class="text-[17px] font-bold text-[#1E3323]">${escapeHtml(week.songs.slow1) || '—'}</span>
-              </div>
-              <div class="flex items-baseline gap-2.5">
-                <span class="px-2.5 py-0.5 rounded-lg bg-[#E6F4F6] text-[#1E5B70] border border-[#8BC3CB] font-black text-[16px] shrink-0">慢歌</span>
-                <span class="text-[17px] font-bold text-[#1E3323]">${escapeHtml(week.songs.slow2) || '—'}</span>
-              </div>
+          <div class="bg-[#F2F7F2] px-4 py-2 border-b border-[#E3EDE4] flex items-start gap-2">
+            <div class="shrink-0 w-[5.6em] text-[14px] leading-[26px] font-black text-[#2C5E34] whitespace-nowrap"><span class="text-[13px]">🎵</span> 詩歌</div>
+            <div class="min-w-0 flex-1 leading-[26px]">
+              <div class="flex items-baseline gap-2"><span class="px-1.5 rounded bg-[#FEF5DC] text-[#9A6700] font-black text-[12px] leading-[18px] shrink-0">快歌</span><span class="text-[16px] font-bold text-[#1E3323]">${escapeHtml(week.songs.fast) || '—'}</span></div>
+              <div class="flex items-baseline gap-2"><span class="px-1.5 rounded bg-[#E6F4F6] text-[#1E5B70] font-black text-[12px] leading-[18px] shrink-0">慢歌</span><span class="text-[16px] font-bold text-[#1E3323]">${escapeHtml(week.songs.slow1) || '—'}</span></div>
+              <div class="flex items-baseline gap-2"><span class="px-1.5 rounded bg-[#E6F4F6] text-[#1E5B70] font-black text-[12px] leading-[18px] shrink-0">慢歌</span><span class="text-[16px] font-bold text-[#1E3323]">${escapeHtml(week.songs.slow2) || '—'}</span></div>
             </div>
           </div>
 
           <!-- Grouped Ministry Roster Rows -->
-          <div class="divide-y divide-[#EDF3EE]">
+          <div class="divide-y divide-[#EDF3EE] py-1">
             ${rolesHtml}
           </div>
         `;
