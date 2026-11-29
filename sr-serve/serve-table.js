@@ -298,7 +298,7 @@
             tdVerticalRecLabel.dataset.gridCol = 11;
             tdVerticalRecLabel.dataset.isFixed = 'true';
             const vDividerClass = isMonthEnd ? 'month-divider-cell' : 'week-divider-cell';
-            tdVerticalRecLabel.className = `bg-[#EEF6EE] ${vDividerClass} text-[#2C5E34] font-bold text-[12px] text-center align-middle py-1 select-none cursor-pointer hover:bg-[#DCECDC] leading-none`;
+            tdVerticalRecLabel.className = `bg-[#EEF6EE] ${vDividerClass} text-[#2C5E34] font-bold text-[12px] text-center align-top py-1 select-none cursor-pointer hover:bg-[#DCECDC] leading-none`;
             attachGridCellEvents(tdVerticalRecLabel, displayIdx * 6, 11, false);
             tdVerticalRecLabel.innerHTML = `<div class="vertical-zh-single mx-auto">交誼廳接待</div>`;
             tr.appendChild(tdVerticalRecLabel);
@@ -316,7 +316,7 @@
             tdVerticalBpLabel.dataset.isFixed = 'true';
             const bpDividerClass = isMonthEnd ? 'month-divider-cell' : 'week-divider-cell';
             tdVerticalBpLabel.className = `bg-[#E6F4F6] ${bpDividerClass} text-[#23626E] font-bold text-[12px] text-center align-middle py-1 select-none cursor-pointer hover:bg-[#D3ECF0] leading-none`;
-            if (isRecHalf) tdVerticalBpLabel.className = tdVerticalBpLabel.className.replace(bpDividerClass, '').replace('bg-[#E6F4F6]', 'bg-[#EEF6EE]').replace('text-[#23626E]', 'text-[#2C5E34]').replace('hover:bg-[#D3ECF0]', 'hover:bg-[#DCECDC]');
+            if (isRecHalf) tdVerticalBpLabel.className = tdVerticalBpLabel.className.replace(bpDividerClass, '').replace('bg-[#E6F4F6]', 'bg-[#EEF6EE]').replace('text-[#23626E]', 'text-[#2C5E34]').replace('hover:bg-[#D3ECF0]', 'hover:bg-[#DCECDC]').replace('align-middle', 'align-top');
             attachGridCellEvents(tdVerticalBpLabel, displayIdx * 6 + r, 13, false);
             tdVerticalBpLabel.innerHTML = `<div class="vertical-zh-single mx-auto">${isRecHalf ? '交誼廳接待' : '量血壓'}</div>`;
             tr.appendChild(tdVerticalBpLabel);
