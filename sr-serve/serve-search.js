@@ -263,60 +263,15 @@
     searchForm.addEventListener('submit',event => { event.preventDefault(); runRosterSearch(); resizeRosterViewport(); });
     const voiceButton = document.getElementById('roster-voice-button');
     const voiceStatus = document.getElementById('roster-voice-status');
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let rosterVoice;
-
-    function rosterVoiceState(active, message = '') {
-      voiceButton.setAttribute('aria-pressed',String(active));
-      voiceButton.setAttribute('aria-label',active ? '停止語音輸入' : '語音輸入姓名');
-      voiceButton.title = active ? '停止語音輸入' : '語音輸入姓名';
-      voiceStatus.textContent = message;
-    }
-    function cancelRosterVoice() {
-      if (!rosterVoice) return;
-      const active = rosterVoice;
-      rosterVoice = null;
-      active.abort();
-      rosterVoiceState(false);
-    }
-    if (SpeechRecognition) {
-      voiceButton.hidden = false;
-      voiceButton.addEventListener('click',() => {
-        if (rosterVoice) { rosterVoice.stop(); return; }
-        try {
-          const recognition = new SpeechRecognition();
-          recognition.lang = 'zh-TW';
-          recognition.interimResults = true;
-          recognition.maxAlternatives = 1;
-          recognition.onresult = event => {
-            if (rosterVoice !== recognition) return;
-            const text = Array.from(event.results,result => result[0].transcript).join('')
-              .replace(/[。，,.！!？?\s]+$/u,'').trim();
-            if (!text) return;
-            searchName.value = text;
-            searchName.dispatchEvent(new Event('input',{bubbles:true}));
-          };
-          recognition.onerror = event => {
-            if (rosterVoice !== recognition) return;
-            rosterVoice = null;
-            const message = ['not-allowed','service-not-allowed'].includes(event.error)
-              ? '請允許瀏覽器使用麥克風，或直接輸入姓名。'
-              : event.error === 'no-speech' ? '沒有聽到聲音，請再按一次麥克風。'
-              : '語音輸入暫時無法使用，請直接輸入姓名。';
-            rosterVoiceState(false,message);
-          };
-          recognition.onend = () => {
-            if (rosterVoice !== recognition) return;
-            rosterVoice = null;
-            rosterVoiceState(false);
-          };
-          rosterVoice = recognition;
-          recognition.start();
-          rosterVoiceState(true,'聆聽中，請說出姓名。');
-        } catch (_) {
-          rosterVoice = null;
-          rosterVoiceState(false,'語音輸入暫時無法使用，請直接輸入姓名。');
-        }
-      });
-    }
+    // 語音輸入：共用 shared/search/voice-input.v1.js
+    const rosterVoice = window.CLCVoice && CLCVoice.attach({
+      button: voiceButton, input: searchName,
+      messages: { listening: '聆聽中，請說出姓名。', denied: '請允許瀏覽器使用麥克風，或直接輸入姓名。', noSpeech: '沒有聽到聲音，請再按一次麥克風。', failed: '語音輸入暫時無法使用，請直接輸入姓名。' },
+      onState: (active, message) => {
+        voiceButton.setAttribute('aria-label',active ? '停止語音輸入' : '語音輸入姓名');
+        voiceButton.title = active ? '停止語音輸入' : '語音輸入姓名';
+        voiceStatus.textContent = message;
+      }
+    });
+    function cancelRosterVoice() { if (rosterVoice) rosterVoice.cancel(); }
 
