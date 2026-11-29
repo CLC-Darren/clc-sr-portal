@@ -6,7 +6,6 @@
     const searchName = searchForm.elements.member;
     const suggestions = document.getElementById('roster-name-suggestions');
     Object.entries(SEARCH_ROLES).forEach(([value,text]) => searchRoles.add(new Option(text,value)));
-    const nameSoundCache = new Map();
     const SEARCH_VARIANTS = { 臺:'台',裏:'裡',峯:'峰',綫:'線',爲:'為' };
     const MATCH_LABELS = ['完全符合','開頭符合','文字包含','同音','近音','相關字'];
     let activeSuggestion = -1;
@@ -17,42 +16,25 @@
       return value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
         .replace(/[臺裏峯綫爲]/g,char => SEARCH_VARIANTS[char]);
     }
-    function nameSounds(value) {
-      if (!window.pinyinPro) return [];
-      if (nameSoundCache.has(value)) return nameSoundCache.get(value);
-      const sounds = window.pinyinPro.pinyin(value,{toneType:'none',type:'array',nonZh:'consecutive'});
-      nameSoundCache.set(value,sounds);
-      return sounds;
-    }
-    function nearSound(value) {
-      return value.replace(/^([zcs])h/,'$1').replace(/^l/,'n').replace(/^fu/,'hu')
-        .replace(/ing$/,'in').replace(/eng$/,'en');
-    }
-    function syllableContains(query, name) {
-      return query.length >= 2 && name.some((_,index) => query.every((syllable,offset) => name[index+offset] === syllable));
-    }
-    function differsOnce(a,b) {
-      if (Math.abs(a.length-b.length) > 1) return false;
-      if (a.length > b.length) return differsOnce(b,a);
-      let i = 0;
-      while (i < a.length && a[i] === b[i]) i++;
-      return a.slice(i+(a.length === b.length ? 1 : 0)).join('') === b.slice(i+1).join('');
-    }
+    // 姓名比對：共用 shared/search/fuzzy-search.v1.js（拼音用 pinyin-pro）；回傳等級 0–5（對應 MATCH_LABELS），不像＝Infinity
+    const NAME_LEVEL = { exact:0, prefix:1, contains:2, sound:3, accent:4, similar:5 };
+    const nameFuzzy = window.CLCFuzzy && CLCFuzzy.create({
+      pinyin: text => window.pinyinPro ? window.pinyinPro.pinyin(text,{toneType:'none',type:'array'}) : []
+    });
+    const nameMatchCache = new Map();
     function nameScore(term, name) {
       const query = nameKey(term), known = nameKey(name);
       if (!query) return Infinity;
       if (known === query) return 0;
       if (known.startsWith(query)) return 1;
       if (known.includes(query)) return 2;
-      if (query.length < 2) return Infinity;
-      const left = nameSounds(query), right = nameSounds(known);
-      if (syllableContains(left,right)) return 3;
-      if (syllableContains(left.map(nearSound),right.map(nearSound))) return 4;
-      const queryChars = [...new Set(query)];
-      const shared = queryChars.filter(char => known.includes(char)).length;
-      if ((query.length >= 3 && differsOnce([...query],[...known])) ||
-          (queryChars.length >= 2 && known.length >= 3 && shared >= 2 && shared/queryChars.length >= 2/3)) return 5;
-      return Infinity;
+      if (query.length < 2 || !nameFuzzy) return Infinity;
+      const key = query+'\u0001'+known;
+      if (nameMatchCache.has(key)) return nameMatchCache.get(key);
+      const m = nameFuzzy.match(query,known);
+      const level = m.score >= 150 && m.kind in NAME_LEVEL ? NAME_LEVEL[m.kind] : Infinity;
+      nameMatchCache.set(key,level);
+      return level;
     }
 
     const searchMonthsContainer = document.getElementById('roster-search-months');
