@@ -1,21 +1,26 @@
 // CLC SR 全站設定：畫面用 LF 共用後台（shared/admin/admin.v1.js），這裡只寫設定與資料讀寫。
 // Superuser（header.js 的 ADMIN_WHITELIST）與 Admin 可以改；Viewer 唯讀；牧區／小組長（leader）不能進來。
-// 審核功能尚未串接：notifyReview 欄位先保留（只有 Admin、Superuser 可以開）。
+// 會員（member）：用小組邀請連結申請、在「待審核」核准（js/admin-join-requests.js）。notifyReview 先保留（Email 通知尚未串接）。
 (function () {
   'use strict';
   const SUPERUSERS = (window.ADMIN_WHITELIST || []).map(x => String(x).trim().toLowerCase());
   const db = window.db, now = () => firebase.firestore.FieldValue.serverTimestamp();
   const users = () => db.collection('admin_users'), names = () => db.collection('admin_user_names');
-  let groups = [], districts = [], watching = false;
+  let groups = [], districts = [], watching = false, me = { email: '', role: '', active: false }, gotGroups;
+  const groupsReady = new Promise(r => { gotGroups = r; });
   const pickable = () => groups.filter(g => !(window.SR && SR.isStaffGroup(g)));
   const scope = d => ({ leadDistricts: d.leadDistricts || [], leadGroups: d.leadGroups || [], scopeGroups: SR.computeScope(d.leadDistricts || [], d.leadGroups || [], groups) });
   function watch() {
     if (watching || !window.SR) return; watching = true;
     const fail = e => console.warn('讀取牧區／小組失敗', e);
-    SR.watchGroups(list => { groups = list; }, fail);
+    SR.watchGroups(list => { groups = list; gotGroups(); }, e => { gotGroups(); fail(e); });
     SR.watchDistricts(list => { districts = list; }, fail);
   }
 
+  const join = SRJoin.categories({
+    db, groups: () => groups, districts: () => districts, me: () => me, scope,
+    ready: () => { watch(); return Promise.race([groupsReady, new Promise(r => setTimeout(r, 4000))]); }
+  });
   const ui = LFAdmin.mount(document.getElementById('clcAdmin'), {
     brand: 'DX', title: '全站設定', backHref: 'index.html', underHeader: true, themeToggle: false,
     categories: [{
@@ -24,6 +29,7 @@
       superusers: SUPERUSERS,
       roles: [
         { value: 'admin', label: '管理員（可編輯全部）', short: '管理員' },
+        { value: 'member', label: '會員（可看需要登入的內容）', short: '會員' },
         { value: 'viewer', label: '檢視者（全站唯讀）', short: '檢視者' },
         { value: 'leader', label: '牧區／小組長（只看自己負責的）', short: '牧區／小組長' }
       ],
@@ -37,7 +43,7 @@
         const [u, n] = await Promise.all([users().get(), names().get().catch(() => null)]);
         const nm = new Map(n ? n.docs.map(d => [d.id, d.data().name]) : []);
         const byEmail = new Map(u.docs.map(d => [d.id.trim().toLowerCase(), d.data() || {}]));
-        const list = [...byEmail].map(([email, d]) => Object.assign({ email }, d, { name: nm.get(email) || '', role: ['admin', 'viewer', 'leader'].includes(d.role) ? d.role : 'admin', notifyReview: d.notifyReview === true }));
+        const list = [...byEmail].map(([email, d]) => Object.assign({ email }, d, { name: nm.get(email) || '', role: ['admin', 'member', 'viewer', 'leader'].includes(d.role) ? d.role : 'admin', notifyReview: d.notifyReview === true }));
         SUPERUSERS.forEach(e => { if (!byEmail.has(e)) list.push({ email: e, name: nm.get(e) || '', notifyReview: false }); });
         return list;
       },
@@ -65,13 +71,14 @@
       },
       async remove(email) { const b = db.batch(); b.delete(users().doc(email)); b.delete(names().doc(email)); await b.commit(); },
       forceLogout: email => users().doc(email).update({ forceLogoutAt: now(), updatedAt: now() })
-    }]
+    }].concat(join.list)
   });
 
   if (!window.auth) return ui.setAccess(false, '登入服務尚未載入，請重新整理。');
   window.auth.onAuthStateChanged(async u => {
     const role = u ? await window.clcGetAdminRole(u) : null;
-    if (role === 'admin' || role === 'viewer') return ui.setAccess(true, '', { readOnly: role !== 'admin' });
+    me = { email: u ? u.email.toLowerCase() : '', role, active: true };
+    if (role === 'admin' || role === 'viewer') { ui.setAccess(true, '', { readOnly: role !== 'admin' }); if (role === 'admin') join.attach(ui); return; }
     ui.setAccess(false, role === 'leader' ? '權限管理只有管理員和檢視者可以查看。' : '請先從右上角使用已授權的 Google 管理員帳號登入。');
   });
 })();

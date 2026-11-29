@@ -1,6 +1,6 @@
 /* SR Serve：權限與存檔（關鍵：canEditCol／leaderCols／splitParts／mergeParts／rosterStore；只搬不改）（從 index.html 拆出；一般 <script>，頂層 const/let/function 是全域，載入順序不能換） */
     // 權限：Admin／Superuser 隨時可改全部；設定頁指定的 leader 在可編輯時間內只能改自己的欄位；其他人唯讀。
-    const SERVE_VIEW_MIN = 'public'; // 門檻：public＝訪客可看（以後要改會員以上，改這一行）
+    const SERVE_VIEW_MIN = 'public'; // 沒用到了：門檻改在首頁 App 櫃設定「誰看得到」（minRole，shared/auth/app-gate.v1.js 擋）
     const SERVE_COLS = Object.fromEntries(Object.entries(SEARCH_ROLES).filter(([k]) => k !== 'speaker'));
     const TAG_COL = { usherTags: 'usher', shuttleCars: 'shuttle' };
     let rosterConfig = {};

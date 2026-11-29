@@ -413,6 +413,23 @@ window.clcGetAdminRole = async function(user) {
   } catch(err) { console.warn('管理員權限讀取失敗', err); return null; }
 };
 
+// 登入者在本站的資料（admin_users＋email；沒登入＝null），App 櫃 minRole 與門口檢查用（shared/auth/app-gate.v1.js）
+window.clcSiteUser = null;
+const clcGateReady = new Promise(done => {
+  let n = 0;
+  ['roles.v1.js?v=2', 'app-gate.v1.js?v=1'].forEach((f, i, all) => {
+    const s = document.createElement('script'); s.async = false; s.src = 'https://clc-dx04.pages.dev/shared/auth/' + f;
+    s.onload = s.onerror = () => { if (++n === all.length) done(); };
+    document.head.appendChild(s);
+  });
+});
+function clcSetSiteUser(me) {
+  window.clcSiteUser = me;
+  clcGateReady.then(() => {
+    window.dispatchEvent(new CustomEvent('clc-site-user', { detail: me }));
+    if (window.CLCAppGate) window.CLCAppGate.run({ db: window.db, me: window.clcGuestView ? null : me });
+  });
+}
 let clcAdminPermissionUnsubscribe = null;
 if (window.auth) window.auth.onAuthStateChanged(user => {
   if (clcAdminPermissionUnsubscribe) {
@@ -422,6 +439,7 @@ if (window.auth) window.auth.onAuthStateChanged(user => {
   // 驗證過程先關閉操作權限，但不要發出暫時「未授權」事件讓後台誤跳轉。
   applyAdminState(false, '', false);
   if (!user || !user.email || !user.emailVerified) {
+    clcSetSiteUser(null);
     applyAdminState(false, '');
     return;
   }
@@ -443,6 +461,7 @@ if (window.auth) window.auth.onAuthStateChanged(user => {
   let nameChecked = false;
   if (window.ADMIN_WHITELIST.includes(email)) {
     void fillGoogleName();
+    clcSetSiteUser({ email });
     applyAdminState(true, email);
     return;
   }
@@ -450,12 +469,13 @@ if (window.auth) window.auth.onAuthStateChanged(user => {
   clcAdminPermissionUnsubscribe = window.db.collection('admin_users').doc(email).onSnapshot(snap => {
     if (window.auth.currentUser?.uid !== user.uid) return;
     const data = snap.exists ? snap.data() : null;
+    clcSetSiteUser(Object.assign({}, data && (!data.email || data.email === email) ? data : {}, { email }));
     const allowed = !!(data && ['admin', 'viewer', 'leader'].includes(data.role) && data.active !== false && (!data.email || data.email === email));
     if (allowed && !nameChecked && !snap.metadata.fromCache) { nameChecked = true; void fillGoogleName(); }
     applyAdminState(allowed, allowed ? email : '', true, allowed && data.role === 'viewer', allowed && data.role !== 'admin' ? clcLeadInfo(data) : null);
   }, err => {
     console.warn('無法驗證管理員權限：', err);
-    if (window.auth.currentUser?.uid === user.uid) applyAdminState(false, '');
+    if (window.auth.currentUser?.uid === user.uid) { clcSetSiteUser({ email }); applyAdminState(false, ''); }
   });
 }, err => {
   console.error('SR Firebase 登入狀態錯誤:', err);
@@ -562,9 +582,16 @@ async function triggerAdminLogin() {
       const who = result.user.displayName || email;
       alert(loginRole === 'leader' ? `歡迎，${who}！可以查看與編輯你負責的小組。` : loginRole === 'viewer' ? `歡迎，${who}！目前為唯讀檢視權限。` : `歡迎回來，管理員 ${who}！`);
     } else {
+      // 會員（member）：保持登入，只是不能進後台；其他人看申請狀態（規格〈02〉5-3）
+      const [m, r] = await Promise.all([
+        window.db.collection('admin_users').doc(email).get().catch(() => null),
+        window.db.collection('access_requests').doc(email).get().catch(() => null)
+      ]);
+      const md = m && m.exists ? m.data() : null;
+      if (md && md.role === 'member' && md.active !== false) { alert(`歡迎，${result.user.displayName || email}！`); return; }
       await window.auth.signOut();
       applyAdminState(false, "");
-      alert(`帳號【${email}】還沒有權限，請聯絡管理員。`);
+      alert(r && r.exists && r.data().status === 'pending' ? '審核中，請等候確認。' : `帳號【${email}】還沒有加入，請聯絡你的小組長，用小組的邀請連結加入。`);
     }
   } catch (error) {
     console.error("登入錯誤:", error);

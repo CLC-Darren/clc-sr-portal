@@ -78,7 +78,7 @@
     .ha-dialog h3 { margin:0; font-size:18px; font-weight:800; }
     .ha-dialog label { display:flex; flex-direction:column; gap:6px; font-size:13px; font-weight:700; color:#64748b; }
     .dark .ha-dialog label { color:#8A92A6; }
-    .ha-dialog input, .ha-dialog textarea { height:44px; padding:0 14px; border-radius:12px; font-size:15px; background:#f1f5f9; border:1px solid #e2e8f0; color:inherit; outline:none; }
+    .ha-dialog input, .ha-dialog textarea, .ha-dialog select { height:44px; padding:0 14px; border-radius:12px; font-size:15px; background:#f1f5f9; border:1px solid #e2e8f0; color:inherit; outline:none; }
     .ha-dialog textarea { height:auto; padding:8px 14px; resize:vertical; }
     .dark .ha-dialog :is(input, textarea) { background:rgba(255,255,255,.04); border-color:rgba(255,255,255,.1); }
     .ha-dialog :is(input, textarea):focus { border-color:#007E8A; }
@@ -193,7 +193,8 @@
   const slots = window.clcSlotGrid(grid, {
     minSlots: MIN_SLOTS, cellClass: 'ha-cell', emptyClass: 'ha-slot', removeClass: 'ha-remove',
     canEdit: isAdmin,
-    getItems: () => apps,
+    // App 櫃門檻 minRole：Superuser 看全部（編輯用）；其他人只看夠格的（shared/auth/app-gate.v1.js 還沒載入時先藏有門檻的）
+    getItems: () => isAdmin() ? apps : apps.filter(a => !a.minRole || a.minRole === 'public' || (window.CLCAppGate && CLCAppGate.visible(a, window.clcGuestView ? null : window.clcSiteUser))),
     renderTile,
     dragIcon: '.ha-icon',
     save: persist,
@@ -340,6 +341,7 @@
       <p class="ha-note" data-ha="urlNote" hidden></p>
       <label>名稱<textarea data-ha="name" rows="2" maxlength="20" placeholder="按 Shift＋Enter 指定換行" autocomplete="off"></textarea></label>
       <label>圖示<span class="ha-iconrow"><span class="ha-preview" data-ha="preview"></span><input data-ha="icon" maxlength="300" placeholder="自動抓取；也可填 emoji 或圖片網址" autocomplete="off"></span></label>
+      <label>誰看得到<select data-ha="minRole"><option value="public">所有人（不用登入）</option><option value="member">會員以上</option><option value="group">小組長以上</option><option value="district">區長以上</option><option value="admin">Admin 以上</option></select></label>
       <p class="ha-note" data-ha="status" hidden></p>
       <p class="ha-err" data-ha="err" hidden></p>
       <div class="ha-actions">
@@ -380,6 +382,7 @@
     $('urlNote').hidden = !hasMenu;
     $('urlNote').textContent = hasMenu ? '這一格是選單：' + app.menu.map(m => m.name).join('、') : '';
     $('name').value = app ? app.name : '';
+    $('minRole').value = (app && app.minRole) || 'public';
     const curIcon = app && !isGoogleIcon(app.icon) ? (app.icon || '') : '';
     const isUp = !!(window.clcIsDataIcon && window.clcIsDataIcon(curIcon));
     $('icon').value = isUp ? '' : curIcon;
@@ -433,6 +436,7 @@
     if (!name) return showError('請輸入名稱。');
     $('save').disabled = true;
     const patch = { name, url, icon };
+    patch.minRole = $('minRole').value === 'public' ? '' : $('minRole').value;
     if (modeField) patch.openMode = window.clcAppEntries.modeValue(modeField, url, old);
     const base = withPos();
     const next = old
@@ -452,6 +456,7 @@
   // ---------- 讀取 ----------
   render();
   window.addEventListener('clc-admin-changed', render);
+  window.addEventListener('clc-site-user', render);
   const finish = window.clcVerseWait?.();
   try {
     settingsRef().onSnapshot(snap => {
