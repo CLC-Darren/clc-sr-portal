@@ -105,7 +105,7 @@
                 if (it.isChanged) {
                   return `<span class="inline-flex items-center">${tagBadge}<span class="bg-[#E53E3E] text-white px-1.5 rounded-md text-[17px] font-black">${escapeHtml(it.name)}・異動</span></span>`;
                 }
-                return `<span class="inline-flex items-center">${tagBadge}<span class="text-[17px] font-bold ${it.name === '讚美操' ? 'text-[#E0007F]' : it.name === '健康操' ? 'text-[#8E3FD6]' : 'text-[#1E3323]'}">${escapeHtml(it.name)}</span></span>`;
+                return `<span class="inline-flex items-center">${tagBadge}<span class="font-bold ${it.name === '讚美操' ? 'text-[15px] text-[#E0007F]' : it.name === '健康操' ? 'text-[15px] text-[#8E3FD6]' : 'text-[17px] text-[#1E3323]'}">${escapeHtml(it.name)}</span></span>`;
               }).join('');
 
               return `

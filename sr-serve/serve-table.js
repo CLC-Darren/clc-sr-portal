@@ -23,6 +23,7 @@
     // 愛宴最後一格（meal[5]）＝「訂便當」或空白（愛宴自煮，畫面上不顯示）。
     // 舊資料：愛宴其他格寫「訂便當／(訂便當)」→ 移到最後一格；Admin 開著時自動存回。
     const BENTO = '訂便當';
+    const SONG_FIXES = { '?讚讚美揚揚': '讓讚美飛揚' };
     const NAME_FIXES = { '吳姻婕': '吳翊婕', '姻婕': '翊婕', '?陳品秀': '陳品秀', '?黎家玲': '黎家玲' };
     function normalizeBento(weeks) {
       let changed = false;
@@ -32,6 +33,7 @@
           const y = NAME_FIXES[x] && (k === 'worship' || x[0] !== '?') ? NAME_FIXES[x] : null;
           if (y) { w[k][i] = y; changed = true; }
         }));
+        if (w.songs) Object.keys(w.songs).forEach(k => { if (SONG_FIXES[w.songs[k]]) { w.songs[k] = SONG_FIXES[w.songs[k]]; changed = true; } });
         if (!Array.isArray(w.meal)) return;
         while (w.meal.length < 6) w.meal.push('');
         let bento = /便當/.test(w.meal[5] || '');
@@ -40,6 +42,26 @@
         }
         const v = bento ? BENTO : '';
         if (w.meal[5] !== v && (bento || /便當|自煮|自主/.test(w.meal[5] || ''))) { w.meal[5] = v; changed = true; }
+      });
+      return fillExercise(weeks) || changed;
+    }
+    // 體操（exercise[1]）讚美操／健康操輪流：接著上一次（本季前面的週，或上一季最後一次），
+    // 休會、出遊的週跳過；只填空格，已經寫的字不動（要改直接在格子裡改字）。
+    const EXERCISES = ['讚美操', '健康操'];
+    function fillExercise(weeks) {
+      if (!weeks || weeks !== quarter().weeks) return false;
+      const [y, q] = currentQuarterKey.split('-Q').map(Number);
+      const prev = quarterStore[q === 1 ? (y - 1) + '-Q4' : y + '-Q' + (q - 1)];
+      let last = '';
+      (prev && prev.weeks || []).forEach(w => { const e = ((w.exercise || [])[1] || '').trim(); if (EXERCISES.includes(e)) last = e; });
+      let changed = false;
+      weeks.forEach(w => {
+        if (!Array.isArray(w.exercise) || weekOverride(w)) return;
+        const e = (w.exercise[1] || '').trim();
+        if (EXERCISES.includes(e)) { last = e; return; }
+        if (e || !last) return;
+        last = EXERCISES[1 - EXERCISES.indexOf(last)];
+        w.exercise[1] = last; changed = true;
       });
       return changed;
     }
@@ -416,7 +438,7 @@
         isChanged
           ? 'bg-[#E53E3E] text-white font-black'
           : isPraiseExerciseNote
-            ? (value === '讚美操' ? 'text-[#E0007F] font-bold' : 'text-[#8E3FD6] font-bold')
+            ? (value === '讚美操' ? 'text-[#E0007F] !text-[14px] font-bold' : 'text-[#8E3FD6] !text-[14px] font-bold')
             : 'text-[#1E3323]'
       }`;
 
