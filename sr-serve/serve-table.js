@@ -48,6 +48,7 @@
     // 體操（exercise[1]）讚美操／健康操輪流：接著上一次（本季前面的週，或上一季最後一次），
     // 休會、出遊的週跳過；只填空格，已經寫的字不動（要改直接在格子裡改字）。
     const EXERCISES = ['讚美操', '健康操'];
+    const EXERCISE_LEADERS = { '讚美操': '美鈴', '健康操': '夢凌' };
     function fillExercise(weeks) {
       if (!weeks || weeks !== quarter().weeks) return false;
       const [y, q] = currentQuarterKey.split('-Q').map(Number);
@@ -62,6 +63,7 @@
         if (e || !last) return;
         last = EXERCISES[1 - EXERCISES.indexOf(last)];
         w.exercise[1] = last; changed = true;
+        if (!(w.exercise[0] || '').trim()) w.exercise[0] = EXERCISE_LEADERS[last]; // 帶操的人也一起填（空格才填）
       });
       return changed;
     }
