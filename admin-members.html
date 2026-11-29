@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
   <title>CLC SR | 名單後台</title>
   <meta name="theme-color" content="#007E8A">
+  <script>document.documentElement.classList.add('dark');</script>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="favicon.svg?v=sr-icon-20261109-v2" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=sr-icon-20261109-v2">
@@ -17,94 +18,109 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   
   <link rel="stylesheet" href="css/sr-ui.css?v=20261111c">
+  <link rel="stylesheet" href="https://clc-dx04.pages.dev/lf/shared/admin/admin.v1.css?v=7">
+  <link rel="stylesheet" href="js/admin-shell.css?v=2">
   <style>
-    .tab[aria-selected="true"] { background: #007E8A; color: #fff; border-color: #007E8A; }
-    .mini-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
-    .mini-table th, .mini-table td { padding: .5rem .55rem; border-bottom: 1px solid rgba(255,255,255,.08); text-align: left; vertical-align: top; }
-    .mini-table th { color: #a3acbe; font-weight: 800; white-space: nowrap; position: sticky; top: 0; background: #161924; }
+    .lfa-input.sr-invalid { border-color: var(--lfa-danger); }
+    .admin-only.hidden { display:none !important; }
+    .mini-table lfa-table th { background: var(--lfa-surface-alt) !important; color: var(--lfa-muted) !important; }
+    .mini-table lfa-table th, .mini-table lfa-table td { border-color: var(--lfa-border) !important; }
+    .mini-table lfa-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    .mini-table lfa-table th, .mini-table lfa-table td { padding: .5rem .55rem; border-bottom: 1px solid rgba(255,255,255,.08); text-align: left; vertical-align: top; }
+    .mini-table lfa-table th { color: #a3acbe; font-weight: 800; white-space: nowrap; position: sticky; top: 0; background: #161924; }
   </style>
 </head>
 <body class="min-h-screen bg-[#090A0F] text-slate-100">
   <header id="clc-header"></header>
 
-  <main class="max-w-3xl mx-auto px-4 py-7">
+  <main class="lfa-vars w-full px-3 sm:px-6 py-4 lg:py-6" data-brand="DX">
     <div class="flex items-center justify-between gap-3 mb-4">
       <h1 class="text-xl font-extrabold">📋 名單後台</h1>
       <div class="relative shrink-0"><button id="pageMenuGear" data-menu="members" type="button" onclick="togglePageMenu()" title="名單選單" aria-label="名單選單" class="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 flex items-center justify-center text-[13px] transition active:scale-95">⚙️</button></div>
     </div>
 
-    <section id="gateChecking" class="sr-card p-6 text-center" role="status">正在確認登入身分…</section>
-    <section id="gateLogin" class="hidden sr-card p-8 text-center space-y-4">
+    <section id="gateChecking" class="lfa-card p-6 text-center" role="status">正在確認登入身分…</section>
+    <section id="gateLogin" class="hidden lfa-card p-8 text-center space-y-4">
       <p class="text-base font-bold">請先用已授權的 Google 帳號登入。</p>
-      <button type="button" class="sr-btn sr-btn-primary" onclick="triggerAdminLogin()">用 Google 帳號登入</button>
+      <button type="button" class="lfa-btn lfa-btn-primary" onclick="triggerAdminLogin()">用 Google 帳號登入</button>
     </section>
 
-    <section id="gateStaff" class="hidden sr-card p-8 text-center space-y-2">
+    <section id="gateStaff" class="hidden lfa-card p-8 text-center space-y-2">
       <p class="text-base font-bold">名單後台只有管理員和檢視者可以使用。</p>
-      <p class="sr-help">牧區長、小組長請從齒輪選單打開「組員通訊錄」。</p>
+      <p class="lfa-hint">牧區長、小組長請從齒輪選單打開「組員通訊錄」。</p>
     </section>
 
     <section id="app" class="hidden space-y-5">
       <div id="viewerNote" class="hidden rounded-2xl border border-sky-400/30 bg-sky-400/10 text-sky-200 px-4 py-3 font-bold text-sm">👁️ 目前是唯讀權限，可以查看設定，不能修改或匯入。</div>
 
-      <div class="grid grid-cols-3 gap-2" role="tablist">
-        <button class="tab sr-btn sr-btn-ghost" role="tab" data-tab="groups" aria-selected="true">👥 小組</button>
-        <button class="tab sr-btn sr-btn-ghost" role="tab" data-tab="options" aria-selected="false">🏷️ 選項</button>
-        <button class="tab sr-btn sr-btn-ghost" role="tab" data-tab="import" aria-selected="false">📥 匯入</button>
-      </div>
+      <div id="haShell" class="ha-shell lfa-layout" data-view="menu">
+        <nav class="lfa-side" aria-label="名單後台分類">
+          <div class="lfa-side-title">名單</div>
+          <ul class="lfa-nav">
+            <li class="lfa-nav-item lfa-on" tabindex="0" data-nav="groups" onclick="AdminShell.navTo('groups')"><div class="lfa-nav-left"><span class="ha-nav-label">👥 小組</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></li>
+            <li class="lfa-nav-item" tabindex="0" data-nav="options" onclick="AdminShell.navTo('options')"><div class="lfa-nav-left"><span class="ha-nav-label">🏷️ 選項</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></li>
+            <li class="lfa-nav-item" tabindex="0" data-nav="import" onclick="AdminShell.navTo('import')"><div class="lfa-nav-left"><span class="ha-nav-label">📥 匯入</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></li>
+          </ul>
+        </nav>
+        <section class="lfa-main space-y-4">
+          <button type="button" class="ha-back" onclick="AdminShell.navBack()">‹ 返回</button>
+          <h2 id="haPageTitle" class="ha-page-title">👥 小組</h2>
 
       <!-- 小組 -->
-      <section data-panel="groups" class="space-y-4">
-        <p class="sr-help">這裡的小組會出現在通訊錄和新朋友登記表單。停用的小組不會出現在表單，但舊資料保留。小組屬於哪個牧區在「牧區與小組」設定；區長、小組長在「權限管理」設定。</p>
-        <form id="addGroupForm" class="sr-card p-4 flex gap-2 admin-only">
-          <label class="flex-1"><span class="sr-only">新小組名稱</span><input id="newGroup" class="sr-field" maxlength="30" placeholder="新小組名稱，例如：惠玲小組"></label>
-          <button class="sr-btn sr-btn-primary" type="submit">＋ 新增</button>
+      <section data-pane="groups" class="space-y-4">
+        <p class="lfa-hint">這裡的小組會出現在通訊錄和新朋友登記表單。停用的小組不會出現在表單，但舊資料保留。小組屬於哪個牧區在「牧區與小組」設定；區長、小組長在「權限管理」設定。</p>
+        <form id="addGroupForm" class="lfa-card p-4 flex gap-2 admin-only">
+          <label class="flex-1"><span class="sr-only">新小組名稱</span><input id="newGroup" class="lfa-input" maxlength="30" placeholder="新小組名稱，例如：惠玲小組"></label>
+          <button class="lfa-btn lfa-btn-primary" type="submit">＋ 新增</button>
         </form>
-        <div id="seedGroups" class="hidden sr-card p-5 space-y-3 admin-only">
+        <div id="seedGroups" class="hidden lfa-card p-5 space-y-3 admin-only">
           <p class="font-bold">還沒有任何小組。</p>
-          <button type="button" id="seedGroupsBtn" class="sr-btn sr-btn-primary w-full">建立點名表上的 18 個小組（含加樂同工）</button>
+          <button type="button" id="seedGroupsBtn" class="lfa-btn lfa-btn-primary w-full">建立點名表上的 18 個小組（含加樂同工）</button>
         </div>
-        <div class="sr-card p-4 space-y-2">
-          <label class="sr-label" for="notifyAll">✉️ 每一位新朋友都要通知的信箱</label>
-          <input id="notifyAll" class="sr-field" data-contact="_all" placeholder="例如區長、同工的 Email，多個用逗號隔開">
-          <p class="sr-help">新朋友送出留名單後，會把紀念卡和資料寄給「這裡的信箱」＋「他選的小組的通知信箱」。信箱只有同工看得到。</p>
+        <div class="lfa-card p-4 space-y-2">
+          <label class="lfa-field-label" for="notifyAll">✉️ 每一位新朋友都要通知的信箱</label>
+          <input id="notifyAll" class="lfa-input" data-contact="_all" placeholder="例如區長、同工的 Email，多個用逗號隔開">
+          <p class="lfa-hint">新朋友送出留名單後，會把紀念卡和資料寄給「這裡的信箱」＋「他選的小組的通知信箱」。信箱只有同工看得到。</p>
         </div>
         <div id="groupList" class="space-y-2"></div>
       </section>
 
       <!-- 選項 -->
-      <section data-panel="options" class="hidden space-y-4">
-        <p class="sr-help">修改後立即生效。刪除選項不會改到已經填好的資料，那些人會顯示原本的文字。</p>
+      <section data-pane="options" class="hidden space-y-4">
+        <p class="lfa-hint">修改後立即生效。刪除選項不會改到已經填好的資料，那些人會顯示原本的文字。</p>
         <div id="optionLists" class="space-y-4"></div>
       </section>
 
       <!-- 匯入 -->
-      <section data-panel="import" class="hidden space-y-4">
-        <div class="sr-card p-5 space-y-3">
+      <section data-pane="import" class="hidden space-y-4">
+        <div class="lfa-card p-5 space-y-3">
           <h2 class="text-base font-extrabold">匯入舊通訊錄</h2>
-          <ol class="sr-help list-decimal pl-5 space-y-1">
+          <ol class="lfa-hint list-decimal pl-5 space-y-1">
             <li>在 Google 試算表選「檔案 → 下載 → Microsoft Excel (.xlsx)」。</li>
             <li>在下面選擇檔案，勾選要匯入的工作表（姊妹、弟兄）。第一頁新朋友表單的回應不用勾。</li>
             <li>檢查預覽，確認後才會寫入。</li>
           </ol>
-          <label class="sr-btn sr-btn-primary w-full cursor-pointer admin-only">
+          <label class="lfa-btn lfa-btn-primary w-full cursor-pointer admin-only">
             📂 選擇 Excel 或 CSV 檔案
             <input id="fileInput" type="file" accept=".xlsx,.xls,.csv" class="sr-only">
           </label>
-          <p id="fileName" class="sr-help"></p>
+          <p id="fileName" class="lfa-hint"></p>
         </div>
-        <div class="sr-card p-5 space-y-3 admin-only">
+        <div class="lfa-card p-5 space-y-3 admin-only">
           <h2 class="text-base font-extrabold">整理電話格式</h2>
-          <p class="sr-help">把通訊錄和新朋友名單裡的手機統一成 0920-710404、市話統一成 02-2252-6301。只改格式，不改號碼。</p>
-          <button type="button" id="fixPhonesBtn" class="sr-btn sr-btn-primary">統一電話格式</button>
-          <p id="fixPhonesStatus" class="sr-help" role="status" aria-live="polite"></p>
+          <p class="lfa-hint">把通訊錄和新朋友名單裡的手機統一成 0920-710404、市話統一成 02-2252-6301。只改格式，不改號碼。</p>
+          <button type="button" id="fixPhonesBtn" class="lfa-btn lfa-btn-primary">統一電話格式</button>
+          <p id="fixPhonesStatus" class="lfa-hint" role="status" aria-live="polite"></p>
         </div>
         <div id="sheetPanel" class="hidden space-y-3"></div>
         <div id="previewPanel" class="hidden space-y-3"></div>
       </section>
+        </section>
+      </div>
     </section>
   </main>
 
+  <script src="js/admin-shell.js?v=2"></script>
   <script src="header.js?v=20261129-z50"></script>
   <script src="js/sr-data.js?v=20261112-leaders"></script>
   <script>
@@ -141,10 +157,6 @@
       renderGroups(); renderOptions();
     });
 
-    document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
-      document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', String(x === t)));
-      document.querySelectorAll('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== t.dataset.tab));
-    }));
 
     const fail = (msg, err) => { console.error(err); SR.toast(msg + '（' + (err.code || err.message) + '）', 'error'); };
 
@@ -155,24 +167,24 @@
       const used = {};
       persons.forEach(p => { if (p.groupId) used[p.groupId] = (used[p.groupId] || 0) + 1; });
       $('groupList').innerHTML = groups.map((g, i) => `
-        <div class="sr-card px-3 py-2 flex flex-wrap items-center gap-2 ${g.active === false ? 'opacity-60' : ''}">
+        <div class="lfa-card px-3 py-2 flex flex-wrap items-center gap-2 ${g.active === false ? 'opacity-60' : ''}">
           <div class="flex gap-1">
-            <button type="button" class="sr-btn sr-btn-ghost sr-btn-sm" style="min-width:32px;padding:0" data-move="${g.id}" data-dir="-1" aria-label="${SR.esc(g.name)} 往上"${i === 0 ? ' disabled' : dis}>▲</button>
-            <button type="button" class="sr-btn sr-btn-ghost sr-btn-sm" style="min-width:32px;padding:0" data-move="${g.id}" data-dir="1" aria-label="${SR.esc(g.name)} 往下"${i === groups.length - 1 ? ' disabled' : dis}>▼</button>
+            <button type="button" class="lfa-btn lfa-btn-secondary lfa-btn-sm" style="min-width:32px;padding:0" data-move="${g.id}" data-dir="-1" aria-label="${SR.esc(g.name)} 往上"${i === 0 ? ' disabled' : dis}>▲</button>
+            <button type="button" class="lfa-btn lfa-btn-secondary lfa-btn-sm" style="min-width:32px;padding:0" data-move="${g.id}" data-dir="1" aria-label="${SR.esc(g.name)} 往下"${i === groups.length - 1 ? ' disabled' : dis}>▼</button>
           </div>
           <label class="flex-1 min-w-[10rem]"><span class="sr-only">小組名稱</span>
-            <input class="sr-field" data-rename="${g.id}" value="${SR.esc(g.name)}" maxlength="30"${dis}></label>
+            <input class="lfa-input" data-rename="${g.id}" value="${SR.esc(g.name)}" maxlength="30"${dis}></label>
           <label><span class="sr-only">${SR.esc(g.name)} 的對象</span>
-            <select class="sr-field" style="width:auto;min-width:7.5rem" data-ggender="${g.id}"${dis}>
+            <select class="lfa-input" style="width:auto;min-width:7.5rem" data-ggender="${g.id}"${dis}>
               <option value="女"${SR.groupGender(g) === '女' ? ' selected' : ''}>姊妹小組</option>
               <option value="男"${SR.groupGender(g) === '男' ? ' selected' : ''}>弟兄小組</option>
               <option value=""${SR.groupGender(g) === '' ? ' selected' : ''}>不限</option>
             </select></label>
           <span class="sr-chip" style="white-space:nowrap">${used[g.id] || 0} 人</span>
-          <button type="button" class="sr-btn sr-btn-ghost sr-btn-sm" data-toggle="${g.id}"${dis}>${g.active === false ? '🔁 重新啟用' : '⏸ 停用'}</button>
-          ${!used[g.id] ? `<button type="button" class="sr-btn sr-btn-danger sr-btn-sm" data-del="${g.id}"${dis}>刪除</button>` : ''}
+          <button type="button" class="lfa-btn lfa-btn-secondary lfa-btn-sm" data-toggle="${g.id}"${dis}>${g.active === false ? '🔁 重新啟用' : '⏸ 停用'}</button>
+          ${!used[g.id] ? `<button type="button" class="lfa-btn lfa-btn-danger lfa-btn-sm" data-del="${g.id}"${dis}>刪除</button>` : ''}
           <label class="w-full flex items-center gap-2"><span class="text-sm whitespace-nowrap" aria-hidden="true">✉️</span><span class="sr-only">${SR.esc(g.name)} 的通知信箱</span>
-            <input class="sr-field" style="min-height:34px" data-contact="${g.id}" value="${SR.esc(contacts[g.id] || '')}" placeholder="小組長、區長的 Email（新朋友選這組時通知），多個用逗號隔開"${dis}></label>
+            <input class="lfa-input" style="min-height:34px" data-contact="${g.id}" value="${SR.esc(contacts[g.id] || '')}" placeholder="小組長、區長的 Email（新朋友選這組時通知），多個用逗號隔開"${dis}></label>
         </div>`).join('');
     }
 
@@ -255,22 +267,22 @@
     function renderOptions() {
       const dis = access.isAdmin ? '' : ' disabled';
       $('optionLists').innerHTML = Object.keys(SR.DEFAULT_OPTIONS).map(key => `
-        <div class="sr-card p-4 space-y-3" data-list="${key}">
+        <div class="lfa-card p-4 space-y-3" data-list="${key}">
           <h2 class="text-base font-extrabold">${SR.OPTION_LABELS[key]}</h2>
           <div class="space-y-2">
             ${options[key].map((v, i) => `
               <div class="flex items-center gap-2">
                 <span class="flex-1 font-bold px-3 py-1.5 rounded-lg bg-white/5 text-sm">${SR.esc(v)}</span>
-                <button type="button" class="sr-btn sr-btn-ghost sr-btn-sm" data-op="up" data-i="${i}" aria-label="${SR.esc(v)} 往上"${i === 0 ? ' disabled' : dis}>▲</button>
-                <button type="button" class="sr-btn sr-btn-ghost sr-btn-sm" data-op="down" data-i="${i}" aria-label="${SR.esc(v)} 往下"${i === options[key].length - 1 ? ' disabled' : dis}>▼</button>
-                <button type="button" class="sr-btn sr-btn-danger sr-btn-sm" data-op="del" data-i="${i}" aria-label="刪除 ${SR.esc(v)}"${dis}>✕</button>
+                <button type="button" class="lfa-btn lfa-btn-secondary lfa-btn-sm" data-op="up" data-i="${i}" aria-label="${SR.esc(v)} 往上"${i === 0 ? ' disabled' : dis}>▲</button>
+                <button type="button" class="lfa-btn lfa-btn-secondary lfa-btn-sm" data-op="down" data-i="${i}" aria-label="${SR.esc(v)} 往下"${i === options[key].length - 1 ? ' disabled' : dis}>▼</button>
+                <button type="button" class="lfa-btn lfa-btn-danger lfa-btn-sm" data-op="del" data-i="${i}" aria-label="刪除 ${SR.esc(v)}"${dis}>✕</button>
               </div>`).join('')}
           </div>
           ${access.isAdmin ? `<form class="flex gap-2" data-add>
-            <label class="flex-1"><span class="sr-only">新增${SR.OPTION_LABELS[key]}</span><input class="sr-field" maxlength="20" placeholder="新增一個${SR.OPTION_LABELS[key]}"></label>
-            <button class="sr-btn sr-btn-primary" type="submit">＋ 新增</button></form>` : ''}
+            <label class="flex-1"><span class="sr-only">新增${SR.OPTION_LABELS[key]}</span><input class="lfa-input" maxlength="20" placeholder="新增一個${SR.OPTION_LABELS[key]}"></label>
+            <button class="lfa-btn lfa-btn-primary" type="submit">＋ 新增</button></form>` : ''}
         </div>`).join('') +
-        (!optionsExist && access.isAdmin ? `<p class="sr-help">目前顯示的是預設選項；第一次修改時會一起存進資料庫。</p>` : '');
+        (!optionsExist && access.isAdmin ? `<p class="lfa-hint">目前顯示的是預設選項；第一次修改時會一起存進資料庫。</p>` : '');
     }
     async function saveList(key, list) {
       try {
@@ -386,15 +398,15 @@
       $('sheetPanel').classList.remove('hidden');
       $('sheetPanel').innerHTML = `<h2 class="text-base font-extrabold">1. 選擇工作表</h2>` + sheets.map((s, si) => {
         const dataRows = s.headerRow >= 0 ? s.rows.length - s.headerRow - 1 : 0;
-        return `<div class="sr-card p-4 space-y-3" data-si="${si}">
+        return `<div class="lfa-card p-4 space-y-3" data-si="${si}">
           <label class="flex items-center gap-3 font-extrabold text-[15px]">
             <input type="checkbox" data-k="include" class="w-4 h-4 accent-[#007E8A]" ${s.include ? 'checked' : ''} ${s.headerRow < 0 ? 'disabled' : ''}>
             ${SR.esc(s.name)} <span class="sr-chip">${dataRows} 列</span>
             ${s.headerRow < 0 ? '<span class="sr-chip sr-chip-bad">找不到「姓名」欄</span>' : ''}
           </label>
           ${s.headerRow >= 0 ? `
-          <label class="block"><span class="sr-help">這張表的性別</span>
-            <select class="sr-field mt-1" data-k="gender">
+          <label class="block"><span class="lfa-hint">這張表的性別</span>
+            <select class="lfa-input mt-1" data-k="gender">
               <option value=""${!s.gender ? ' selected' : ''}>依表格的「性別」欄</option>
               <option value="女"${s.gender === '女' ? ' selected' : ''}>全部是姊妹（女）</option>
               <option value="男"${s.gender === '男' ? ' selected' : ''}>全部是弟兄（男）</option>
@@ -402,7 +414,7 @@
           <details class="text-sm"><summary class="cursor-pointer font-bold text-teal-300 py-1">欄位對應（自動判斷，可修改）</summary>
             <div class="grid sm:grid-cols-2 gap-2 mt-2">
               ${IMPORT_FIELDS.map(f => `<label class="flex items-center gap-2"><span class="w-20 shrink-0 font-bold">${fieldLabel(f)}</span>
-                <select class="sr-field" data-k="map" data-f="${f}">
+                <select class="lfa-input" data-k="map" data-f="${f}">
                   <option value="-1">（不匯入）</option>
                   ${s.headers.map((h, i) => h ? `<option value="${i}"${s.map[f] === i ? ' selected' : ''}>${colName(i)} 欄：${SR.esc(h)}</option>` : '').join('')}
                 </select></label>`).join('')}
@@ -516,7 +528,7 @@
       const noUpdates = records.filter(r => r._updateNo).length;
       p.innerHTML = `
         <h2 class="text-base font-extrabold">2. 檢查預覽</h2>
-        <div class="sr-card p-4 space-y-3">
+        <div class="lfa-card p-4 space-y-3">
           <div class="flex flex-wrap gap-2">
             <span class="sr-chip sr-chip-teal">讀到 ${records.length} 人</span>
             <span class="sr-chip sr-chip-f">姊妹 ${records.filter(r => r.gender === '女').length}</span>
@@ -531,8 +543,8 @@
           <label class="flex items-center gap-3 font-bold"><input type="checkbox" id="skipDup" class="w-4 h-4 accent-[#007E8A]" ${skipDup ? 'checked' : ''}> 略過疑似重複的人（姓名＋手機相同）</label>
           <label class="flex items-center gap-3 font-bold"><input type="checkbox" id="extraNote" class="w-4 h-4 accent-[#007E8A]" ${extraNote ? 'checked' : ''}> 其他沒有對應的欄位，存進「備註」</label>
         </div>
-        <div class="sr-card overflow-auto" style="max-height:60vh">
-          <table class="mini-table">
+        <div class="lfa-card overflow-auto" style="max-height:60vh">
+          <table class="mini-table lfa-table">
             <thead><tr><th>來源</th><th>姓名</th><th>性別</th><th>生日</th><th>手機</th><th>市話</th><th>小組</th><th>狀態</th><th>地址</th><th>提醒</th></tr></thead>
             <tbody>${records.slice(0, 300).map(r => `<tr class="${r._dup && skipDup ? 'opacity-40' : ''}">
               <td class="whitespace-nowrap text-slate-400">${SR.esc(r._from)}</td>
@@ -547,11 +559,11 @@
               <td class="whitespace-nowrap">${[r._dup, ...r._warns].filter(Boolean).map(w => `<span class="sr-chip sr-chip-warn">${SR.esc(w)}</span>`).join(' ')}</td>
             </tr>`).join('')}</tbody>
           </table>
-          ${records.length > 300 ? `<p class="sr-help p-3">只顯示前 300 筆，匯入時全部都會處理。</p>` : ''}
+          ${records.length > 300 ? `<p class="lfa-hint p-3">只顯示前 300 筆，匯入時全部都會處理。</p>` : ''}
         </div>
         <h2 class="text-base font-extrabold">3. 確認匯入</h2>
-        <button type="button" id="importBtn" class="sr-btn sr-btn-primary w-full" ${(total || noUpdates) && access.isAdmin ? '' : 'disabled'}>${[total ? `確認匯入 ${total} 人` : '', noUpdates ? `補上 ${noUpdates} 人的編號／身分` : ''].filter(Boolean).join('，')}</button>
-        <p id="importStatus" class="sr-help" role="status" aria-live="polite"></p>`;
+        <button type="button" id="importBtn" class="lfa-btn lfa-btn-primary w-full" ${(total || noUpdates) && access.isAdmin ? '' : 'disabled'}>${[total ? `確認匯入 ${total} 人` : '', noUpdates ? `補上 ${noUpdates} 人的編號／身分` : ''].filter(Boolean).join('，')}</button>
+        <p id="importStatus" class="lfa-hint" role="status" aria-live="polite"></p>`;
     }
     $('previewPanel').addEventListener('change', e => {
       if (e.target.id === 'extraNote' || e.target.id === 'autoGroup') analyze();
