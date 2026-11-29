@@ -2,7 +2,9 @@
  * 用到 index.html 的全域：quarter(), currentQuarterKey, quarterStore, QUARTER_DEFS, SERVE_COLS, FIREBASE_COLLECTION,
  *   CALENDAR_LABELS, CALENDAR_KEY, localRosterSettings, calendar(), versionStatus, rosterStore(), canManageRoster(),
  *   nameKey(), nameScore(), getFirestoreDb(), updateQuarterHeaderAndTabs(), renderDesktopTable(), renderMobileCards(), showToast()
- * 外觀：共用後台 admin.v1.css（lfa-*，由 assign-editors.v1.js 載入）。
+ * 用法（2026-11-30 起）：齒輪 → 全螢幕設定頁（CLCSettings）→「📥 匯入」分類：
+ *   categories: [..., serveImportCategory({ onDone: () => 關閉設定頁 })]
+ * 外觀：共用後台 admin.v1.css（lfa-*，由 app-settings.v1.js 載入）；預覽表格維持全寬。
  */
 (function () {
   'use strict';
@@ -120,7 +122,8 @@
   }
 
   var CSS = '.si-root,.si-root button,.si-root textarea{font-family:var(--lfa-font)}.si-root{color:var(--lfa-text)}' +
-    '.si-root .lfa-backdrop{z-index:1000}.si-root .lfa-drawer{width:min(1200px,100vw);z-index:1001}.si-root .lfa-modal{z-index:1002}' +
+    '.si-head{display:flex;align-items:center;gap:10px}.si-head .lfa-drawer-title{font-size:15px}.si-body{padding:16px 18px;display:flex;flex-direction:column;gap:12px}' +
+    '.si-foot{padding:12px 18px;border-top:1px solid var(--lfa-border);display:flex}' +
     '.si-ta{min-height:45vh;font-family:ui-monospace,Menlo,monospace!important;font-size:13px}' +
     '.si-msg{font-size:13px;padding:8px 10px;border-radius:6px}.si-msg.bad{background:var(--lfa-danger-soft);color:var(--lfa-danger)}.si-msg.warn{background:rgba(229,169,60,.14);color:var(--lfa-warning)}' +
     '.si-msg ul{margin:4px 0 0;padding-left:18px}.si-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--lfa-muted)}' +
@@ -140,35 +143,28 @@
   }
   function textCell(s) { return esc(s).replace(/^([?？].*)$/, '<span class="si-n si-unsure">$1</span>'); }
 
-  window.openServeImport = function () {
-    if (!canManageRoster()) return showToast('只有 Admin 可以匯入');
+  window.serveImportCategory = function (opt) {
+    opt = opt || {};
+    var text = '', res = null;
+    return { id: 'import', icon: '📥', title: '匯入', desc: '貼上服事表 JSON（一季一份），先檢查、預覽，確認後才寫入。只能匯入目前畫面那一季。', type: 'custom',
+      render: function (box, ui) {
     if (!document.getElementById('si-style')) { var st = document.createElement('style'); st.id = 'si-style'; st.textContent = CSS; document.head.appendChild(st); }
-    var root = document.createElement('div'); root.className = 'si-root lfa-vars'; root.setAttribute('data-brand', 'DX');
-    root.innerHTML = '<div class="lfa-backdrop"></div><div class="lfa-drawer" role="dialog" aria-modal="true"><div class="lfa-drawer-head"></div><div class="lfa-drawer-body"></div><div class="lfa-drawer-foot"></div></div>';
-    var bd = root.firstChild, dr = root.lastChild, head = dr.children[0], body = dr.children[1], foot = dr.children[2];
-    var text = '', res = null, modal = null, busy = false;
-
-    function close() { bd.classList.remove('lfa-open'); dr.classList.remove('lfa-open'); document.removeEventListener('keydown', onKey, true); setTimeout(function () { root.remove(); }, 300); }
+    if (!canManageRoster()) { box.innerHTML = '<div class="lfa-empty-row">只有 Admin 可以匯入</div>'; return; }
+    box.innerHTML = '<div class="lfa-card" style="overflow:visible"><div class="lfa-card-head si-head"></div><div class="si-body"></div><div class="si-foot"></div></div>';
+    var head = box.querySelector('.si-head'), body = box.querySelector('.si-body'), foot = box.querySelector('.si-foot'), busy = false;
+    function close() { res = null; text = ''; opt.onDone ? opt.onDone() : renderInput(); }
     function confirmBox(title, msg, ok) {
-      return new Promise(function (r) {
-        if (modal) modal.done(false);
-        var m = modal = document.createElement('div'); m.className = 'lfa-modal';
-        m.innerHTML = '<div class="lfa-modal-box"><div class="lfa-modal-title">' + esc(title) + '</div><div class="lfa-modal-msg" style="white-space:pre-line">' + esc(msg) + '</div><div class="lfa-modal-actions">' +
-          '<button type="button" class="lfa-btn lfa-btn-secondary" data-m="0">取消</button><button type="button" class="lfa-btn lfa-btn-primary" data-m="1">' + esc(ok) + '</button></div></div>';
-        m.done = function (v) { if (modal === m) modal = null; m.remove(); r(v); };
-        m.onclick = function (e) { var v = e.target.getAttribute('data-m'); if (e.target === m) m.done(false); else if (v != null) m.done(v === '1'); };
-        root.appendChild(m); m.querySelector('[data-m="1"]').focus();
-      });
+      return new Promise(function (r) { ui.confirm({ title: title, message: msg, ok: ok, danger: false, onOk: function () { r(true); } }); });
     }
 
     function renderInput(errs) {
       res = null;
-      head.innerHTML = '<div class="lfa-drawer-title">📥 匯入 ' + esc(currentQuarterKey) + ' 服事表</div><button type="button" class="lfa-x" data-a="x" aria-label="關閉">×</button>';
-      body.innerHTML = '<div class="lfa-hint">貼上 Gemini 產生的 JSON（一季一份）。按「檢查」會先預覽，不會馬上寫入。</div>' +
+      head.innerHTML = '<div class="lfa-drawer-title">匯入 ' + esc(currentQuarterKey) + ' 服事表</div>';
+      body.innerHTML = '<div class="lfa-hint">貼上 JSON（一季一份）。按「檢查」會先預覽，不會馬上寫入。</div>' +
         (errs && errs.length ? '<div class="si-msg bad"><b>有問題，請修正後再檢查：</b><ul>' + errs.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul></div>' : '') +
         '<textarea class="lfa-textarea si-ta" spellcheck="false" placeholder=\'{ "quarter": "2026-Q1", "weeks": [ ... ] }\'></textarea>';
       var ta = body.querySelector('textarea'); ta.value = text; ta.oninput = function () { text = ta.value; };
-      foot.innerHTML = '<div class="lfa-foot-right"><button type="button" class="lfa-btn lfa-btn-secondary" data-a="x">取消</button><button type="button" class="lfa-btn lfa-btn-primary" data-a="check">檢查</button></div>';
+      foot.innerHTML = '<div class="lfa-foot-right"><button type="button" class="lfa-btn lfa-btn-primary" data-a="check">檢查</button></div>';
       setTimeout(function () { ta.focus(); }, 30);
     }
 
@@ -188,13 +184,13 @@
           cols.map(function (k) { return '<td>' + (r.cells[k] ? cellHtml(r.cells[k]) : '<span class="si-sub">（不變）</span>') + '</td>'; }).join('') + '</tr>';
       }).join('');
       res.nOv = nOv; res.nUnsure = nUnsure; res.nNew = nNew;
-      head.innerHTML = '<button type="button" class="lfa-back" data-a="back">‹ 返回修改</button><div class="lfa-drawer-title">預覽 ' + esc(res.qKey) + '（' + res.rows.length + ' 週）</div><button type="button" class="lfa-x" data-a="x" aria-label="關閉">×</button>';
+      head.innerHTML = '<button type="button" class="lfa-back" data-a="back">‹ 返回修改</button><div class="lfa-drawer-title">預覽 ' + esc(res.qKey) + '（' + res.rows.length + ' 週）</div>';
       body.innerHTML = (res.warns.length ? '<div class="si-msg warn">' + res.warns.map(esc).join('<br>') + '</div>' : '') +
         '<div class="si-legend"><span><span class="si-n si-new" style="display:inline">黃</span> 名單裡沒有（→ 最像的名字）' + nNew + ' 個</span>' +
-        '<span><span class="si-n si-unsure" style="display:inline">紅</span> Gemini 不確定 ' + nUnsure + ' 個</span><span class="si-ov">會覆蓋 ' + nOv + ' 週</span></div>' +
+        '<span><span class="si-n si-unsure" style="display:inline">紅</span> 謄寫時不確定 ' + nUnsure + ' 個</span><span class="si-ov">會覆蓋 ' + nOv + ' 週</span></div>' +
         '<div class="si-wrap"><table class="si-tb"><thead><tr><th>日期</th><th>講員</th><th>主題</th><th>活動</th><th>詩歌</th>' +
         cols.map(function (k) { return '<th>' + esc(SERVE_COLS[k]) + '</th>'; }).join('') + '</tr></thead><tbody>' + rowsHtml + '</tbody></table></div>' +
-        '<div class="lfa-hint">有問題可以回 Gemini 改好再貼，或匯入後直接在表格上改。紅色格子的「?」會原樣寫進去，記得改。</div>';
+        '<div class="lfa-hint">有問題可以改好 JSON 再貼，或匯入後直接在表格上改。紅色格子的「?」會原樣寫進去，記得改。</div>';
       foot.innerHTML = '<div class="lfa-foot-right"><button type="button" class="lfa-btn lfa-btn-secondary" data-a="back">返回修改</button><button type="button" class="lfa-btn lfa-btn-primary" data-a="go">確認匯入</button></div>';
     }
 
@@ -216,23 +212,16 @@
         updateQuarterHeaderAndTabs(); renderDesktopTable(); renderMobileCards();
         showToast('已匯入 ' + res.qKey + '（' + res.rows.length + ' 週）');
         close();
-      } catch (e) { console.error(e); btn.disabled = false; showToast('匯入失敗，請再試一次'); }
+      } catch (e) { console.error(e); btn.disabled = false; ui.toast('匯入失敗，請再試一次', true); }
     }
 
-    dr.addEventListener('click', function (e) {
+    box.addEventListener('click', function (e) {
       var t = e.target.closest('[data-a]'); if (!t) return;
       var a = t.getAttribute('data-a');
-      if (a === 'x') close(); else if (a === 'check') doCheck(); else if (a === 'back') renderInput(); else if (a === 'go') doImport(t);
+      if (a === 'check') doCheck(); else if (a === 'back') renderInput(); else if (a === 'go') doImport(t);
     });
-    bd.addEventListener('click', close);
-    function onKey(e) {
-      if (e.key !== 'Escape') return;
-      e.preventDefault(); e.stopPropagation();
-      if (modal) modal.done(false); else if (res) renderInput(); else close();
-    }
-    document.addEventListener('keydown', onKey, true);
-    renderInput();
-    document.body.appendChild(root);
-    requestAnimationFrame(function () { bd.classList.add('lfa-open'); dr.classList.add('lfa-open'); });
+    if (res && !(res.errs && res.errs.length)) renderPreview(); else renderInput();
+      }
+    };
   };
 })();
