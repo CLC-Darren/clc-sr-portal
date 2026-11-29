@@ -105,16 +105,25 @@ service cloud.firestore {
       allow delete: if isAdmin() && !isBootstrapId(email);
     }
 
-    // 排班編輯總開關：缺少設定時預設開啟，只有 Superuser 可切換。
+    // 排班權限（SR Serve）：Admin 設定 leader 名單與可編輯時間；所有人可讀。
     match /system_config/roster_editing {
       allow get: if true;
-      allow create, update: if bootstrapAdmin()
-        && request.resource.data.keys().hasOnly(['enabled'])
-        && request.resource.data.enabled is bool;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['leaders', 'editors', 'start', 'end'])
+        && request.resource.data.leaders is list && request.resource.data.leaders.size() <= 50
+        && request.resource.data.editors is list && request.resource.data.editors.size() <= 50
+        && (request.resource.data.start == null || request.resource.data.start is timestamp)
+        && (request.resource.data.end == null || request.resource.data.end is timestamp);
     }
-    function rosterEditingEnabled() {
-      let config = /databases/$(database)/documents/system_config/roster_editing;
-      return !exists(config) || get(config).data.enabled == true;
+    // Admin 隨時可寫；leader 只在可編輯時間內（欄位限制由前端控管）。
+    function rosterCanWrite() {
+      let path = /databases/$(database)/documents/system_config/roster_editing;
+      return isAdmin() || (signedIn() && exists(path) && rosterLeaderOk(get(path).data));
+    }
+    function rosterLeaderOk(c) {
+      return myEmail() in c.get('editors', [])
+        && (c.get('start', null) == null || request.time >= c.start)
+        && (c.get('end', null) == null || request.time <= c.end);
     }
     function validRoster(d, quarter) {
       return d.keys().hasOnly(['year', 'title', 'months', 'weeks', 'calendar', 'versionStatus', 'updatedAt'])
@@ -128,7 +137,7 @@ service cloud.firestore {
     match /clc_sr_roster_quarters/{quarter} {
       allow get: if quarter.matches('^202[67]-Q[1-4]$');
       allow create, update: if quarter.matches('^202[67]-Q[1-4]$')
-        && rosterEditingEnabled() && validRoster(request.resource.data, quarter);
+        && rosterCanWrite() && validRoster(request.resource.data, quarter);
     }
 
     // ---------- 系統設定（首頁背景影片等）：所有人可讀，僅 Admin 可寫 ----------

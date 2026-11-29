@@ -706,12 +706,24 @@
           <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
         </svg>
       </button>
-      <dialog id="roster-edit-settings" class="m-auto rounded-xl border border-[#C5DEC8] bg-white p-5 text-[#2C5E34]" aria-label="排班管理">
-        <label class="flex items-center gap-2">
-          <input id="roster-edit-enabled" type="checkbox" onchange="setRosterEditing(this.checked)">
-          開放訪客編輯
-        </label>
-        <form method="dialog"><button class="mt-3 font-bold">關閉</button></form>
+      <dialog id="roster-edit-settings" class="m-auto w-[min(560px,94vw)] rounded-xl border border-[#C5DEC8] bg-white p-4 text-[#2C5E34]" aria-label="排班權限">
+        <h2 class="font-black text-lg mb-1">排班權限</h2>
+        <p class="text-xs text-[#5B7A60] mb-3">Admin、Superuser 隨時可改。下面的 leader 只在可編輯時間內、只能改勾選的欄位；其他人只能看。</p>
+        <div class="flex flex-wrap gap-2 items-center text-sm mb-3">
+          <span class="font-bold">可編輯時間</span>
+          <input id="serve-start" type="datetime-local" class="border rounded px-1.5 py-1">～
+          <input id="serve-end" type="datetime-local" class="border rounded px-1.5 py-1">
+          <span class="text-xs text-[#5B7A60] w-full">留空＝不限制</span>
+        </div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="font-bold text-sm">Leader</span>
+          <button type="button" onclick="addServeLeaderRow()" class="text-sm font-bold text-[#3D7A47]">＋ 新增 leader</button>
+        </div>
+        <div id="serve-leaders" class="space-y-2 max-h-[50vh] overflow-y-auto"></div>
+        <div class="flex justify-end gap-2 mt-3">
+          <form method="dialog"><button class="px-3 py-1.5 rounded border">取消</button></form>
+          <button id="serve-save" type="button" onclick="saveServeSettings()" class="px-3 py-1.5 rounded bg-[#3D7A47] text-white font-bold">儲存</button>
+        </div>
       </dialog>
     </div>
 
@@ -1487,23 +1499,42 @@
     const DRAFT_QUARTER = '2027-Q1';
     const DRAFT_STORAGE_KEY = 'clc-sr-roster-2027-q1-draft-v1';
     const FIREBASE_COLLECTION = 'clc_sr_roster_quarters';
-    let rosterEditingEnabled = false;
+    // 權限：Admin／Superuser 隨時可改全部；設定頁指定的 leader 在可編輯時間內只能改自己的欄位；其他人唯讀。
+    const SERVE_VIEW_MIN = 'public'; // 門檻：public＝訪客可看（以後要改會員以上，改這一行）
+    const SERVE_COLS = Object.fromEntries(Object.entries(SEARCH_ROLES).filter(([k]) => k !== 'speaker'));
+    const TAG_COL = { usherTags: 'usher', shuttleCars: 'shuttle' };
+    let rosterConfig = {};
     let rosterLoaded = false;
-    const canManageRoster = () => rosterEditingEnabled && rosterLoaded;
-    const canEditRoster = canManageRoster;
+    const serveIsAdmin = () => window.isAdmin === true;
+    function serveEmail() {
+      if (window.clcGuestView) return '';
+      try { return String((firebase.auth().currentUser || {}).email || '').toLowerCase(); } catch (_) { return ''; }
+    }
+    const toMs = t => t && typeof t.toMillis === 'function' ? t.toMillis() : null;
+    function serveWindowOpen() {
+      const now = Date.now(), a = toMs(rosterConfig.start), b = toMs(rosterConfig.end);
+      return (a == null || now >= a) && (b == null || now <= b);
+    }
+    function leaderCols() {
+      const me = serveEmail();
+      if (!me || !serveWindowOpen()) return [];
+      const l = (rosterConfig.leaders || []).find(x => String(x.email || '').toLowerCase() === me);
+      return l && Array.isArray(l.cols) ? l.cols : [];
+    }
+    const canManageRoster = () => rosterLoaded && serveIsAdmin();
+    const canEditCol = col => rosterLoaded && (serveIsAdmin() || leaderCols().includes(col));
+    const canEditRoster = () => rosterLoaded && (serveIsAdmin() || leaderCols().length > 0);
 
     function watchRosterEditing() {
       const db = getFirestoreDb();
       if (!db) return;
       return db.collection('system_config').doc('roster_editing').onSnapshot({ includeMetadataChanges: true }, (doc) => {
         if (doc.metadata.hasPendingWrites) return;
-        rosterEditingEnabled = !doc.metadata.fromCache && (!doc.exists || doc.data().enabled === true);
-        const input = document.getElementById('roster-edit-enabled');
-        if (!input.disabled) input.checked = rosterEditingEnabled;
+        rosterConfig = doc.exists ? (doc.data() || {}) : {};
         syncAdminUiState();
       }, (err) => {
         console.warn('Roster settings listener error:', err);
-        rosterEditingEnabled = false;
+        rosterConfig = {};
         syncAdminUiState();
       });
     }
@@ -1557,7 +1588,7 @@
       };
       firebaseSyncTimers.set(qKey, setTimeout(async () => {
         firebaseSyncTimers.delete(qKey);
-        if (!rosterEditingEnabled) return;
+        if (!canEditRoster()) return;
         try {
           await db.collection(FIREBASE_COLLECTION).doc(qKey).set(payload, { merge: true });
           showRosterDraftStatus('☁️ 已同步儲存至 Firebase');
@@ -1737,25 +1768,54 @@
     }
 
     function onAdminGearClick() {
-      if (window.isSuperuser !== true) return;
-      document.getElementById('roster-edit-enabled').checked = rosterEditingEnabled;
+      if (!serveIsAdmin()) return;
+      const pad = n => String(n).padStart(2, '0');
+      const local = t => { const ms = toMs(t); if (ms == null) return ''; const d = new Date(ms);
+        return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+      document.getElementById('serve-start').value = local(rosterConfig.start);
+      document.getElementById('serve-end').value = local(rosterConfig.end);
+      document.getElementById('serve-leaders').innerHTML = '';
+      (rosterConfig.leaders || []).forEach(addServeLeaderRow);
       document.getElementById('roster-edit-settings').showModal();
     }
 
-    async function setRosterEditing(enabled) {
-      if (window.isSuperuser !== true) return;
-      const input = document.getElementById('roster-edit-enabled');
-      input.disabled = true;
+    function addServeLeaderRow(l = {}) {
+      const row = document.createElement('div');
+      row.className = 'serve-leader border border-[#C5DEC8] rounded-lg p-2 space-y-1.5';
+      row.innerHTML = `<div class="flex gap-1.5">
+          <input data-f="name" placeholder="姓名" class="w-24 border rounded px-1.5 py-1 text-sm">
+          <input data-f="email" type="email" placeholder="Gmail" class="flex-1 min-w-0 border rounded px-1.5 py-1 text-sm">
+          <button type="button" title="刪除" class="px-2 text-[#C53030] font-bold">✕</button></div>
+        <div class="flex flex-wrap gap-x-3 gap-y-1 text-sm">${Object.entries(SERVE_COLS).map(([k, v]) =>
+          `<label class="inline-flex items-center gap-1"><input type="checkbox" value="${k}">${v}</label>`).join('')}</div>`;
+      row.querySelector('[data-f=name]').value = l.name || '';
+      row.querySelector('[data-f=email]').value = l.email || '';
+      row.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = (l.cols || []).includes(c.value); });
+      row.querySelector('button').onclick = () => { if (confirm('刪除這位 leader？')) row.remove(); };
+      document.getElementById('serve-leaders').appendChild(row);
+    }
+
+    async function saveServeSettings() {
+      if (!serveIsAdmin()) return;
+      const ts = id => { const v = document.getElementById(id).value; return v ? firebase.firestore.Timestamp.fromDate(new Date(v)) : null; };
+      const leaders = [...document.querySelectorAll('#serve-leaders .serve-leader')].map(row => ({
+        name: row.querySelector('[data-f=name]').value.trim(),
+        email: row.querySelector('[data-f=email]').value.trim().toLowerCase(),
+        cols: [...row.querySelectorAll('input[type=checkbox]:checked')].map(c => c.value)
+      })).filter(l => l.email);
+      const data = { leaders, editors: leaders.map(l => l.email), start: ts('serve-start'), end: ts('serve-end') };
+      if (data.start && data.end && data.start.toMillis() > data.end.toMillis()) { showToast('結束時間要晚於開始時間'); return; }
+      const btn = document.getElementById('serve-save');
+      btn.disabled = true;
       try {
-        await getFirestoreDb().collection('system_config').doc('roster_editing').set({ enabled });
-        input.checked = rosterEditingEnabled;
-        showToast(enabled ? '已開放訪客編輯' : '已關閉編輯');
+        await getFirestoreDb().collection('system_config').doc('roster_editing').set(data);
+        showToast('已儲存排班權限');
+        document.getElementById('roster-edit-settings').close();
       } catch (err) {
         console.warn('Roster settings save error:', err);
-        input.checked = rosterEditingEnabled;
-        showToast('無法儲存編輯設定');
+        showToast('無法儲存設定');
       } finally {
-        input.disabled = false;
+        btn.disabled = false;
       }
     }
 
@@ -1764,7 +1824,7 @@
       const gearBtn = document.getElementById('roster-settings-button');
       const arrowEl = document.getElementById('version-status-arrow');
       const badgeEl = document.getElementById('version-status-badge');
-      if (gearBtn) gearBtn.hidden = window.isSuperuser !== true;
+      if (gearBtn) gearBtn.hidden = !serveIsAdmin();
       if (arrowEl) arrowEl.style.display = 'inline-block';
       if (badgeEl) {
         badgeEl.classList.add('cursor-pointer');
@@ -2451,7 +2511,7 @@
                 <input type="text"
                   data-song-row="${globalRow}"
                   value="${escapeHtml(week.songs[cfg.key])}"
-                  ${canEditRoster() ? '' : 'readonly'}
+                  ${canEditCol('worship') ? '' : 'readonly'}
                   oninput="updateSongField(${realIdx}, '${cfg.key}', this.value)"
                   placeholder="${cfg.placeholder}"
                   class="w-full h-[24px] text-[14px] font-bold text-[#1E3323] bg-transparent px-1 rounded focus:bg-white focus:ring-1 focus:ring-[#3D7A47] focus:outline-none" />
@@ -2492,10 +2552,10 @@
           tdUsherTag.className = 'px-0.5 h-[31px] align-middle text-center bg-[#F7FAF7] select-none';
           attachGridCellEvents(tdUsherTag, globalRow, 5, false);
           tdUsherTag.innerHTML = usherTagText
-            ? `<span contenteditable="${canManageRoster()}"
+            ? `<span contenteditable="${canEditCol('usher')}"
                 onblur="updateTagArray(${realIdx}, 'usherTags', ${r}, this.innerText)"
                 class="editable-cell inline-flex items-center justify-center w-[54px] h-[22px] text-[11px] font-bold rounded-full border border-[#C5DEC8] bg-[#EEF6EE] text-[#2C5E34] leading-none whitespace-nowrap">${escapeHtml(usherTagText)}</span>`
-            : `<span contenteditable="${canManageRoster()}"
+            : `<span contenteditable="${canEditCol('usher')}"
                 onblur="updateTagArray(${realIdx}, 'usherTags', ${r}, this.innerText)"
                 class="editable-cell inline-flex items-center justify-center w-[54px] h-[22px] text-[11px] rounded-full text-transparent"></span>`;
           tr.appendChild(tdUsherTag);
@@ -2528,11 +2588,11 @@
               ? 'border-[#8BC3CB] bg-[#E6F4F6] text-[#1E5B70] font-black text-[10px] leading-[1.06]'
               : 'border-[#C5DEC8] bg-[#EEF6EE] text-[#2C5E34] font-bold text-[11px] leading-none';
 
-            tdCar.innerHTML = `<span contenteditable="${canManageRoster()}"
+            tdCar.innerHTML = `<span contenteditable="${canEditCol('shuttle')}"
               onblur="updateTagArray(${realIdx}, 'shuttleCars', ${r}, this.innerText)"
               class="editable-cell inline-flex flex-col items-center justify-center w-[64px] h-[25px] rounded-lg border px-0.5 text-center ${carBadgeStyle}">${innerCarHtml}</span>`;
           } else {
-            tdCar.innerHTML = `<span contenteditable="${canManageRoster()}"
+            tdCar.innerHTML = `<span contenteditable="${canEditCol('shuttle')}"
               onblur="updateTagArray(${realIdx}, 'shuttleCars', ${r}, this.innerText)"
               class="editable-cell inline-flex items-center justify-center w-[64px] h-[25px] rounded-lg text-transparent"></span>`;
           }
@@ -2652,7 +2712,7 @@
       const editor = document.createElement('div');
       const isChanged = weeks[weekIdx].changedCells[`${colKey}:${rowIdx}`];
       const isPraiseExerciseNote = colKey === 'exercise' && (value === '讚美操' || value === '健康操');
-      const editable = canEditRoster();
+      const editable = canEditCol(colKey);
 
       td.dataset.weekIdx = weekIdx;
       td.dataset.colKey = colKey;
@@ -2677,7 +2737,7 @@
       attachGridCellEvents(td, globalRow, gridCol, editable);
 
       function storeName() {
-        if (!canEditRoster()) return;
+        if (!canEditCol(colKey)) return;
         // Preserve internal newlines created by Shift+Enter while stripping trailing empty lines
         const cleaned = editor.innerText.replace(/\r\n/g, '\n').replace(/\n+$/, '');
         if (weeks[weekIdx][colKey][rowIdx] === cleaned) return;
@@ -2694,7 +2754,7 @@
           e.preventDefault();
           if (e.shiftKey) {
             // Shift + Enter: insert newline inside inner div (fixed 31px height clips overflow)
-            if (canEditRoster()) {
+            if (canEditCol(colKey)) {
               insertNewlineInCell();
               storeName();
             }
@@ -3304,7 +3364,7 @@
             if (visited.has(key)) continue;
             visited.add(key);
             const target = resolveGridCoordinate(r, c);
-            if (!target) continue;
+            if (!target || !canEditCol(target.colKey)) continue;
             weeks[target.weekIdx][target.colKey][target.rowIdx] = '';
             cleared++;
           }
@@ -3500,7 +3560,7 @@
               if (visited.has(key)) continue;
               visited.add(key);
               const target = resolveGridCoordinate(r, c);
-              if (!target) continue;
+              if (!target || !canEditCol(target.colKey)) continue;
               weeks[target.weekIdx][target.colKey][target.rowIdx] = fillVal;
               flashedCoords.push(target);
               pastedCount++;
@@ -3514,7 +3574,7 @@
             const targetR = minR + rOff;
             const targetC = minC + cOff;
             const target = resolveGridCoordinate(targetR, targetC);
-            if (!target) continue; // Automatically skip fixed labels & song rows
+            if (!target || !canEditCol(target.colKey)) continue; // skip fixed labels, song rows, others' columns
 
             const val = (matrix[rOff][cOff] || '').trim();
             weeks[target.weekIdx][target.colKey][target.rowIdx] = val;
@@ -3731,7 +3791,7 @@
     }
 
     function updateTagArray(weekIdx, arrayKey, rowIdx, rawText) {
-      if (!canManageRoster()) return;
+      if (!canEditCol(TAG_COL[arrayKey] || '')) return;
       const weeks = quarter().weeks;
       weeks[weekIdx][arrayKey][rowIdx] = rawText.replace(/\s+/g, ' ').trim();
       saveRosterDraft();
@@ -3759,7 +3819,7 @@
     }
 
     function updateSongField(weekIdx, songKey, val) {
-      if (!canEditRoster()) return;
+      if (!canEditCol('worship')) return;
       const weeks = quarter().weeks;
       weeks[weekIdx].songs[songKey] = val.trim();
       saveRosterDraft();
@@ -4002,7 +4062,7 @@
     window.addEventListener('resize',resizeRosterViewport);
     let lastKnownEditState;
     function syncAdminUiState() {
-      const state = `${canEditRoster()}:${window.isSuperuser === true}`;
+      const state = `${serveIsAdmin()}:${rosterLoaded}:${leaderCols().join(',')}`;
       if (state === lastKnownEditState) return;
       lastKnownEditState = state;
       renderRosterSettings();
