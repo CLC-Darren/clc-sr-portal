@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
   <title>CLC SR | 表單後台</title>
   <meta name="theme-color" content="#007E8A">
+  <script>document.documentElement.classList.add('dark');</script>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="favicon.svg?v=sr-icon-20261109-v2" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=sr-icon-20261109-v2">
@@ -16,53 +17,88 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   
   <link rel="stylesheet" href="css/sr-ui.css?v=20261111c">
+  <link rel="stylesheet" href="https://clc-dx04.pages.dev/lf/shared/admin/admin.v1.css?v=7">
+  <link rel="stylesheet" href="js/admin-shell.css?v=2">
   <style>
-    .tab[aria-selected="true"] { background: #007E8A; color: #fff; border-color: #007E8A; }
-    .mini-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
-    .mini-table th, .mini-table td { padding: .5rem .55rem; border-bottom: 1px solid rgba(255,255,255,.08); text-align: left; vertical-align: top; }
-    .mini-table th { color: #a3acbe; font-weight: 800; white-space: nowrap; position: sticky; top: 0; background: #161924; }
+    .sj-verse { align-items:flex-start; }
+    .sj-verse .lfa-edit { display:block; white-space:normal; }
+    .sj-themes { display:grid; gap:12px; padding:16px 18px; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); }
+    .sj-theme { border:1px solid var(--lfa-border); border-radius:var(--lfa-r-md); background:var(--lfa-surface-alt); padding:8px; display:flex; flex-direction:column; gap:8px; }
+    .sj-theme img { width:100%; aspect-ratio:4/5; object-fit:cover; border-radius:var(--lfa-r-sm); }
+    .sj-add { display:grid; gap:8px; grid-template-columns:1fr; padding:12px 18px; border-top:1px solid var(--lfa-border); }
+    @media (min-width:640px) { .sj-add { grid-template-columns:1fr 10rem auto; } .sj-add.sj-add-t { grid-template-columns:1fr auto; } }
+    .admin-only.hidden { display:none !important; }
   </style>
 </head>
 <body class="min-h-screen bg-[#090A0F] text-slate-100">
   <header id="clc-header"></header>
 
-  <main class="max-w-3xl mx-auto px-4 py-7">
-    <div class="flex items-center justify-between gap-3 mb-4">
+  <main class="lfa-vars w-full px-3 sm:px-6 py-4 lg:py-6 space-y-4" data-brand="DX">
+    <div class="flex items-center justify-between gap-3">
       <h1 class="text-xl font-extrabold">🎨 表單後台</h1>
       <div class="relative shrink-0"><button id="pageMenuGear" data-menu="newfriends" type="button" onclick="togglePageMenu()" title="表單選單" aria-label="表單選單" class="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 flex items-center justify-center text-[13px] transition active:scale-95">⚙️</button></div>
     </div>
-    <section id="gateChecking" class="sr-card p-6 text-center" role="status">正在確認登入身分…</section>
-    <section id="gateLogin" class="hidden sr-card p-8 text-center space-y-4">
+    <section id="gateChecking" class="lfa-card p-6 text-center" role="status">正在確認登入身分…</section>
+    <section id="gateLogin" class="hidden lfa-card p-8 text-center space-y-4">
       <p class="text-base font-bold">請先用管理員 Google 帳號登入。</p>
-      <button type="button" class="sr-btn sr-btn-primary" onclick="triggerAdminLogin()">用 Google 帳號登入</button>
+      <button type="button" class="lfa-btn lfa-btn-primary" onclick="triggerAdminLogin()">用 Google 帳號登入</button>
     </section>
-    <section id="app" class="hidden space-y-5">
-      <div id="viewerNote" class="hidden rounded-2xl border border-sky-400/30 bg-sky-400/10 text-sky-200 px-4 py-3 font-bold text-sm">👁️ 唯讀權限，只能查看。</div>
-      <div class="grid grid-cols-2 gap-2" role="tablist">
-        <button class="tab sr-btn sr-btn-ghost" role="tab" data-tab="verses" aria-selected="true">📖 經文</button>
-        <button class="tab sr-btn sr-btn-ghost" role="tab" data-tab="themes" aria-selected="false">🖼️ 背卡</button>
-      </div>
+    <section id="app" class="hidden space-y-4">
+      <div id="viewerNote" class="hidden rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs sm:text-sm text-sky-300 font-semibold">👁️ 目前為「唯讀檢視」權限：可查看，無法新增、修改或儲存。</div>
+      <div id="haShell" class="ha-shell lfa-layout" data-view="menu">
+        <nav class="lfa-side" aria-label="表單後台分類">
+          <div class="lfa-side-title">新朋友紀念卡</div>
+          <ul class="lfa-nav">
+            <li class="lfa-nav-item lfa-on" tabindex="0" data-nav="verses" onclick="AdminShell.navTo('verses')"><div class="lfa-nav-left"><span class="ha-nav-label">📖 經文</span></div><div class="lfa-nav-right"><span id="badgeVerses" class="lfa-tag"></span><span class="lfa-chev">›</span></div></li>
+            <li class="lfa-nav-item" tabindex="0" data-nav="themes" onclick="AdminShell.navTo('themes')"><div class="lfa-nav-left"><span class="ha-nav-label">🖼️ 背卡</span></div><div class="lfa-nav-right"><span id="badgeThemes" class="lfa-tag"></span><span class="lfa-chev">›</span></div></li>
+          </ul>
+          <div class="lfa-side-title">前往</div>
+          <ul class="lfa-nav">
+            <li><a href="join.html" class="lfa-nav-item"><div class="lfa-nav-left"><span>✏️ 新朋友表單</span></div><div class="lfa-nav-right"><span class="lfa-chev">›</span></div></a></li>
+          </ul>
+        </nav>
+        <section class="lfa-main">
+          <button type="button" class="ha-back" onclick="AdminShell.navBack()">‹ 返回</button>
+          <h2 id="haPageTitle" class="ha-page-title">📖 經文</h2>
 
-      <div data-panel="verses" class="sr-card p-4 space-y-3">
-        <p class="sr-help">打勾的經文才會隨機出現在新朋友的紀念卡上。改完按「儲存」。</p>
-        <div id="verseList" class="space-y-1.5"></div>
-        <div class="admin-only grid gap-2 sm:grid-cols-[1fr_9rem_auto]">
-          <input id="vText" class="sr-input" placeholder="經文（和合本）"><input id="vRef" class="sr-input" placeholder="出處，如 詩篇 23:1">
-          <button id="vAdd" type="button" class="sr-btn sr-btn-ghost">＋ 加入</button>
-        </div>
-        <div class="admin-only flex gap-2 justify-end"><button id="vReset" type="button" class="sr-btn sr-btn-ghost">恢復預設</button><button id="vSave" type="button" class="sr-btn sr-btn-primary">儲存</button></div>
-      </div>
+          <div data-pane="verses">
+            <div class="lfa-card">
+              <div class="lfa-card-head lfa-tools">
+                <div class="min-w-0">
+                  <div class="lfa-card-title">紀念卡經文</div>
+                  <div class="lfa-card-sub">打勾的經文才會隨機出現在新朋友的紀念卡上；點文字直接改。改完按「儲存」。</div>
+                </div>
+                <div class="admin-only flex items-center gap-2 shrink-0">
+                  <button id="vReset" type="button" class="lfa-btn lfa-btn-secondary">恢復預設</button>
+                  <button id="vSave" type="button" class="lfa-btn lfa-btn-primary">儲存</button>
+                </div>
+              </div>
+              <div id="verseList"></div>
+              <div class="admin-only sj-add">
+                <input id="vText" class="lfa-input" placeholder="經文（和合本）"><input id="vRef" class="lfa-input" placeholder="出處，如 詩篇 23:1">
+                <button id="vAdd" type="button" class="lfa-btn lfa-btn-secondary">＋ 加入</button>
+              </div>
+            </div>
+          </div>
 
-      <div data-panel="themes" class="hidden sr-card p-4 space-y-3">
-        <p class="sr-help">背卡會鋪滿整張紀念卡（文字在上面），建議用淺色、直式（約 1080×1350）的圖。可以設定期間，例如聖誕節 12/1–12/31；有設日期的優先，沒設日期的當平常背卡。</p>
-        <div id="themeList" class="grid gap-3 sm:grid-cols-2"></div>
-        <div class="admin-only grid gap-2 sm:grid-cols-[1fr_auto]">
-          <input id="tName" class="sr-input" placeholder="背卡名稱，如 聖誕節">
-          <label class="sr-btn sr-btn-primary cursor-pointer">⬆️ 上傳圖片<input id="tFile" type="file" accept="image/*" class="hidden"></label>
-        </div>
+          <div data-pane="themes" class="hidden">
+            <div class="lfa-card">
+              <div class="lfa-card-head">
+                <div class="lfa-card-title">紀念卡背卡</div>
+                <div class="lfa-card-sub">背卡鋪滿整張紀念卡（文字在上面），建議淺色、直式（約 1080×1350）。可設期間，例如聖誕節 12/1–12/31；有設日期的優先，沒設日期的當平常背卡。名稱點一下直接改；開關、日期改了自動存。</div>
+              </div>
+              <div id="themeList" class="sj-themes"></div>
+              <div class="admin-only sj-add sj-add-t">
+                <input id="tName" class="lfa-input" placeholder="背卡名稱，如 聖誕節">
+                <label class="lfa-btn lfa-btn-primary cursor-pointer text-center">⬆️ 上傳圖片<input id="tFile" type="file" accept="image/*" class="hidden"></label>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     </section>
   </main>
+  <script src="js/admin-shell.js?v=2"></script>
   <script src="header.js?v=20261129-z50"></script>
   <script src="js/sr-data.js?v=20261112-leaders"></script>
   <script>
@@ -103,20 +139,25 @@
     let verses = DEF.map(v => ({ ...v })), admin = false, started = false;
     const fail = (m, e) => { console.error(e); SR.toast(m + '（' + (e.code || e.message) + '）', 'error'); };
 
-    document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
-      document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', String(x === b)));
-      document.querySelectorAll('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== b.dataset.tab));
-    }));
 
     // ---------- 經文 ----------
     function renderVerses() {
-      $('verseList').innerHTML = verses.map((v, i) => `<div class="flex items-start gap-2 text-sm py-1 border-b border-white/5">
-        <input type="checkbox" data-on="${i}" ${v.on ? 'checked' : ''} ${admin ? '' : 'disabled'} class="mt-1" aria-label="使用 ${esc(v.r)}">
-        <div class="flex-1"><div>${esc(v.t)}</div><div class="text-xs text-slate-400">${esc(v.r)}</div></div>
-        ${admin ? `<button type="button" data-del="${i}" class="text-xs text-slate-400 hover:text-red-300" aria-label="刪除 ${esc(v.r)}">刪除</button>` : ''}</div>`).join('');
+      const ed = admin ? 'true' : 'false';
+      $('verseList').innerHTML = verses.map((v, i) => `<div class="lfa-item sj-verse">
+        <div class="lfa-item-left" style="align-items:flex-start">
+          <label class="lfa-check" style="margin-top:3px"><input type="checkbox" data-on="${i}" ${v.on ? 'checked' : ''} ${admin ? '' : 'disabled'} aria-label="使用 ${esc(v.r)}"></label>
+          <div class="lfa-item-info">
+            <div contenteditable="${ed}" spellcheck="false" data-f="t" data-i="${i}" class="lfa-edit" style="font-size:14px">${esc(v.t)}</div>
+            <div contenteditable="${ed}" spellcheck="false" data-f="r" data-i="${i}" class="lfa-edit lfa-hint" style="margin-top:4px">${esc(v.r)}</div>
+          </div>
+        </div>
+        ${admin ? `<div class="lfa-item-right"><button type="button" data-del="${i}" class="lfa-icon-btn lfa-icon-danger" title="刪除" aria-label="刪除 ${esc(v.r)}">🗑</button></div>` : ''}</div>`).join('');
+      $('badgeVerses').textContent = verses.filter(v => v.on).length + '/' + verses.length;
     }
-    $('verseList').addEventListener('change', e => { const i = e.target.dataset.on; if (i != null) verses[i].on = e.target.checked; });
-    $('verseList').addEventListener('click', e => { const i = e.target.dataset.del; if (i != null) { verses.splice(i, 1); renderVerses(); } });
+    $('verseList').addEventListener('change', e => { const i = e.target.dataset.on; if (i != null) { verses[i].on = e.target.checked; $('badgeVerses').textContent = verses.filter(v => v.on).length + '/' + verses.length; } });
+    $('verseList').addEventListener('focusout', e => { const { f, i } = e.target.dataset; if (!f) return; const t = e.target.innerText.replace(/\s+/g, ' ').trim(); if (t) verses[i][f] = t; else e.target.textContent = verses[i][f]; });
+    $('verseList').addEventListener('keydown', e => { if (e.target.dataset.f && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.target.blur(); } });
+    $('verseList').addEventListener('click', e => { const i = e.target.closest('[data-del]')?.dataset.del; if (i != null) { verses.splice(i, 1); renderVerses(); } });
     $('vAdd').addEventListener('click', () => {
       const t = $('vText').value.trim(), r = $('vRef').value.trim();
       if (!t || !r) { SR.toast('經文和出處都要填', 'error'); return; }
@@ -132,17 +173,18 @@
     // ---------- 背卡 ----------
     let themes = [];
     function renderThemes() {
-      $('themeList').innerHTML = themes.length ? themes.map(t => `<div class="rounded-xl border border-white/10 p-2 space-y-2">
-        <img src="${t.data}" alt="${esc(t.name)}" class="w-full aspect-[4/5] object-cover rounded-lg">
-        <div class="font-bold text-sm">${esc(t.name)}</div>
-        <div class="grid grid-cols-2 gap-1.5 text-xs">
-          <label>開始<input type="date" data-k="from" data-id="${t.id}" value="${t.from || ''}" class="sr-input !py-1" ${admin ? '' : 'disabled'}></label>
-          <label>結束<input type="date" data-k="to" data-id="${t.id}" value="${t.to || ''}" class="sr-input !py-1" ${admin ? '' : 'disabled'}></label>
+      $('badgeThemes').textContent = themes.length ? themes.filter(t => t.on).length + '/' + themes.length : '';
+      $('themeList').innerHTML = themes.length ? themes.map(t => `<div class="sj-theme">
+        <img src="${t.data}" alt="${esc(t.name)}">
+        <div contenteditable="${admin ? 'true' : 'false'}" spellcheck="false" data-name="${t.id}" class="lfa-edit" style="font-weight:700;font-size:14px">${esc(t.name)}</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <label class="lfa-hint">開始<input type="date" data-k="from" data-id="${t.id}" value="${t.from || ''}" class="lfa-input" style="padding:4px 6px" ${admin ? '' : 'disabled'}></label>
+          <label class="lfa-hint">結束<input type="date" data-k="to" data-id="${t.id}" value="${t.to || ''}" class="lfa-input" style="padding:4px 6px" ${admin ? '' : 'disabled'}></label>
         </div>
-        <div class="flex items-center justify-between text-sm">
-          <label class="flex items-center gap-1.5"><input type="checkbox" data-k="on" data-id="${t.id}" ${t.on ? 'checked' : ''} ${admin ? '' : 'disabled'}>啟用</label>
-          ${admin ? `<button type="button" data-del-t="${t.id}" class="text-xs text-slate-400 hover:text-red-300">刪除</button>` : ''}
-        </div></div>`).join('') : '<p class="sr-help">還沒有背卡，目前用預設的米色背卡。</p>';
+        <div class="flex items-center justify-between">
+          <label class="flex items-center gap-2 text-sm"><span class="lfa-switch"><input type="checkbox" data-k="on" data-id="${t.id}" ${t.on ? 'checked' : ''} ${admin ? '' : 'disabled'}><span class="lfa-slider"></span></span>啟用</label>
+          ${admin ? `<button type="button" data-del-t="${t.id}" class="lfa-icon-btn lfa-icon-danger" title="刪除" aria-label="刪除 ${esc(t.name)}">🗑</button>` : ''}
+        </div></div>`).join('') : '<p class="lfa-hint">還沒有背卡，目前用預設的米色背卡。</p>';
     }
     $('themeList').addEventListener('change', async e => {
       const { k, id } = e.target.dataset; if (!k) return;
@@ -150,9 +192,17 @@
       catch (err) { fail('更新失敗', err); }
     });
     $('themeList').addEventListener('click', async e => {
-      const id = e.target.dataset.delT; if (!id) return;
+      const id = e.target.closest('[data-del-t]')?.dataset.delT; if (!id) return;
+      const t = themes.find(x => x.id === id); if (!confirm('刪除背卡「' + (t ? t.name : '') + '」？')) return;
       try { await window.db.collection('cardThemes').doc(id).delete(); SR.toast('已刪除'); } catch (err) { fail('刪除失敗', err); }
     });
+    $('themeList').addEventListener('focusout', async e => {
+      const id = e.target.dataset.name; if (!id) return;
+      const t = themes.find(x => x.id === id), name = e.target.innerText.replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (!t || !name || name === t.name) { e.target.textContent = t ? t.name : ''; return; }
+      try { await window.db.collection('cardThemes').doc(id).update({ name, ...SR.stamp() }); SR.toast('已更新'); } catch (err) { e.target.textContent = t.name; fail('更新失敗', err); }
+    });
+    $('themeList').addEventListener('keydown', e => { if (e.target.dataset.name && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.target.blur(); } });
     function compress(file) {
       return new Promise((ok, bad) => {
         const img = new Image(); img.onerror = bad;
