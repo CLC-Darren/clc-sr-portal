@@ -389,7 +389,7 @@
         isChanged
           ? 'bg-[#E53E3E] text-white font-black'
           : isPraiseExerciseNote
-            ? 'text-[#C83E6B] font-bold'
+            ? (value === '讚美操' ? 'text-[#E0007F] font-bold' : 'text-[#00897B] font-bold')
             : 'text-[#1E3323]'
       }`;
 
