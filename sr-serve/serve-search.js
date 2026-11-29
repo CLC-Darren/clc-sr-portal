@@ -96,9 +96,10 @@
         const match = /^(\d{1,2})月\s*(\d{1,2})日$/.exec(week.date.trim());
         const date = match ? qObj.year+'-'+match[1].padStart(2,'0')+'-'+match[2].padStart(2,'0') : '';
         if (!date || quarterOverrideFor(qObj, week)) return [];
-        const rows = Object.keys(SEARCH_ROLES).filter(role => role !== 'speaker').flatMap(role => (week[role] || []).flatMap(value => {
+        const rows = Object.keys(SEARCH_ROLES).filter(role => role !== 'speaker').flatMap(role => (week[role] || []).flatMap((value, idx) => {
           const name = value.trim();
-          return !name || /^[（(]/.test(name) || ['讚美操','健康操','訂便當'].includes(name) ? [] : [{date,month:week.month,role,name}];
+          const r = role === 'loungeBP' && idx < 3 ? 'loungeReception' : role; // 右欄上三格是交誼廳接待
+          return !name || /^[（(]/.test(name) || ['讚美操','健康操','訂便當'].includes(name) ? [] : [{date,month:week.month,role:r,name}];
         }));
         const speaker = week.speaker.trim();
         const name = speaker.replace(/\s*(牧師|師母|傳道|弟兄|姊妹|姐妹|長老|執事|老師)\s*$/,'').trim();

@@ -305,17 +305,20 @@
           }
           tr.appendChild(createNameCell(realIdx, 'loungeReception', r, week.loungeReception[r] || '', globalRow, 12));
 
-          if (r === 0) {
+          // 右欄：上三格（loungeBP 0–2）標「交誼廳接待」，下三格（loungeBP 3–5）標「量血壓」
+          if (r === 0 || r === 3) {
+            const isRecHalf = r === 0;
             const tdVerticalBpLabel = document.createElement('td');
-            tdVerticalBpLabel.rowSpan = 6;
-            tdVerticalBpLabel.dataset.globalRowStart = displayIdx * 6;
-            tdVerticalBpLabel.dataset.globalRowEnd = displayIdx * 6 + 5;
+            tdVerticalBpLabel.rowSpan = 3;
+            tdVerticalBpLabel.dataset.globalRowStart = displayIdx * 6 + r;
+            tdVerticalBpLabel.dataset.globalRowEnd = displayIdx * 6 + r + 2;
             tdVerticalBpLabel.dataset.gridCol = 13;
             tdVerticalBpLabel.dataset.isFixed = 'true';
             const bpDividerClass = isMonthEnd ? 'month-divider-cell' : 'week-divider-cell';
             tdVerticalBpLabel.className = `bg-[#E6F4F6] ${bpDividerClass} text-[#23626E] font-bold text-[12px] text-center align-middle py-1 select-none cursor-pointer hover:bg-[#D3ECF0] leading-none`;
-            attachGridCellEvents(tdVerticalBpLabel, displayIdx * 6, 13, false);
-            tdVerticalBpLabel.innerHTML = `<div class="vertical-zh-single mx-auto">量血壓</div>`;
+            if (isRecHalf) tdVerticalBpLabel.className = tdVerticalBpLabel.className.replace(bpDividerClass, '').replace('bg-[#E6F4F6]', 'bg-[#EEF6EE]').replace('text-[#23626E]', 'text-[#2C5E34]').replace('hover:bg-[#D3ECF0]', 'hover:bg-[#DCECDC]');
+            attachGridCellEvents(tdVerticalBpLabel, displayIdx * 6 + r, 13, false);
+            tdVerticalBpLabel.innerHTML = `<div class="vertical-zh-single mx-auto">${isRecHalf ? '交誼廳接待' : '量血壓'}</div>`;
             tr.appendChild(tdVerticalBpLabel);
           }
           tr.appendChild(createNameCell(realIdx, 'loungeBP', r, week.loungeBP[r] || '', globalRow, 14));

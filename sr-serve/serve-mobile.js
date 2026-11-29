@@ -50,18 +50,24 @@
         const roleBlocks = [];
 
         roleDefs.forEach(def => {
-          const names = week[def.key] || [];
+          // 交誼廳右欄：loungeBP 上三格（0–2）是交誼廳接待，下三格（3–5）才是量血壓
+          const bp = week.loungeBP || [];
+          const cells = def.key === 'loungeReception'
+            ? (week.loungeReception || []).map((n, i) => [n, 'loungeReception', i]).concat(bp.slice(0, 3).map((n, i) => [n, 'loungeBP', i]))
+            : def.key === 'loungeBP'
+              ? bp.slice(3, 6).map((n, i) => [n, 'loungeBP', i + 3])
+              : (week[def.key] || []).map((n, i) => [n, def.key, i]);
           const tags = def.tagKey ? (week[def.tagKey] || []) : [];
           const items = [];
 
-          names.forEach((rawName, idx) => {
+          cells.forEach(([rawName, cellKey, idx]) => {
             const name = (rawName || '').trim();
             if (!name) return;
             if (def.key === 'meal' && idx === 5) { if (name === '訂便當') items.push({ name, bento: true, tag: '' }); return; }
             items.push({
               name,
               tag: (tags[idx] || '').trim(),
-              isChanged: !!week.changedCells[`${def.key}:${idx}`]
+              isChanged: !!week.changedCells[`${cellKey}:${idx}`]
             });
           });
 
