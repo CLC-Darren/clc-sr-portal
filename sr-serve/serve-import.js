@@ -74,6 +74,7 @@
           return splitNames(c).map(function (n) {
             if (n[0] === '?' || n[0] === '？') return { n: n, s: 'unsure' };
             if (knownKeys.has(nameKey(n))) return { n: n, s: 'ok' };
+            if (k === 'meal' && /便當|愛宴自主/.test(n)) return { n: n, s: 'ok' }; // 愛宴最後一格：訂便當／愛宴自主
             var best = null, bs = Infinity;
             known.forEach(function (k2) { var sc = nameScore(n, k2); if (sc < bs) { bs = sc; best = k2; } });
             return { n: n, s: 'new', like: bs <= 5 ? best : '' };
@@ -115,6 +116,7 @@
     q.calendar = cal;
     localRosterSettings[res.qKey] = Object.assign({}, localRosterSettings[res.qKey] || {}, { calendar: cal });
     try { localStorage.setItem(CALENDAR_KEY, JSON.stringify(localRosterSettings)); } catch (_) {}
+    if (window.normalizeBento) normalizeBento(q.weeks); // 訂便當 → 愛宴最後一格
     return rosterStore(res.qKey).save({
       year: q.year, title: q.title, months: q.months, versionStatus: versionStatus,
       weeks: JSON.parse(JSON.stringify(q.weeks)), calendar: cal

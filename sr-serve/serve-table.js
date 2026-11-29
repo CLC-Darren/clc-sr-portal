@@ -20,7 +20,25 @@
       }
     }
 
+    // 愛宴最後一格（meal[5]）＝「訂便當」或空白（愛宴自主，畫面上不顯示）。
+    // 舊資料：愛宴其他格寫「訂便當／(訂便當)」→ 移到最後一格；Admin 開著時自動存回。
+    const BENTO = '訂便當';
+    function normalizeBento(weeks) {
+      let changed = false;
+      (weeks || []).forEach(w => {
+        if (!Array.isArray(w.meal)) return;
+        while (w.meal.length < 6) w.meal.push('');
+        let bento = /便當/.test(w.meal[5] || '');
+        for (let i = 0; i < 5; i++) {
+          if (/^[（(]?\s*訂?便當\s*[)）]?$/.test((w.meal[i] || '').trim())) { w.meal[i] = ''; bento = true; changed = true; }
+        }
+        const v = bento ? BENTO : '';
+        if (w.meal[5] !== v && (bento || /便當|自主/.test(w.meal[5] || ''))) { w.meal[5] = v; changed = true; }
+      });
+      return changed;
+    }
     function renderDesktopTable() {
+      if (normalizeBento(quarter().weeks) && canManageRoster()) setTimeout(saveRosterDraft, 0);
       const tbody = document.getElementById('roster-tbody');
       desktopEventObserver?.disconnect();
       tbody.innerHTML = '';
@@ -389,9 +407,30 @@
         isChanged
           ? 'bg-[#E53E3E] text-white font-black'
           : isPraiseExerciseNote
-            ? (value === '讚美操' ? 'text-[#E0007F] font-bold' : 'text-[#00897B] font-bold')
+            ? (value === '讚美操' ? 'text-[#E0007F] font-bold' : 'text-[#8E3FD6] font-bold')
             : 'text-[#1E3323]'
       }`;
+
+      if (colKey === 'meal' && rowIdx === 5) { // 訂便當／愛宴自主
+        td.className = 'roster-name-cell text-center';
+        if (editable) {
+          const sel = document.createElement('select');
+          sel.className = 'text-[12px] font-bold rounded-md border border-[#FDBA74] ' + (value === BENTO ? 'bg-[#FFF1E0] text-[#C2410C]' : 'bg-white text-[#6B7280]');
+          sel.innerHTML = '<option value="">愛宴自主</option><option value="訂便當">訂便當</option>';
+          sel.value = value === BENTO ? BENTO : '';
+          ['mousedown', 'touchstart', 'keydown'].forEach(t => sel.addEventListener(t, e => e.stopPropagation()));
+          sel.onchange = () => {
+            if (!canEditCol(colKey)) return;
+            weeks[weekIdx].meal[5] = sel.value;
+            saveRosterDraft(); renderDesktopTable(); renderMobileCards();
+          };
+          td.appendChild(sel);
+        } else if (value === BENTO) {
+          td.innerHTML = '<span class="text-[12px] font-black px-1.5 py-0.5 rounded-md bg-[#FFF1E0] text-[#C2410C] border border-[#FDBA74]">訂便當</span>';
+        }
+        attachGridCellEvents(td, globalRow, gridCol, false);
+        return td;
+      }
 
       editor.className = 'roster-name-editor';
       editor.contentEditable = String(editable);

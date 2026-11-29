@@ -98,7 +98,7 @@
         if (!date || quarterOverrideFor(qObj, week)) return [];
         const rows = Object.keys(SEARCH_ROLES).filter(role => role !== 'speaker').flatMap(role => (week[role] || []).flatMap(value => {
           const name = value.trim();
-          return !name || /^[（(]/.test(name) || ['讚美操','健康操'].includes(name) ? [] : [{date,month:week.month,role,name}];
+          return !name || /^[（(]/.test(name) || ['讚美操','健康操','訂便當'].includes(name) ? [] : [{date,month:week.month,role,name}];
         }));
         const speaker = week.speaker.trim();
         const name = speaker.replace(/\s*(牧師|師母|傳道|弟兄|姊妹|姐妹|長老|執事|老師)\s*$/,'').trim();

@@ -6,6 +6,7 @@
       const container = document.getElementById('mobile-cards-list');
       if (!container) return;
       container.innerHTML = '';
+      normalizeBento(quarter().weeks);
 
       const visibleItems = rosterSchedule();
       visibleItems.forEach((item, displayIdx) => {
@@ -56,6 +57,7 @@
           names.forEach((rawName, idx) => {
             const name = (rawName || '').trim();
             if (!name) return;
+            if (def.key === 'meal' && idx === 5) { if (name === '訂便當') items.push({ name, bento: true, tag: '' }); return; }
             items.push({
               name,
               tag: (tags[idx] || '').trim(),
@@ -88,7 +90,8 @@
         const rolesHtml = roleBlocks.length > 0
           ? roleBlocks.map(block => {
               const peopleHtml = block.items.map((it, idx) => {
-                const trailingComma = idx < block.items.length - 1
+                if (it.bento) return `<span class="inline-flex items-center ml-1.5 text-[12px] font-black px-1.5 py-0.5 rounded-md bg-[#FFF1E0] text-[#C2410C] border border-[#FDBA74]">訂便當</span>`;
+                const trailingComma = idx < block.items.length - 1 && !block.items[idx + 1].bento
                   ? '<span class="text-[17px] text-[#9BBF9F] mr-1.5">、</span>'
                   : '';
                 const tagBadge = it.tag
@@ -97,7 +100,7 @@
                 if (it.isChanged) {
                   return `<span class="inline-flex items-center flex-wrap"><span class="bg-[#E53E3E] text-white px-2.5 py-0.5 rounded-xl text-[17px] font-black">${escapeHtml(it.name)}・異動</span>${tagBadge}${trailingComma}</span>`;
                 }
-                return `<span class="inline-flex items-center flex-wrap"><span class="text-[18px] font-bold ${it.name === '讚美操' ? 'text-[#E0007F]' : it.name === '健康操' ? 'text-[#00897B]' : 'text-[#1E3323]'}">${escapeHtml(it.name)}</span>${tagBadge}${trailingComma}</span>`;
+                return `<span class="inline-flex items-center flex-wrap"><span class="text-[18px] font-bold ${it.name === '讚美操' ? 'text-[#E0007F]' : it.name === '健康操' ? 'text-[#8E3FD6]' : 'text-[#1E3323]'}">${escapeHtml(it.name)}</span>${tagBadge}${trailingComma}</span>`;
               }).join('');
 
               return `
