@@ -908,7 +908,7 @@
   </div>
 
   <script src="../js/vendor/pinyin-pro-3.29.5.js"></script>
-  <script src="https://clc-dx04.pages.dev/shared/auth/assign-editors.v1.js?v=1"></script>
+  <script src="https://clc-dx04.pages.dev/shared/auth/assign-editors.v1.js?v=2"></script>
   <script src="https://clc-dx04.pages.dev/shared/auth/split-store.v1.js?v=1"></script>
   <script id="roster-seed-script">
     // =========================================================================
@@ -1784,6 +1784,7 @@
         note: 'Admin、Superuser 隨時可改。下面的負責人只在可編輯時間內、只能改勾選的欄位；其他人只能看。',
         items: SERVE_COLS,
         config: rosterConfig,
+        actions: [{ label: '📥 匯入服事表（Gemini JSON）', onClick: close => { close(); window.openServeImport && openServeImport(); } }],
         onSave: async cfg => {
           const ts = d => d ? firebase.firestore.Timestamp.fromDate(d) : null;
           await getFirestoreDb().collection('system_config').doc('roster_editing').set({ ...cfg, start: ts(cfg.start), end: ts(cfg.end) });
@@ -4081,6 +4082,7 @@
     });
   </script>
 
+  <script src="serve-import.js?v=1"></script>
   <script>window.CLC_PAGE_ROOT = "../";</script>
   <script src="../header.js?v=20261129-z50"></script>
 </body></html>
