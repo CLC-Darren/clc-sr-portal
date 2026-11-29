@@ -544,8 +544,8 @@
     }
     .desktop-event-stack .desktop-event-add { position:absolute; right:0; top:-16px; }
     .desktop-event-row:focus-within .desktop-event-action { opacity:1; }
-    #desktop-table-section { box-sizing:border-box;padding:8px 12px 12px }
-    @media (min-width:640px) { #desktop-table-section { padding-inline:20px } }
+    #desktop-table-section { box-sizing:border-box;padding:8px var(--clc-pad, 16px) 12px }
+    @media (min-width:640px) { #desktop-table-section { padding-inline:var(--clc-pad, 24px) } }
     #roster-scroll {
       max-height:max(180px, calc(100dvh - var(--roster-top, 150px) - 12px));
       overflow:auto;border:1px solid #c5dec8;border-radius:9px;

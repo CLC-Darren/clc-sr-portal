@@ -195,12 +195,11 @@ function renderHeaderComponent() {
         #clc-header #adminDropdown > a,
         #clc-header #adminDropdown > button { font-size: 15px !important; }
       }
-      @media (min-width: 1024px) {
-        #clc-header > div { padding-left: 24px !important; padding-right: 24px !important; }
-      }
-      @media (min-width: 1440px) {
-        #clc-header > div { padding-left: 32px !important; padding-right: 32px !important; }
-      }
+      /* 四站共用左右邊距（02 準則 §4-3）：手機 16、≥640 起 24，大螢幕不再加大。header 與各頁內容（.clc-pad）都用它，logo、皇冠才會和內容切齊。 */
+      :root { --clc-pad: 16px; }
+      @media (min-width: 640px) { :root { --clc-pad: 24px; } }
+      #clc-header > div { padding-left: var(--clc-pad) !important; padding-right: var(--clc-pad) !important; }
+      .clc-pad { padding-left: var(--clc-pad) !important; padding-right: var(--clc-pad) !important; }
     `;
     document.head.appendChild(style);
   }

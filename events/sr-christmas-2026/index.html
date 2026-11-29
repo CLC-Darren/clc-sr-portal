@@ -45,7 +45,7 @@
 
     /* ===== 版面：手機＝底部分頁列；電腦＝左側導覽＋滿版內容 ===== */
     .xm-shell{min-height:calc(100vh - 46px)}
-    .xm-main{position:relative;isolation:isolate;min-width:0;padding:18px 14px calc(var(--tab-h) + 28px + env(safe-area-inset-bottom))}
+    .xm-main{position:relative;isolation:isolate;min-width:0;padding:18px var(--clc-pad, 16px) calc(var(--tab-h) + 28px + env(safe-area-inset-bottom))}
     .xm-main::before{content:"";position:absolute;left:0;right:0;top:0;height:340px;z-index:-1;pointer-events:none;
       background:linear-gradient(180deg,#6E1D23 0%,#7E242A 30%,color-mix(in srgb,#7E242A 35%,var(--bg)) 64%,var(--bg) 100%)}
     .xm-main::after{content:"";position:absolute;left:0;right:0;top:0;height:300px;z-index:-1;pointer-events:none;opacity:.5;
@@ -507,7 +507,7 @@
   <div class="edit-bar" id="editBar" hidden><button type="button" class="btn btn-pine" id="editToggle">✏️ 編輯內容</button></div>
 
   <script>window.CLC_PAGE_ROOT = '../../';</script>
-  <script src="../../header.js?v=20261130-join"></script>
+  <script src="../../header.js?v=20261130-pad"></script>
   <script src="../../js/sr-data.js?v=20261112-leaders"></script>
   <script>
   (function () {
