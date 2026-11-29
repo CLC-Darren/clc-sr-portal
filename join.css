@@ -1,0 +1,45 @@
+/* SR 新朋友表單 join.html 樣式（從 join.html 拆出） */
+    /* ===== 新朋友留名單：溫暖的米色調（只有最上方 header 維持深色），給長輩填，字放大 ===== */
+    :root { --cream: #FBF4EA; --line: #EFE3D3; --ink: #3B342C; --muted: #8A7D6E; --warm: #B9783A; --teal: #007E8A; --teal-d: #006C77; --sun: #F2B33D; }
+    html, body { font-size: 18px; }
+    body.j-body { background: var(--cream); color: var(--ink); }
+    body.j-body #clc-header { background: #090A0F !important; }
+    .j-banner { display: block; width: 100%; height: auto; border-radius: 20px; box-shadow: 0 6px 20px rgba(122,86,40,.12); }
+    .j-title { background: #fff; border-radius: 20px; padding: 20px 20px 18px; box-shadow: 0 2px 10px rgba(122,86,40,.08); border-top: 6px solid var(--teal); }
+    .j-sec { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 800; color: var(--warm); margin: 28px 6px 10px; }
+    .j-sec::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--sun); }
+    .j-group { background: #fff; color: var(--ink); border-radius: 20px; overflow: hidden; box-shadow: 0 2px 10px rgba(122,86,40,.08); }
+    .j-row { padding: 16px 18px; border-top: 1px solid var(--line); }
+    .j-row:first-child { border-top: 0; }
+    .j-lab { display: block; font-size: 18px; font-weight: 800; color: var(--ink); margin-bottom: 10px; }
+    .j-req { color: #D9480F; margin-left: 2px; }
+    .j-help { font-size: 15px; color: var(--muted); margin-top: 8px; line-height: 1.55; }
+    .j-in { width: 100%; box-sizing: border-box; min-height: 56px; padding: 10px 14px; border-radius: 14px; border: 1.5px solid #E6D9C6; background: #FFFCF7; font: inherit; font-size: 20px; color: var(--ink); }
+    .j-in::placeholder { color: #BDB1A2; }
+    .j-in:focus { outline: 3px solid rgba(0,126,138,.25); border-color: var(--teal); background: #fff; }
+    textarea.j-in { min-height: 110px; line-height: 1.5; }
+    select.j-in { appearance: none; padding-right: 40px; cursor: pointer; background: #FFFCF7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b9783a' stroke-width='2.6'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 18px; }
+    select.j-in.j-empty { color: #BDB1A2; }
+    select.j-in option { color: var(--ink); }
+    .j-invalid .j-in { border-color: #D9480F; background: #FFF6F1; }
+    .j-err { font-size: 16px; font-weight: 800; color: #D9480F; margin-top: 8px; }
+    .j-choices { display: grid; gap: 10px; }
+    .j-choice { min-height: 58px; padding: 8px 10px; border-radius: 14px; border: 1.5px solid #E6D9C6; background: #FFFCF7; color: var(--ink); font: inherit; font-size: 20px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+    .j-choice[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .j-choice[aria-pressed="true"]::before { content: '✓'; font-weight: 900; }
+    .j-choice:focus-visible, .j-check:focus-visible, .j-cam:focus-visible { outline: 3px solid rgba(0,126,138,.45); outline-offset: 2px; }
+    .j-check { width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 4px; border: 0; border-top: 1px solid var(--line); background: transparent; font: inherit; font-size: 19px; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
+    .j-check:first-of-type { border-top: 0; }
+    .j-box { flex: none; width: 28px; height: 28px; border-radius: 8px; border: 2px solid #CDBFAC; display: flex; align-items: center; justify-content: center; color: transparent; font-weight: 900; font-size: 18px; background: #fff; }
+    .j-check[aria-pressed="true"] .j-box { background: var(--teal); border-color: var(--teal); color: #fff; }
+    /* 一起拍張照 */
+    .j-photo-card { background: #fff; border-radius: 20px; padding: 22px 18px; text-align: center; box-shadow: 0 2px 10px rgba(122,86,40,.08); }
+    .j-cam { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 62px; padding: 0 26px; border-radius: 999px; background: var(--sun); color: #3B2A10; font: inherit; font-size: 20px; font-weight: 900; cursor: pointer; box-shadow: 0 4px 0 #D3962A; }
+    .j-cam:active { transform: translateY(2px); box-shadow: 0 2px 0 #D3962A; }
+    .j-shot { width: 180px; margin: 0 auto 14px; background: #fff; padding: 10px 10px 30px; border-radius: 6px; box-shadow: 0 6px 18px rgba(80,55,20,.18); transform: rotate(-2deg); }
+    .j-shot img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 2px; display: block; }
+    .j-submit { width: 100%; min-height: 66px; border: 0; border-radius: 18px; background: var(--teal); color: #fff; font: inherit; font-size: 22px; font-weight: 900; cursor: pointer; box-shadow: 0 4px 0 #005A62; }
+    .j-submit:active { transform: translateY(2px); box-shadow: 0 2px 0 #005A62; }
+    .j-btn { width: 100%; min-height: 58px; border: 0; border-radius: 16px; font: inherit; font-size: 19px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; }
+    .j-note { border-radius: 16px; background: #FFF4D9; color: #7A5200; padding: 12px 16px; font-size: 16px; font-weight: 700; }
+    .j-card-img { display: block; width: 100%; height: auto; border-radius: 18px; box-shadow: 0 8px 26px rgba(122,86,40,.18); }
