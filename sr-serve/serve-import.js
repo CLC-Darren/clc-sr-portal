@@ -74,7 +74,7 @@
           return splitNames(c).map(function (n) {
             if (n[0] === '?' || n[0] === '？') return { n: n, s: 'unsure' };
             if (knownKeys.has(nameKey(n))) return { n: n, s: 'ok' };
-            if (k === 'meal' && /便當|愛宴自主/.test(n)) return { n: n, s: 'ok' }; // 愛宴最後一格：訂便當／愛宴自主
+            if (k === 'meal' && /便當|愛宴自煮/.test(n)) return { n: n, s: 'ok' }; // 愛宴最後一格：訂便當／愛宴自煮
             var best = null, bs = Infinity;
             known.forEach(function (k2) { var sc = nameScore(n, k2); if (sc < bs) { bs = sc; best = k2; } });
             return { n: n, s: 'new', like: bs <= 5 ? best : '' };

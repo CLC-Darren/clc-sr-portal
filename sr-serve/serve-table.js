@@ -20,7 +20,7 @@
       }
     }
 
-    // 愛宴最後一格（meal[5]）＝「訂便當」或空白（愛宴自主，畫面上不顯示）。
+    // 愛宴最後一格（meal[5]）＝「訂便當」或空白（愛宴自煮，畫面上不顯示）。
     // 舊資料：愛宴其他格寫「訂便當／(訂便當)」→ 移到最後一格；Admin 開著時自動存回。
     const BENTO = '訂便當';
     function normalizeBento(weeks) {
@@ -33,7 +33,7 @@
           if (/^[（(]?\s*訂?便當\s*[)）]?$/.test((w.meal[i] || '').trim())) { w.meal[i] = ''; bento = true; changed = true; }
         }
         const v = bento ? BENTO : '';
-        if (w.meal[5] !== v && (bento || /便當|自主/.test(w.meal[5] || ''))) { w.meal[5] = v; changed = true; }
+        if (w.meal[5] !== v && (bento || /便當|自煮|自主/.test(w.meal[5] || ''))) { w.meal[5] = v; changed = true; }
       });
       return changed;
     }
@@ -411,12 +411,12 @@
             : 'text-[#1E3323]'
       }`;
 
-      if (colKey === 'meal' && rowIdx === 5) { // 訂便當／愛宴自主
+      if (colKey === 'meal' && rowIdx === 5) { // 訂便當／愛宴自煮
         td.className = 'roster-name-cell text-center';
         if (editable) {
           const sel = document.createElement('select');
           sel.className = 'text-[12px] font-bold rounded-md border border-[#FDBA74] ' + (value === BENTO ? 'bg-[#FFF1E0] text-[#C2410C]' : 'bg-white text-[#6B7280]');
-          sel.innerHTML = '<option value="">愛宴自主</option><option value="訂便當">訂便當</option>';
+          sel.innerHTML = '<option value="">愛宴自煮</option><option value="訂便當">訂便當</option>';
           sel.value = value === BENTO ? BENTO : '';
           ['mousedown', 'touchstart', 'keydown'].forEach(t => sel.addEventListener(t, e => e.stopPropagation()));
           sel.onchange = () => {
