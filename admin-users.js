@@ -1,6 +1,6 @@
 // CLC SR 全站設定：畫面用 LF 共用後台（shared/admin/admin.v1.js），這裡只寫設定與資料讀寫。
 // Superuser（header.js 的 ADMIN_WHITELIST）與 Admin 可以改；Viewer 唯讀；牧區／小組長（leader）不能進來。
-// 會員（member）：用小組邀請連結申請、在「待審核」核准（js/admin-join-requests.js）。notifyReview 先保留（Email 通知尚未串接）。
+// 會員（member）：用小組邀請連結申請、在「待審核」核准（DX shared/auth/join-requests.v1.js）。notifyReview＝收到新申請時寄 Email（DX docs/apps-script 寄信中心）。
 (function () {
   'use strict';
   const SUPERUSERS = (window.ADMIN_WHITELIST || []).map(x => String(x).trim().toLowerCase());
@@ -17,8 +17,8 @@
     SR.watchDistricts(list => { districts = list; }, fail);
   }
 
-  const join = SRJoin.categories({
-    db, groups: () => groups, districts: () => districts, me: () => me, scope,
+  const join = CLCJoin.categories({
+    db, groups: () => groups, districts: () => districts, me: () => me, scope, isStaffGroup: g => !!(window.SR && SR.isStaffGroup(g)),
     ready: () => { watch(); return Promise.race([groupsReady, new Promise(r => setTimeout(r, 4000))]); }
   });
   const ui = LFAdmin.mount(document.getElementById('clcAdmin'), {
@@ -33,7 +33,7 @@
         { value: 'viewer', label: '檢視者（全站唯讀）', short: '檢視者' },
         { value: 'leader', label: '牧區／小組長（只看自己負責的）', short: '牧區／小組長' }
       ],
-      extraSwitches: [{ key: 'notifyReview', label: '接收審核 Email', hint: '保留選項，審核功能尚未串接', showIf: r => r === 'admin' || r === 'superuser' }],
+      extraSwitches: [{ key: 'notifyReview', label: '接收審核 Email', hint: '有人用邀請連結申請加入時寄 Email', showIf: r => r === 'admin' || r === 'superuser' }],
       extraChecks: [
         { key: 'leadDistricts', label: '擔任區長的牧區', hint: '看、改這個牧區所有小組', options: () => districts.map(d => ({ value: d.id, label: d.name })), empty: '還沒有牧區，請先到「牧區與小組」新增。', showIf: r => r === 'leader' },
         { key: 'leadGroups', label: '擔任小組長的小組', hint: '看、改這個小組', options: () => pickable().map(g => ({ value: g.id, label: g.name })), showIf: r => r === 'leader' }
