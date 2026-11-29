@@ -23,9 +23,15 @@
     // 愛宴最後一格（meal[5]）＝「訂便當」或空白（愛宴自煮，畫面上不顯示）。
     // 舊資料：愛宴其他格寫「訂便當／(訂便當)」→ 移到最後一格；Admin 開著時自動存回。
     const BENTO = '訂便當';
+    const NAME_FIXES = { '吳姻婕': '吳翊婕', '姻婕': '翊婕', '?陳品秀': '陳品秀', '?黎家玲': '黎家玲' };
     function normalizeBento(weeks) {
       let changed = false;
       (weeks || []).forEach(w => {
+        // 2026 謄寫錯字修正（Henry 2026-11-30 確認）
+        ['worship'].concat(Object.keys(SERVE_COLS)).forEach(k => (w[k] || []).forEach((x, i) => {
+          const y = NAME_FIXES[x] && (k === 'worship' || x[0] !== '?') ? NAME_FIXES[x] : null;
+          if (y) { w[k][i] = y; changed = true; }
+        }));
         if (!Array.isArray(w.meal)) return;
         while (w.meal.length < 6) w.meal.push('');
         let bento = /便當/.test(w.meal[5] || '');
