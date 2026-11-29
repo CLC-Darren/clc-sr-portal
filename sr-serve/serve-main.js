@@ -1,0 +1,78 @@
+/* SR Serve：共用小工具與啟動（從 index.html 拆出；一般 <script>，頂層 const/let/function 是全域，載入順序不能換） */
+    function escapeHtml(str) {
+      return (str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-text').textContent = msg;
+      box.classList.remove('translate-y-24', 'opacity-0');
+      setTimeout(() => {
+        box.classList.add('translate-y-24', 'opacity-0');
+      }, 2600);
+    }
+
+    const viewSwitch = document.getElementById('roster-view-switch');
+    viewSwitch.addEventListener('click',event => {
+      const button = event.target.closest('[data-roster-view]');
+      if (!button) return;
+      document.body.classList.toggle('roster-table-view',button.dataset.rosterView === 'table');
+      for (const choice of viewSwitch.querySelectorAll('button')) {
+        choice.setAttribute('aria-pressed',String(choice === button));
+      }
+      setRosterSearchOpen(false);
+    });
+
+    function resizeRosterViewport() {
+      const viewport = document.getElementById('roster-scroll');
+      const firstRow = viewport.querySelector('thead tr');
+      viewport.style.setProperty('--roster-top',Math.max(0,viewport.getBoundingClientRect().top)+'px');
+      if (firstRow.offsetHeight) viewport.style.setProperty('--roster-first-row',firstRow.getBoundingClientRect().height+'px');
+    }
+    window.addEventListener('resize',resizeRosterViewport);
+    let lastKnownEditState;
+    function syncAdminUiState() {
+      const state = `${serveIsAdmin()}:${rosterLoaded}:${leaderCols().join(',')}`;
+      if (state === lastKnownEditState) return;
+      lastKnownEditState = state;
+      renderRosterSettings();
+      renderDesktopTable();
+      renderMobileCards();
+    }
+    window.addEventListener('clc-admin-changed', syncAdminUiState);
+    setInterval(syncAdminUiState, 600);
+    window.addEventListener('DOMContentLoaded', () => {
+      restoreRosterDraft();
+      const params = new URLSearchParams(location.search);
+      const requestedQuarter = params.get('q') || params.get('quarter');
+      if (requestedQuarter && /^202[67]-Q[1-4]$/.test(requestedQuarter)) {
+        currentQuarterKey = requestedQuarter;
+      }
+      ensureQuarterExists(currentQuarterKey);
+      document.getElementById('year-selector').value = currentQuarterKey.split('-')[0];
+      showRosterDraftStatus();
+      // Connect to Firebase initialized by the SR header as soon as ready
+      subscribeQuarterFromFirebase(currentQuarterKey);
+      let editingListener = watchRosterEditing();
+      let fbRetryCount = 0;
+      const fbBootTimer = setInterval(() => {
+        fbRetryCount++;
+        if (!firebaseUnsubscribe) subscribeQuarterFromFirebase(currentQuarterKey);
+        if (!editingListener) editingListener = watchRosterEditing();
+        syncAdminUiState();
+        if ((firebaseUnsubscribe && editingListener) || fbRetryCount >= 15) {
+          clearInterval(fbBootTimer);
+        }
+      }, 300);
+      setVersionStatus(versionStatus, false);
+      renderRosterSettings();
+      resetRosterSearch();
+      resizeRosterViewport();
+      if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(resizeRosterViewport);
+        document.querySelectorAll('body > header, #roster-search, .roster-table thead tr:first-child').forEach(box => observer.observe(box));
+      }
+      updateQuarterHeaderAndTabs();
+      renderDesktopTable();
+      renderMobileCards();
+    });

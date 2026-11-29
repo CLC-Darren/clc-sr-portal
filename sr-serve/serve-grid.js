@@ -1,0 +1,827 @@
+/* SR Serve：選取、方向鍵、複製貼上（從 index.html 拆出；一般 <script>，頂層 const/let/function 是全域，載入順序不能換） */
+    // =========================================================================
+    // 4. GOOGLE SHEETS SELECTION, ARROW NAVIGATION, CTRL MULTI-SELECT, COPY & PASTE
+    // =========================================================================
+    let isTouchInteraction = false;
+
+    function isMobileTableMode() {
+      return document.body.classList.contains('roster-table-view') || window.innerWidth < 900;
+    }
+
+    function isCoordInCurrentSelection(r, c) {
+      return getAllNormalizedRanges().some(norm =>
+        r >= norm.minR && r <= norm.maxR && c >= norm.minC && c <= norm.maxC
+      );
+    }
+
+    function clearLongPressTimer() {
+      if (longPressTimer !== null) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+    }
+
+    function updateSelectionByClientPoint(clientX, clientY) {
+      const viewport = document.getElementById('roster-scroll');
+      if (!viewport) return;
+      const vpRect = viewport.getBoundingClientRect();
+      // Clamp sample point inside the visible table area (avoid sticky left column overlap)
+      const stickyCol = viewport.querySelector('.sticky-corner');
+      const stickyRight = stickyCol ? stickyCol.getBoundingClientRect().right : vpRect.left + 188;
+      const headerEl = viewport.querySelector('thead');
+      const headerBottom = headerEl ? headerEl.getBoundingClientRect().bottom : vpRect.top + 60;
+
+      const sampleX = Math.max(stickyRight + 4, Math.min(vpRect.right - 4, clientX));
+      const sampleY = Math.max(headerBottom + 4, Math.min(vpRect.bottom - 4, clientY));
+
+      const el = document.elementFromPoint(sampleX, sampleY);
+      const td = el && el.closest('#roster-tbody td');
+      if (!td) return;
+
+      let targetR, targetC;
+      if (td.dataset.globalRow !== undefined && td.dataset.gridCol !== undefined) {
+        targetR = Number(td.dataset.globalRow);
+        targetC = Number(td.dataset.gridCol);
+      } else if (td.dataset.globalRowStart !== undefined && td.dataset.gridCol !== undefined) {
+        targetR = Number(td.dataset.globalRowStart);
+        targetC = Number(td.dataset.gridCol);
+      } else if (td.dataset.globalRow !== undefined && td.dataset.gridColStart !== undefined) {
+        targetR = Number(td.dataset.globalRow);
+        targetC = Number(td.dataset.gridColStart);
+      } else {
+        return;
+      }
+
+      if (selectionRange.endR !== targetR || selectionRange.endC !== targetC) {
+        selectionRange.endR = targetR;
+        selectionRange.endC = targetC;
+        updateSelectionVisuals();
+      }
+    }
+
+    function startDesktopDragAutoScroll() {
+      if (autoScrollRafId !== null) return;
+      const step = () => {
+        if (!isDraggingSelection) {
+          autoScrollRafId = null;
+          return;
+        }
+        const viewport = document.getElementById('roster-scroll');
+        if (viewport) {
+          const rect = viewport.getBoundingClientRect();
+          const stickyCol = viewport.querySelector('.sticky-corner');
+          const leftBound = stickyCol ? stickyCol.getBoundingClientRect().right : rect.left;
+          const headerEl = viewport.querySelector('thead');
+          const topBound = headerEl ? headerEl.getBoundingClientRect().bottom : rect.top;
+          const edgeThreshold = 44;
+          const maxSpeed = 18;
+          let dx = 0;
+          let dy = 0;
+
+          if (lastDragClientX > rect.right - edgeThreshold) {
+            const ratio = Math.min(1.5, (lastDragClientX - (rect.right - edgeThreshold)) / edgeThreshold);
+            dx = Math.ceil(maxSpeed * ratio);
+          } else if (lastDragClientX < leftBound + edgeThreshold) {
+            const ratio = Math.min(1.5, ((leftBound + edgeThreshold) - lastDragClientX) / edgeThreshold);
+            dx = -Math.ceil(maxSpeed * ratio);
+          }
+
+          if (lastDragClientY > rect.bottom - edgeThreshold) {
+            const ratio = Math.min(1.5, (lastDragClientY - (rect.bottom - edgeThreshold)) / edgeThreshold);
+            dy = Math.ceil(maxSpeed * ratio);
+          } else if (lastDragClientY < topBound + edgeThreshold) {
+            const ratio = Math.min(1.5, ((topBound + edgeThreshold) - lastDragClientY) / edgeThreshold);
+            dy = -Math.ceil(maxSpeed * ratio);
+          }
+
+          if (dx !== 0 || dy !== 0) {
+            viewport.scrollLeft += dx;
+            viewport.scrollTop += dy;
+            updateSelectionByClientPoint(lastDragClientX, lastDragClientY);
+          }
+        }
+        autoScrollRafId = requestAnimationFrame(step);
+      };
+      autoScrollRafId = requestAnimationFrame(step);
+    }
+
+    function stopDesktopDragAutoScroll() {
+      if (autoScrollRafId !== null) {
+        cancelAnimationFrame(autoScrollRafId);
+        autoScrollRafId = null;
+      }
+    }
+
+    document.addEventListener('mousemove', (e) => {
+      if (!isDraggingSelection) return;
+      lastDragClientX = e.clientX;
+      lastDragClientY = e.clientY;
+      updateSelectionByClientPoint(e.clientX, e.clientY);
+    });
+
+    function attachGridCellEvents(td, globalRow, gridCol, isEditableName) {
+      td.addEventListener('touchstart', (e) => {
+        isTouchInteraction = true;
+        longPressTriggered = false;
+        clearLongPressTimer();
+        if (!e.touches || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+        touchMovedSignificantly = false;
+
+        // Mobile Long-Press (480ms): select cell if not already in selection and open 複製 / 貼上 / 清除 menu
+        longPressTimer = setTimeout(() => {
+          longPressTimer = null;
+          if (touchMovedSignificantly) return;
+          longPressTriggered = true;
+          isTouchExtendingRange = false;
+          const viewport = document.getElementById('roster-scroll');
+          if (viewport) viewport.style.touchAction = '';
+          const winSel = window.getSelection();
+          if (winSel) winSel.removeAllRanges();
+          if (document.activeElement && document.activeElement.blur) {
+            document.activeElement.blur();
+          }
+          if (!isCoordInCurrentSelection(globalRow, gridCol)) {
+            extraRanges = [];
+            selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
+            updateSelectionVisuals();
+          }
+          openCellContextMenu(touchStartX, touchStartY);
+        }, 480);
+
+        // On mobile table view: if user touches inside an already-selected cell/range,
+        // lock container scroll and extend the selection range in any direction (up/down/left/right)
+        if (isMobileTableMode() && isCoordInCurrentSelection(globalRow, gridCol)) {
+          isTouchExtendingRange = true;
+          const viewport = document.getElementById('roster-scroll');
+          if (viewport) viewport.style.touchAction = 'none';
+          const winSel = window.getSelection();
+          if (winSel) winSel.removeAllRanges();
+        } else {
+          isTouchExtendingRange = false;
+        }
+      }, { passive: true });
+
+      td.addEventListener('touchmove', (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        if (Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY) > 6) {
+          touchMovedSignificantly = true;
+          clearLongPressTimer();
+        }
+        if (isTouchExtendingRange && !longPressTriggered) {
+          if (e.cancelable) e.preventDefault();
+          updateSelectionByClientPoint(touch.clientX, touch.clientY);
+        }
+      }, { passive: false });
+
+      td.addEventListener('touchend', (e) => {
+        clearLongPressTimer();
+        const viewport = document.getElementById('roster-scroll');
+        if (viewport) viewport.style.touchAction = '';
+
+        if (longPressTriggered) {
+          longPressTriggered = false;
+          if (e.cancelable) e.preventDefault();
+          return;
+        }
+
+        if (isTouchExtendingRange) {
+          isTouchExtendingRange = false;
+          // If user simply tapped (without dragging) on an already-selected editable cell, open keyboard to edit
+          if (!touchMovedSignificantly && isEditableName) {
+            closeCellContextMenu();
+            const target = td.querySelector('.roster-name-editor') || td;
+            if (document.activeElement !== target) {
+              target.focus();
+            }
+          }
+          return;
+        }
+
+        if (touchMovedSignificantly) return;
+        closeCellContextMenu();
+        // First tap on a cell selects it (disabling scroll on that selected cell so next drag extends range)
+        extraRanges = [];
+        selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
+        updateSelectionVisuals();
+        if (isEditableName && !isMobileTableMode()) {
+          const target = td.querySelector('.roster-name-editor') || td;
+          if (document.activeElement !== target) {
+            target.focus();
+          }
+        }
+      }, { passive: false });
+
+      // Suppress native browser contextmenu on mobile long-press / desktop right-click and show custom menu
+      td.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        clearLongPressTimer();
+        const winSel = window.getSelection();
+        if (winSel) winSel.removeAllRanges();
+        if (document.activeElement && document.activeElement.blur) {
+          document.activeElement.blur();
+        }
+        // If right-clicked outside existing selection (single or multi-range), select this cell;
+        // otherwise keep the existing single or multi-range selection intact!
+        if (!isCoordInCurrentSelection(globalRow, gridCol)) {
+          extraRanges = [];
+          selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
+          updateSelectionVisuals();
+        }
+        openCellContextMenu(e.clientX, e.clientY);
+      });
+
+      td.addEventListener('mousedown', (e) => {
+        if (e.button === 2) {
+          return;
+        }
+        if (e.button !== 0) return;
+        closeCellContextMenu();
+        // On touch devices (synthetic mousedown after touchstart) or double-click on desktop, allow native focus & keyboard
+        if ((isTouchInteraction || e.detail >= 2) && isEditableName) {
+          isTouchInteraction = false;
+          extraRanges = [];
+          selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
+          updateSelectionVisuals();
+          return;
+        }
+        isTouchInteraction = false;
+
+        // Prevent native browser blue text highlight on desktop drag grid selection
+        e.preventDefault();
+        const winSel = window.getSelection();
+        if (winSel) winSel.removeAllRanges();
+        if (document.activeElement && document.activeElement.blur) {
+          document.activeElement.blur();
+        }
+
+        lastDragClientX = e.clientX;
+        lastDragClientY = e.clientY;
+
+        if (e.shiftKey) {
+          selectionRange.endR = globalRow;
+          selectionRange.endC = gridCol;
+          updateSelectionVisuals();
+          return;
+        }
+
+        if (e.ctrlKey || e.metaKey) {
+          // Ctrl/Cmd + Click: keep previous ranges and start an additional selection range
+          extraRanges.push({ ...selectionRange });
+          selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
+          isDraggingSelection = true;
+          startDesktopDragAutoScroll();
+          updateSelectionVisuals();
+          return;
+        }
+
+        // Start a fresh rectangular selection
+        extraRanges = [];
+        selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
+        isDraggingSelection = true;
+        startDesktopDragAutoScroll();
+        updateSelectionVisuals();
+      });
+
+      td.addEventListener('mouseenter', (e) => {
+        if (!isDraggingSelection) return;
+        lastDragClientX = e.clientX;
+        lastDragClientY = e.clientY;
+        selectionRange.endR = globalRow;
+        selectionRange.endC = gridCol;
+        updateSelectionVisuals();
+      });
+    }
+
+    document.addEventListener('mouseup', () => {
+      if (isDraggingSelection) {
+        isDraggingSelection = false;
+        stopDesktopDragAutoScroll();
+      }
+    });
+
+    document.addEventListener('touchcancel', () => {
+      clearLongPressTimer();
+      isTouchExtendingRange = false;
+      longPressTriggered = false;
+      const viewport = document.getElementById('roster-scroll');
+      if (viewport) viewport.style.touchAction = '';
+    });
+
+    function normalizeOneRange(r) {
+      return {
+        minR: Math.min(r.startR, r.endR),
+        maxR: Math.max(r.startR, r.endR),
+        minC: Math.min(r.startC, r.endC),
+        maxC: Math.max(r.startC, r.endC)
+      };
+    }
+
+    function getNormalizedRange() {
+      return normalizeOneRange(selectionRange);
+    }
+
+    function getAllNormalizedRanges() {
+      return [...extraRanges.map(normalizeOneRange), normalizeOneRange(selectionRange)];
+    }
+
+    function updateSelectionVisuals() {
+      const allRanges = getAllNormalizedRanges();
+      const activeNorm = getNormalizedRange();
+      const isSingleActiveCell = activeNorm.minR === activeNorm.maxR && activeNorm.minC === activeNorm.maxC;
+
+      document.querySelectorAll('#roster-tbody td').forEach(td => {
+        td.classList.remove(
+          'gs-in-range',
+          'gs-selected-cell',
+          'gs-range-corner'
+        );
+
+        let rStart, rEnd, cStart, cEnd;
+        if (td.dataset.globalRow !== undefined && td.dataset.gridCol !== undefined) {
+          rStart = rEnd = Number(td.dataset.globalRow);
+          cStart = cEnd = Number(td.dataset.gridCol);
+        } else if (td.dataset.globalRowStart !== undefined && td.dataset.gridCol !== undefined) {
+          rStart = Number(td.dataset.globalRowStart);
+          rEnd = Number(td.dataset.globalRowEnd);
+          cStart = cEnd = Number(td.dataset.gridCol);
+        } else if (td.dataset.globalRow !== undefined && td.dataset.gridColStart !== undefined) {
+          rStart = rEnd = Number(td.dataset.globalRow);
+          cStart = Number(td.dataset.gridColStart);
+          cEnd = Number(td.dataset.gridColEnd);
+        } else {
+          return;
+        }
+
+        const inAnyRange = allRanges.some(rng => !(rEnd < rng.minR || rStart > rng.maxR || cEnd < rng.minC || cStart > rng.maxC));
+        if (!inAnyRange) return;
+
+        const isExactActiveSingle = isSingleActiveCell &&
+          rStart === activeNorm.minR && rEnd === activeNorm.maxR &&
+          cStart === activeNorm.minC && cEnd === activeNorm.maxC;
+
+        if (isExactActiveSingle) {
+          td.classList.add('gs-selected-cell', 'gs-range-corner');
+        } else {
+          td.classList.add('gs-in-range');
+        }
+      });
+    }
+
+    function scrollCellIntoViewIfNeeded(globalRow, gridCol) {
+      const td = document.querySelector(`#roster-tbody td[data-global-row="${globalRow}"][data-grid-col="${gridCol}"]`) ||
+        document.querySelector(`#roster-tbody td[data-global-row="${globalRow}"]`);
+      if (td && td.scrollIntoView) {
+        td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    }
+
+    function getTotalGridRows() {
+      const visibleWeeks = rosterSchedule().filter(item => !item.announcement);
+      return visibleWeeks.length * 6;
+    }
+
+    function navigateGridByArrow(key, extendShift = false, editableOnly = false) {
+      const totalRows = getTotalGridRows();
+      if (totalRows <= 0) return;
+      const maxCol = GRID_COLS.length - 1;
+
+      let r = extendShift ? selectionRange.endR : selectionRange.startR;
+      let c = extendShift ? selectionRange.endC : selectionRange.startC;
+
+      const stepR = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
+      const stepC = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0;
+
+      let nextR = Math.max(0, Math.min(totalRows - 1, r + stepR));
+      let nextC = Math.max(0, Math.min(maxCol, c + stepC));
+
+      // Skip merged song rows (rows 3..5 in cols 0..3) cleanly when navigating vertically or horizontally
+      if (stepR !== 0 && nextC <= 3 && (nextR % 6) >= 3) {
+        const weekBase = Math.floor(nextR / 6) * 6;
+        if (stepR > 0) {
+          nextR = Math.min(totalRows - 1, weekBase + 6);
+        } else {
+          nextR = Math.max(0, weekBase + 2);
+        }
+      }
+      if (stepC !== 0 && nextC <= 3 && (nextR % 6) >= 3) {
+        nextC = stepC < 0 ? 16 : 4;
+      }
+
+      if (editableOnly) {
+        let guard = 0;
+        while (guard++ < 40 && !resolveGridCoordinate(nextR, nextC)) {
+          if (stepC !== 0) {
+            nextC += stepC;
+            if (nextC > maxCol) { nextC = 0; nextR = Math.min(totalRows - 1, nextR + 1); }
+            if (nextC < 0) { nextC = maxCol; nextR = Math.max(0, nextR - 1); }
+          } else {
+            nextR = Math.max(0, Math.min(totalRows - 1, nextR + stepR));
+            break;
+          }
+        }
+      }
+
+      if (extendShift) {
+        selectionRange.endR = nextR;
+        selectionRange.endC = nextC;
+      } else {
+        extraRanges = [];
+        selectionRange = { startR: nextR, startC: nextC, endR: nextR, endC: nextC };
+      }
+      updateSelectionVisuals();
+      scrollCellIntoViewIfNeeded(nextR, nextC);
+    }
+
+    // Resolve a (globalRow, gridCol) coordinate to an editable cell or null if fixed/skipped
+    function resolveGridCoordinate(globalRow, gridCol) {
+      const colSpec = GRID_COLS[gridCol];
+      if (!colSpec || colSpec.type !== 'editable') return null;
+
+      const visibleItems = rosterSchedule().filter(item => !item.announcement);
+      const displayIdx = Math.floor(globalRow / 6);
+      const rowInWeek = globalRow % 6;
+      if (displayIdx < 0 || displayIdx >= visibleItems.length) return null;
+      if (rowInWeek >= colSpec.maxRow) return null; // Skip song rows under worship/musician/slides/sound
+
+      return {
+        weekIdx: visibleItems[displayIdx].realIdx,
+        colKey: colSpec.key,
+        rowIdx: rowInWeek
+      };
+    }
+
+    function buildSelectedRangeTsv() {
+      const allRanges = getAllNormalizedRanges();
+      const weeks = quarter().weeks;
+
+      // Single rectangular range (standard behavior)
+      if (allRanges.length === 1) {
+        const { minR, maxR, minC, maxC } = allRanges[0];
+        const tsvRows = [];
+        for (let r = minR; r <= maxR; r++) {
+          const rowVals = [];
+          for (let c = minC; c <= maxC; c++) {
+            const target = resolveGridCoordinate(r, c);
+            rowVals.push(target ? (weeks[target.weekIdx][target.colKey][target.rowIdx] || '') : '');
+          }
+          tsvRows.push(rowVals.join('\t'));
+        }
+        return {
+          tsvText: tsvRows.join('\n'),
+          rowCount: maxR - minR + 1,
+          colCount: maxC - minC + 1
+        };
+      }
+
+      // Google Sheets multi-range copy behavior:
+      // Extract only active rows & columns containing selected cells (compacts gaps cleanly)
+      const activeRowsSet = new Set();
+      const activeColsSet = new Set();
+      const pickedCoords = new Set();
+
+      for (const rng of allRanges) {
+        for (let r = rng.minR; r <= rng.maxR; r++) {
+          activeRowsSet.add(r);
+          for (let c = rng.minC; c <= rng.maxC; c++) {
+            activeColsSet.add(c);
+            pickedCoords.add(`${r}:${c}`);
+          }
+        }
+      }
+
+      const sortedRows = [...activeRowsSet].sort((a, b) => a - b);
+      const sortedCols = [...activeColsSet].sort((a, b) => a - b);
+      const tsvRows = [];
+
+      for (const r of sortedRows) {
+        const rowVals = [];
+        for (const c of sortedCols) {
+          if (!pickedCoords.has(`${r}:${c}`)) {
+            rowVals.push('');
+            continue;
+          }
+          const target = resolveGridCoordinate(r, c);
+          rowVals.push(target ? (weeks[target.weekIdx][target.colKey][target.rowIdx] || '') : '');
+        }
+        tsvRows.push(rowVals.join('\t'));
+      }
+
+      return {
+        tsvText: tsvRows.join('\n'),
+        rowCount: sortedRows.length,
+        colCount: sortedCols.length,
+        selectedCount: pickedCoords.size
+      };
+    }
+
+    function performSelectionCopy() {
+      const { tsvText, rowCount, colCount, selectedCount } = buildSelectedRangeTsv();
+      internalClipboardTsv = tsvText;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(tsvText).catch(() => copyTextFallback(tsvText));
+      } else {
+        copyTextFallback(tsvText);
+      }
+      showToast(selectedCount ? `已複製 ${selectedCount} 格多選資料` : `已複製 ${rowCount} 列 × ${colCount} 欄矩形資料`);
+    }
+
+    async function performSelectionPaste() {
+      if (!canEditRoster()) {
+        showToast('目前為唯讀檢視模式');
+        return;
+      }
+      let clipText = '';
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        try {
+          clipText = await navigator.clipboard.readText();
+        } catch (_) {}
+      }
+      if (!clipText && internalClipboardTsv) {
+        clipText = internalClipboardTsv;
+      }
+      if (!clipText) {
+        showToast('剪貼簿目前沒有可貼上的文字');
+        return;
+      }
+      applyRectangularPaste(clipText);
+    }
+
+    function performSelectionClear() {
+      if (!canEditRoster()) {
+        showToast('目前為唯讀檢視模式');
+        return false;
+      }
+      const allRanges = getAllNormalizedRanges();
+      const weeks = quarter().weeks;
+      const visited = new Set();
+      let cleared = 0;
+
+      for (const rng of allRanges) {
+        for (let r = rng.minR; r <= rng.maxR; r++) {
+          for (let c = rng.minC; c <= rng.maxC; c++) {
+            const key = `${r}:${c}`;
+            if (visited.has(key)) continue;
+            visited.add(key);
+            const target = resolveGridCoordinate(r, c);
+            if (!target || !canEditCol(target.colKey)) continue;
+            weeks[target.weekIdx][target.colKey][target.rowIdx] = '';
+            cleared++;
+          }
+        }
+      }
+      if (cleared > 0) {
+        saveRosterDraft();
+        renderDesktopTable();
+        renderMobileCards();
+        showToast(`已清除選取範圍內 ${cleared} 格姓名`);
+        return true;
+      }
+      return false;
+    }
+
+    const cellContextMenu = document.getElementById('cell-context-menu');
+
+    function openCellContextMenu(x, y) {
+      if (!cellContextMenu) return;
+      closeFolderTabContextMenu();
+      closeVersionDropdown();
+      closeActivityActionMenu();
+
+      const editable = canEditRoster();
+      const pasteBtn = document.getElementById('cell-ctx-paste');
+      const clearBtn = document.getElementById('cell-ctx-clear');
+      if (pasteBtn) pasteBtn.disabled = !editable;
+      if (clearBtn) clearBtn.disabled = !editable;
+
+      cellContextMenu.hidden = false;
+      const rect = cellContextMenu.getBoundingClientRect();
+      const left = Math.min(x, window.innerWidth - rect.width - 10);
+      const top = Math.min(y, window.innerHeight - rect.height - 10);
+      cellContextMenu.style.left = `${Math.max(8, left)}px`;
+      cellContextMenu.style.top = `${Math.max(8, top)}px`;
+    }
+
+    function closeCellContextMenu() {
+      if (cellContextMenu) cellContextMenu.hidden = true;
+    }
+
+    document.getElementById('cell-ctx-copy').addEventListener('click', () => {
+      closeCellContextMenu();
+      performSelectionCopy();
+    });
+
+    document.getElementById('cell-ctx-paste').addEventListener('click', () => {
+      closeCellContextMenu();
+      performSelectionPaste();
+    });
+
+    document.getElementById('cell-ctx-clear').addEventListener('click', () => {
+      closeCellContextMenu();
+      performSelectionClear();
+    });
+
+    document.addEventListener('click', (e) => {
+      if (cellContextMenu && !cellContextMenu.hidden && !cellContextMenu.contains(e.target)) {
+        closeCellContextMenu();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeCellContextMenu();
+    });
+
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch (err) {}
+      document.body.removeChild(ta);
+    }
+
+    // Standard Ctrl+C / Cmd+C for rectangular or Ctrl multi-cell selection
+    document.addEventListener('copy', (e) => {
+      const desktopSection = document.getElementById('desktop-table-section');
+      if (!desktopSection || desktopSection.offsetParent === null) return;
+      if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+
+      const winSel = window.getSelection();
+      if (winSel && winSel.toString().length > 0 && document.activeElement && document.activeElement.isContentEditable) {
+        return;
+      }
+
+      const { tsvText, rowCount, colCount, selectedCount } = buildSelectedRangeTsv();
+      internalClipboardTsv = tsvText;
+      e.preventDefault();
+      if (e.clipboardData) {
+        e.clipboardData.setData('text/plain', tsvText);
+      } else {
+        copyTextFallback(tsvText);
+      }
+      showToast(selectedCount ? `已複製 ${selectedCount} 格多選資料` : `已複製 ${rowCount} 列 × ${colCount} 欄矩形資料`);
+    });
+
+    // Google Sheets keyboard shortcuts: Arrow navigation, Shift+Arrow range, Ctrl+A, Ctrl+C, F2 / direct typing, Delete
+    document.addEventListener('keydown', (e) => {
+      const desktopSection = document.getElementById('desktop-table-section');
+      if (!desktopSection || desktopSection.offsetParent === null) return;
+      if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (document.activeElement && document.activeElement.isContentEditable) return;
+
+      // Arrow keys: move active cell or extend range with Shift
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+        navigateGridByArrow(e.key, e.shiftKey, false);
+        return;
+      }
+
+      // Ctrl+A / Cmd+A: select entire table grid
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        const totalRows = getTotalGridRows();
+        if (totalRows > 0) {
+          e.preventDefault();
+          extraRanges = [];
+          selectionRange = { startR: 0, startC: 0, endR: totalRows - 1, endC: GRID_COLS.length - 1 };
+          updateSelectionVisuals();
+        }
+        return;
+      }
+
+      // Ctrl+C / Cmd+C
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+        performSelectionCopy();
+        return;
+      }
+
+      // Enter: move down one cell
+      if (e.key === 'Enter' && !e.shiftKey) {
+        const { minR, minC } = getNormalizedRange();
+        const moved = moveToNextEditableCellInColumn(minR, minC);
+        if (moved) e.preventDefault();
+        return;
+      }
+
+      // F2: enter inline edit mode on selected cell
+      if (e.key === 'F2' && canEditRoster()) {
+        const td = document.querySelector(
+          `#roster-tbody td[data-global-row="${selectionRange.startR}"][data-grid-col="${selectionRange.startC}"][data-editable-cell="true"]`
+        );
+        if (td) {
+          e.preventDefault();
+          focusEditableCell(td);
+        }
+        return;
+      }
+
+      // Delete / Backspace: clear all selected cells (including Ctrl multi-selected ranges)
+      if (canEditRoster() && (e.key === 'Delete' || e.key === 'Backspace')) {
+        if (performSelectionClear()) {
+          e.preventDefault();
+        }
+        return;
+      }
+
+      // Direct typing into selected cell (like Google Sheets) when pressing a printable character
+      if (canEditRoster() && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) {
+        const td = document.querySelector(
+          `#roster-tbody td[data-global-row="${selectionRange.startR}"][data-grid-col="${selectionRange.startC}"][data-editable-cell="true"]`
+        );
+        const editor = td && td.querySelector('.roster-name-editor');
+        if (editor) {
+          editor.textContent = '';
+          editor.focus();
+        }
+      }
+    });
+
+    // Multi-row & multi-column rectangular paste (supports filling Ctrl multi-selected cells if 1 value copied)
+    function applyRectangularPaste(rawText) {
+      if (!canEditRoster()) return;
+      const cleanText = rawText.replace(/\r\n/g, '\n').replace(/\n$/, '');
+      if (!cleanText) return;
+
+      const matrix = cleanText.split('\n').map(row => row.split('\t'));
+      const weeks = quarter().weeks;
+      const flashedCoords = [];
+      let pastedCount = 0;
+
+      // If user Ctrl-selected multiple cells and copied a single cell value, fill all selected cells
+      if (extraRanges.length > 0 && matrix.length === 1 && matrix[0].length === 1) {
+        const fillVal = (matrix[0][0] || '').trim();
+        const visited = new Set();
+        for (const rng of getAllNormalizedRanges()) {
+          for (let r = rng.minR; r <= rng.maxR; r++) {
+            for (let c = rng.minC; c <= rng.maxC; c++) {
+              const key = `${r}:${c}`;
+              if (visited.has(key)) continue;
+              visited.add(key);
+              const target = resolveGridCoordinate(r, c);
+              if (!target || !canEditCol(target.colKey)) continue;
+              weeks[target.weekIdx][target.colKey][target.rowIdx] = fillVal;
+              flashedCoords.push(target);
+              pastedCount++;
+            }
+          }
+        }
+      } else {
+        const { minR, minC } = getNormalizedRange();
+        for (let rOff = 0; rOff < matrix.length; rOff++) {
+          for (let cOff = 0; cOff < matrix[rOff].length; cOff++) {
+            const targetR = minR + rOff;
+            const targetC = minC + cOff;
+            const target = resolveGridCoordinate(targetR, targetC);
+            if (!target || !canEditCol(target.colKey)) continue; // skip fixed labels, song rows, others' columns
+
+            const val = (matrix[rOff][cOff] || '').trim();
+            weeks[target.weekIdx][target.colKey][target.rowIdx] = val;
+            flashedCoords.push(target);
+            pastedCount++;
+          }
+        }
+        if (pastedCount > 0) {
+          extraRanges = [];
+          selectionRange = {
+            startR: minR,
+            startC: minC,
+            endR: minR + matrix.length - 1,
+            endC: minC + Math.max(...matrix.map(r => r.length)) - 1
+          };
+        }
+      }
+
+      if (pastedCount > 0) {
+        saveRosterDraft();
+        renderDesktopTable();
+        renderMobileCards();
+
+        flashedCoords.forEach(t => {
+          const cell = document.querySelector(
+            `td[data-week-idx="${t.weekIdx}"][data-col-key="${t.colKey}"][data-row-idx="${t.rowIdx}"]`
+          );
+          if (cell) cell.classList.add('paste-flash');
+        });
+        showToast(`已貼上 ${pastedCount} 格資料（自動跳過固定欄位）`);
+      }
+    }
+
+    document.addEventListener('paste', (e) => {
+      const desktopSection = document.getElementById('desktop-table-section');
+      if (!desktopSection || desktopSection.offsetParent === null) return;
+      if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (document.activeElement && document.activeElement.isContentEditable) return;
+
+      const text = (e.clipboardData || window.clipboardData).getData('text');
+      if (text) {
+        e.preventDefault();
+        applyRectangularPaste(text);
+      }
+    });
+
