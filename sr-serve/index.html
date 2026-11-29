@@ -706,25 +706,7 @@
           <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
         </svg>
       </button>
-      <dialog id="roster-edit-settings" class="m-auto w-[min(560px,94vw)] rounded-xl border border-[#C5DEC8] bg-white p-4 text-[#2C5E34]" aria-label="排班權限">
-        <h2 class="font-black text-lg mb-1">排班權限</h2>
-        <p class="text-xs text-[#5B7A60] mb-3">Admin、Superuser 隨時可改。下面的 leader 只在可編輯時間內、只能改勾選的欄位；其他人只能看。</p>
-        <div class="flex flex-wrap gap-2 items-center text-sm mb-3">
-          <span class="font-bold">可編輯時間</span>
-          <input id="serve-start" type="datetime-local" class="border rounded px-1.5 py-1">～
-          <input id="serve-end" type="datetime-local" class="border rounded px-1.5 py-1">
-          <span class="text-xs text-[#5B7A60] w-full">留空＝不限制</span>
-        </div>
-        <div class="flex items-center justify-between mb-1.5">
-          <span class="font-bold text-sm">Leader</span>
-          <button type="button" onclick="addServeLeaderRow()" class="text-sm font-bold text-[#3D7A47]">＋ 新增 leader</button>
-        </div>
-        <div id="serve-leaders" class="space-y-2 max-h-[50vh] overflow-y-auto"></div>
-        <div class="flex justify-end gap-2 mt-3">
-          <form method="dialog"><button class="px-3 py-1.5 rounded border">取消</button></form>
-          <button id="serve-save" type="button" onclick="saveServeSettings()" class="px-3 py-1.5 rounded bg-[#3D7A47] text-white font-bold">儲存</button>
-        </div>
-      </dialog>
+
     </div>
 
     <!-- Single-Row Navigation: Q1 Q2 Q3 Q4 + 共幾週 (Left) | 卡片/表格 + 搜尋 (Right) -->
@@ -926,6 +908,8 @@
   </div>
 
   <script src="../js/vendor/pinyin-pro-3.29.5.js"></script>
+  <script src="https://clc-dx04.pages.dev/shared/auth/assign-editors.v1.js?v=1"></script>
+  <script src="https://clc-dx04.pages.dev/shared/auth/split-store.v1.js?v=1"></script>
   <script id="roster-seed-script">
     // =========================================================================
     // 1. MULTI-QUARTER ROSTER STORE (2026 Q1-Q4 + 2027 Q1-Q4 WITH MONTHLY PRESETS)
@@ -1510,17 +1494,7 @@
       if (window.clcGuestView) return '';
       try { return String((firebase.auth().currentUser || {}).email || '').toLowerCase(); } catch (_) { return ''; }
     }
-    const toMs = t => t && typeof t.toMillis === 'function' ? t.toMillis() : null;
-    function serveWindowOpen() {
-      const now = Date.now(), a = toMs(rosterConfig.start), b = toMs(rosterConfig.end);
-      return (a == null || now >= a) && (b == null || now <= b);
-    }
-    function leaderCols() {
-      const me = serveEmail();
-      if (!me || !serveWindowOpen()) return [];
-      const l = (rosterConfig.leaders || []).find(x => String(x.email || '').toLowerCase() === me);
-      return l && Array.isArray(l.cols) ? l.cols : [];
-    }
+    const leaderCols = () => window.CLCAssign ? CLCAssign.itemsFor(rosterConfig, serveEmail()) : [];
     const canManageRoster = () => rosterLoaded && serveIsAdmin();
     const canEditCol = col => rosterLoaded && (serveIsAdmin() || leaderCols().includes(col));
     const canEditRoster = () => rosterLoaded && (serveIsAdmin() || leaderCols().length > 0);
@@ -1537,6 +1511,41 @@
         rosterConfig = {};
         syncAdminUiState();
       });
+    }
+
+    // 每個欄位一份（clc_sr_roster_quarters/{季}/parts/{欄位}），規則才能照負責人把關；主檔只有 Admin 能寫。
+    const PART_EXTRA = { worship: ['songs'], usher: ['usherTags'], shuttle: ['shuttleCars'] };
+    function splitParts(weeks) {
+      const parts = {};
+      Object.keys(SERVE_COLS).forEach(col => {
+        const byWeek = {};
+        weeks.forEach(w => {
+          const o = { v: w[col] };
+          (PART_EXTRA[col] || []).forEach(k => { o[k] = w[k]; });
+          byWeek[w.id] = o;
+        });
+        parts[col] = { byWeek: JSON.parse(JSON.stringify(byWeek)) };
+      });
+      return parts;
+    }
+    function mergeParts(weeks, parts) {
+      weeks.forEach(w => Object.keys(SERVE_COLS).forEach(col => {
+        const b = parts[col] && parts[col].byWeek && parts[col].byWeek[w.id];
+        if (!b) return;
+        if (Array.isArray(b.v)) w[col] = b.v;
+        (PART_EXTRA[col] || []).forEach(k => { if (b[k] && typeof b[k] === typeof w[k]) w[k] = b[k]; });
+      }));
+      return weeks;
+    }
+    const rosterStores = {};
+    function rosterStore(qKey) {
+      return rosterStores[qKey] || (rosterStores[qKey] = CLCSplitStore.create({
+        doc: getFirestoreDb().collection(FIREBASE_COLLECTION).doc(qKey),
+        split: p => ({ core: p, parts: splitParts(p.weeks) }),
+        canWriteCore: () => canManageRoster(),
+        canWritePart: col => canEditCol(col),
+        stamp: () => firebase.firestore.FieldValue.serverTimestamp()
+      }));
     }
 
     const firebaseSyncTimers = new Map();
@@ -1583,14 +1592,13 @@
       const payload = {
         year, title, months, versionStatus,
         weeks: JSON.parse(JSON.stringify(weeks)),
-        calendar: JSON.parse(JSON.stringify(calendar())),
-        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        calendar: JSON.parse(JSON.stringify(calendar()))
       };
       firebaseSyncTimers.set(qKey, setTimeout(async () => {
         firebaseSyncTimers.delete(qKey);
         if (!canEditRoster()) return;
         try {
-          await db.collection(FIREBASE_COLLECTION).doc(qKey).set(payload, { merge: true });
+          await rosterStore(qKey).save(payload);
           showRosterDraftStatus('☁️ 已同步儲存至 Firebase');
         } catch (err) {
           console.error('Firebase save error:', err);
@@ -1626,18 +1634,20 @@
         return;
       }
       showRosterDraftStatus('☁️ 正在載入 Firebase 資料...');
-      firebaseUnsubscribe = db.collection(FIREBASE_COLLECTION).doc(qKey).onSnapshot({ includeMetadataChanges: true },
-        (doc) => {
-          if (doc.metadata.fromCache || doc.metadata.hasPendingWrites) return;
+      if (!window.CLCSplitStore) { showRosterDraftStatus(''); return; }
+      firebaseUnsubscribe = rosterStore(qKey).subscribe(
+        (core, parts) => {
           const wasLoaded = rosterLoaded;
           rosterLoaded = true;
-          if (!doc.exists) {
+          if (!core && !Object.keys(parts).length) {
             syncAdminUiState();
             showRosterDraftStatus('☁️ Firebase 已連線（雲端尚無修改紀錄）');
             return;
           }
-          const data = doc.data();
-          if (data && validRosterWeeks(data.weeks)) {
+          const data = { ...(core || {}) };
+          const base = core && validRosterWeeks(core.weeks) ? core.weeks : JSON.parse(JSON.stringify(ensureQuarterExists(qKey).weeks));
+          data.weeks = mergeParts(base, parts);
+          if (validRosterWeeks(data.weeks)) {
             // Avoid overwriting cell currently being typed into
             const activeEl = document.activeElement;
             const isEditing = activeEl && (activeEl.isContentEditable || activeEl.tagName === 'INPUT');
@@ -1768,55 +1778,18 @@
     }
 
     function onAdminGearClick() {
-      if (!serveIsAdmin()) return;
-      const pad = n => String(n).padStart(2, '0');
-      const local = t => { const ms = toMs(t); if (ms == null) return ''; const d = new Date(ms);
-        return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-      document.getElementById('serve-start').value = local(rosterConfig.start);
-      document.getElementById('serve-end').value = local(rosterConfig.end);
-      document.getElementById('serve-leaders').innerHTML = '';
-      (rosterConfig.leaders || []).forEach(addServeLeaderRow);
-      document.getElementById('roster-edit-settings').showModal();
-    }
-
-    function addServeLeaderRow(l = {}) {
-      const row = document.createElement('div');
-      row.className = 'serve-leader border border-[#C5DEC8] rounded-lg p-2 space-y-1.5';
-      row.innerHTML = `<div class="flex gap-1.5">
-          <input data-f="name" placeholder="姓名" class="w-24 border rounded px-1.5 py-1 text-sm">
-          <input data-f="email" type="email" placeholder="Gmail" class="flex-1 min-w-0 border rounded px-1.5 py-1 text-sm">
-          <button type="button" title="刪除" class="px-2 text-[#C53030] font-bold">✕</button></div>
-        <div class="flex flex-wrap gap-x-3 gap-y-1 text-sm">${Object.entries(SERVE_COLS).map(([k, v]) =>
-          `<label class="inline-flex items-center gap-1"><input type="checkbox" value="${k}">${v}</label>`).join('')}</div>`;
-      row.querySelector('[data-f=name]').value = l.name || '';
-      row.querySelector('[data-f=email]').value = l.email || '';
-      row.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = (l.cols || []).includes(c.value); });
-      row.querySelector('button').onclick = () => { if (confirm('刪除這位 leader？')) row.remove(); };
-      document.getElementById('serve-leaders').appendChild(row);
-    }
-
-    async function saveServeSettings() {
-      if (!serveIsAdmin()) return;
-      const ts = id => { const v = document.getElementById(id).value; return v ? firebase.firestore.Timestamp.fromDate(new Date(v)) : null; };
-      const leaders = [...document.querySelectorAll('#serve-leaders .serve-leader')].map(row => ({
-        name: row.querySelector('[data-f=name]').value.trim(),
-        email: row.querySelector('[data-f=email]').value.trim().toLowerCase(),
-        cols: [...row.querySelectorAll('input[type=checkbox]:checked')].map(c => c.value)
-      })).filter(l => l.email);
-      const data = { leaders, editors: leaders.map(l => l.email), start: ts('serve-start'), end: ts('serve-end') };
-      if (data.start && data.end && data.start.toMillis() > data.end.toMillis()) { showToast('結束時間要晚於開始時間'); return; }
-      const btn = document.getElementById('serve-save');
-      btn.disabled = true;
-      try {
-        await getFirestoreDb().collection('system_config').doc('roster_editing').set(data);
-        showToast('已儲存排班權限');
-        document.getElementById('roster-edit-settings').close();
-      } catch (err) {
-        console.warn('Roster settings save error:', err);
-        showToast('無法儲存設定');
-      } finally {
-        btn.disabled = false;
-      }
+      if (!serveIsAdmin() || !window.CLCAssign) return;
+      CLCAssign.open({
+        title: '排班權限',
+        note: 'Admin、Superuser 隨時可改。下面的負責人只在可編輯時間內、只能改勾選的欄位；其他人只能看。',
+        items: SERVE_COLS,
+        config: rosterConfig,
+        onSave: async cfg => {
+          const ts = d => d ? firebase.firestore.Timestamp.fromDate(d) : null;
+          await getFirestoreDb().collection('system_config').doc('roster_editing').set({ ...cfg, start: ts(cfg.start), end: ts(cfg.end) });
+          showToast('已儲存排班權限');
+        }
+      });
     }
 
     function renderRosterSettings() {

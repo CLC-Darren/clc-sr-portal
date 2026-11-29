@@ -105,23 +105,23 @@ service cloud.firestore {
       allow delete: if isAdmin() && !isBootstrapId(email);
     }
 
-    // 排班權限（SR Serve）：Admin 設定 leader 名單與可編輯時間；所有人可讀。
+    // 排班權限（SR Serve）：Admin 設定負責人、負責欄位、可編輯時間；所有人可讀。格式見 shared/auth/assign-editors.v1.js
     match /system_config/roster_editing {
       allow get: if true;
       allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(['leaders', 'editors', 'start', 'end'])
+        && request.resource.data.keys().hasOnly(['leaders', 'access', 'start', 'end'])
         && request.resource.data.leaders is list && request.resource.data.leaders.size() <= 50
-        && request.resource.data.editors is list && request.resource.data.editors.size() <= 50
+        && request.resource.data.access is map && request.resource.data.access.size() <= 50
         && (request.resource.data.start == null || request.resource.data.start is timestamp)
         && (request.resource.data.end == null || request.resource.data.end is timestamp);
     }
-    // Admin 隨時可寫；leader 只在可編輯時間內（欄位限制由前端控管）。
-    function rosterCanWrite() {
+    // 負責人：名單裡有這一欄、而且在可編輯時間內
+    function rosterCan(col) {
       let path = /databases/$(database)/documents/system_config/roster_editing;
-      return isAdmin() || (signedIn() && exists(path) && rosterLeaderOk(get(path).data));
+      return signedIn() && exists(path) && rosterOk(get(path).data, col);
     }
-    function rosterLeaderOk(c) {
-      return myEmail() in c.get('editors', [])
+    function rosterOk(c, col) {
+      return col in c.get('access', {}).get(myEmail(), [])
         && (c.get('start', null) == null || request.time >= c.start)
         && (c.get('end', null) == null || request.time <= c.end);
     }
@@ -134,10 +134,22 @@ service cloud.firestore {
         && d.calendar is list && d.calendar.size() <= 53
         && d.versionStatus in ['確認版', '初稿'] && d.updatedAt == request.time;
     }
+    // 主檔（活動、講員、日期、版本…）：只有 Admin
     match /clc_sr_roster_quarters/{quarter} {
       allow get: if quarter.matches('^202[67]-Q[1-4]$');
       allow create, update: if quarter.matches('^202[67]-Q[1-4]$')
-        && rosterCanWrite() && validRoster(request.resource.data, quarter);
+        && isAdmin() && validRoster(request.resource.data, quarter);
+      // 各欄位一份：Admin 或該欄負責人（在可編輯時間內）
+      match /parts/{col} {
+        allow read: if quarter.matches('^202[67]-Q[1-4]$');
+        allow create, update: if quarter.matches('^202[67]-Q[1-4]$')
+          && col in ['worship', 'musician', 'slides', 'sound', 'photo', 'usher', 'meal', 'shuttle',
+                     'rollcall', 'loungeReception', 'loungeBP', 'exercise', 'duty']
+          && (isAdmin() || rosterCan(col))
+          && request.resource.data.keys().hasOnly(['byWeek', 'updatedAt'])
+          && request.resource.data.byWeek is map && request.resource.data.byWeek.size() <= 53
+          && request.resource.data.updatedAt == request.time;
+      }
     }
 
     // ---------- 系統設定（首頁背景影片等）：所有人可讀，僅 Admin 可寫 ----------
