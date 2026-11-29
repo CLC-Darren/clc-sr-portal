@@ -141,11 +141,13 @@ service cloud.firestore {
     match /system_config/roster_editing {
       allow get: if true;
       allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(['leaders', 'access', 'start', 'end'])
+        && request.resource.data.keys().hasOnly(['leaders', 'access', 'start', 'end', 'mode', 'autoFrom', 'autoTo'])
         && request.resource.data.leaders is list && request.resource.data.leaders.size() <= 50
         && request.resource.data.access is map && request.resource.data.access.size() <= 50
         && (request.resource.data.start == null || request.resource.data.start is timestamp)
-        && (request.resource.data.end == null || request.resource.data.end is timestamp);
+        && (request.resource.data.end == null || request.resource.data.end is timestamp)
+        && request.resource.data.get('mode', 'custom') in ['auto', 'custom']
+        && request.resource.data.get('autoFrom', 16) is int && request.resource.data.get('autoTo', 20) is int;
     }
     // 負責人：名單裡有這一欄、而且在可編輯時間內
     function rosterCan(col) {
@@ -154,8 +156,14 @@ service cloud.firestore {
     }
     function rosterOk(c, col) {
       return col in c.get('access', {}).get(myEmail(), [])
-        && (c.get('start', null) == null || request.time >= c.start)
-        && (c.get('end', null) == null || request.time <= c.end);
+        && rosterTimeOk(c);
+    }
+    // 可編輯時間：每季自動（第 2 個月 autoFrom 日～第 3 個月 autoTo 日，台灣時間；沒設 mode 且沒有 start/end 也算自動）或自訂 start/end
+    function rosterTimeOk(c) {
+      let auto = c.get('mode', '') == 'auto' || (c.get('mode', '') == '' && c.get('start', null) == null && c.get('end', null) == null);
+      let t = request.time + duration.value(8, 'h');
+      return (auto && ((t.month() % 3 == 2 && t.day() >= c.get('autoFrom', 16)) || (t.month() % 3 == 0 && t.day() <= c.get('autoTo', 20))))
+        || (!auto && (c.get('start', null) == null || request.time >= c.start) && (c.get('end', null) == null || request.time <= c.end));
     }
     function validRoster(d, quarter) {
       return d.keys().hasOnly(['year', 'title', 'months', 'weeks', 'calendar', 'versionStatus', 'updatedAt'])

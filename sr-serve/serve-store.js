@@ -20,7 +20,7 @@
       if (!db) return;
       return db.collection('system_config').doc('roster_editing').onSnapshot({ includeMetadataChanges: true }, (doc) => {
         if (doc.metadata.hasPendingWrites) return;
-        rosterConfig = doc.exists ? (doc.data() || {}) : {};
+        rosterConfig = { autoFrom: 16, autoTo: 20, ...(doc.exists ? (doc.data() || {}) : {}) }; // 預設每季自動：第 2 個月 16 日～第 3 個月 20 日
         syncAdminUiState();
       }, (err) => {
         console.warn('Roster settings listener error:', err);

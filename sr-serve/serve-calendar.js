@@ -89,13 +89,14 @@
             desc: '誰在什麼時間可以改哪幾欄。',
             note: 'Admin、Superuser 隨時可改。下面的負責人只在可編輯時間內、只能改勾選的欄位；其他人只能看。',
             items: SERVE_COLS,
+            auto: { from: 16, to: 20 },
             load: () => rosterConfig,
             onSave: async cfg => {
               const ts = d => d ? firebase.firestore.Timestamp.fromDate(d) : null;
               await getFirestoreDb().collection('system_config').doc('roster_editing').set({ ...cfg, start: ts(cfg.start), end: ts(cfg.end) });
             }
           }),
-          window.serveImportCategory && serveImportCategory({ onDone: () => settings && settings.close() })
+          // 📥 匯入（2026 已匯完，先拿掉；2027 要用時把 serve-import.js 加回 index.html，這裡加回 serveImportCategory({ onDone: () => settings && settings.close() })）
         ].filter(Boolean)
       }).then(s => { settings = s; }).catch(e => { console.warn(e); showToast('設定頁載入失敗'); });
     }
