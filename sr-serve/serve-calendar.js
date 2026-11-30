@@ -107,6 +107,11 @@
       const arrowEl = document.getElementById('version-status-arrow');
       const badgeEl = document.getElementById('version-status-badge');
       if (gearBtn) gearBtn.hidden = !serveIsAdmin();
+      const unlockBtn = document.getElementById('roster-unlock-button');
+      if (unlockBtn) {
+        unlockBtn.hidden = !serveIsAdmin() || currentQuarterKey >= nextQuarterKey();
+        unlockBtn.textContent = adminLocked() ? '🔒 解鎖編輯' : '🔓 重新鎖住';
+      }
       if (arrowEl) arrowEl.style.display = 'inline-block';
       if (badgeEl) {
         badgeEl.classList.add('cursor-pointer');

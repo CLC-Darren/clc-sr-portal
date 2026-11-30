@@ -11,15 +11,24 @@
       try { return String((firebase.auth().currentUser || {}).email || '').toLowerCase(); } catch (_) { return ''; }
     }
     const leaderCols = () => window.CLCAssign ? CLCAssign.itemsFor(rosterConfig, serveEmail()) : [];
-    const canManageRoster = () => rosterLoaded && serveIsAdmin();
     // 負責人只能改「下一季」（台灣時間）；Admin／Superuser 每季都能改。規則 rosterNextQ 同步。
     function nextQuarterKey() {
       const t = new Date(Date.now() + 8 * 3600e3), m = t.getUTCMonth(), y = t.getUTCFullYear();
       return m >= 9 ? (y + 1) + '-Q1' : y + '-Q' + (Math.floor(m / 3) + 2);
     }
     const leaderHere = () => currentQuarterKey === nextQuarterKey() ? leaderCols() : [];
-    const canEditCol = col => rosterLoaded && (serveIsAdmin() || leaderHere().includes(col));
-    const canEditRoster = () => rosterLoaded && (serveIsAdmin() || leaderHere().length > 0);
+    // Admin／Superuser：這一季和過去的季預設鎖住（只是畫面，避免誤改），按「解鎖編輯」才能改；下一季之後直接可改
+    const adminUnlocked = {};
+    const adminLocked = () => currentQuarterKey < nextQuarterKey() && !adminUnlocked[currentQuarterKey];
+    const adminHere = () => serveIsAdmin() && !adminLocked();
+    function toggleAdminUnlock() {
+      adminUnlocked[currentQuarterKey] = !adminUnlocked[currentQuarterKey];
+      showToast(adminUnlocked[currentQuarterKey] ? '已解鎖，可以編輯這一季' : '已鎖住');
+      syncAdminUiState();
+    }
+    const canManageRoster = () => rosterLoaded && adminHere();
+    const canEditCol = col => rosterLoaded && (adminHere() || leaderHere().includes(col));
+    const canEditRoster = () => rosterLoaded && (adminHere() || leaderHere().length > 0);
 
     function watchRosterEditing() {
       const db = getFirestoreDb();

@@ -64,6 +64,9 @@
         </div>
       </div>
 
+      <!-- 解鎖編輯：只給 Admin、Superuser；這一季和過去的季預設唯讀，按了才能改 -->
+      <button id="roster-unlock-button" hidden type="button" onclick="toggleAdminUnlock()" title="只給 Admin、Superuser：這一季和過去的季預設鎖住，避免誤改"
+        class="order-2 sm:order-3 self-start ml-auto sm:ml-2 h-9 px-3 rounded-full bg-[#EEF6EE] hover:bg-[#3D7A47] text-[#2C5E34] hover:text-white border border-[#C5DEC8] text-sm font-black transition-colors shadow-2xs shrink-0">🔒 解鎖編輯</button>
       <!-- Top-Right Admin Gear Button (Kept for admin permissions & future settings) -->
       <button id="roster-settings-button" hidden type="button" onclick="onAdminGearClick()" title="管理設定"
         class="order-2 sm:order-3 self-start ml-auto sm:ml-2 w-9 h-9 rounded-full bg-[#EEF6EE] hover:bg-[#3D7A47] text-[#2C5E34] hover:text-white border border-[#C5DEC8] flex items-center justify-center transition-colors shadow-2xs shrink-0">
@@ -281,8 +284,8 @@
   <script src="serve-data.js?v=1"></script>
   <script src="serve-seed.js?v=1"></script>
   <script src="serve-state.js?v=1"></script>
-  <script src="serve-store.js?v=4"></script>
-  <script src="serve-calendar.js?v=2"></script>
+  <script src="serve-store.js?v=5"></script>
+  <script src="serve-calendar.js?v=3"></script>
   <script src="https://clc-dx04.pages.dev/shared/search/voice-input.v1.js?v=1"></script>
   <script src="serve-search.js?v=4"></script>
   <script src="serve-nav.js?v=1"></script>
@@ -290,7 +293,7 @@
   <script src="serve-grid.js?v=1"></script>
   <script src="serve-admin.js?v=1"></script>
   <script src="serve-mobile.js?v=5"></script>
-  <script src="serve-main.js?v=1"></script>
+  <script src="serve-main.js?v=2"></script>
 
   <script>window.CLC_PAGE_ROOT = "../";</script>
   <script src="../header.js?v=20261130-hdr"></script><script src="https://clc-dx04.pages.dev/shared/header/site-header.v1.js?v=2"></script>
