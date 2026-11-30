@@ -123,7 +123,8 @@
           <!-- Card Header: Date + Speaker + Topic + Events -->
           <div class="px-4 py-3 bg-[#FCFDFB] border-b border-[#E3EDE4] space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="text-[22px] font-black text-[#2C5E34] tracking-tight">${escapeHtml(week.date) || '日期未定'}</span>
+              <span class="text-[22px] font-black text-[#2C5E34] tracking-tight${canManageRoster() ? ' editable-cell px-1 rounded' : ''}" contenteditable="${canManageRoster()}"
+                onblur="updateActivityField(${item.realIdx}, 'date', this.innerText)" onclick="pickWeekDate(this, ${item.realIdx})">${escapeHtml(week.date) || '日期未定'}</span>
               <span class="text-[16px] font-black px-3 py-0.5 rounded-2xl border-2 ${spStyle.cls}">
                 ${escapeHtml(week.speaker) || '講員待定'}
               </span>

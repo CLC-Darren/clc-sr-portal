@@ -47,7 +47,7 @@
         updateCalendar(calendar().map(entry => entry === item.announcement ? { ...entry, date: iso } : entry));
       };
       if (canEdit) {
-        dateSpan.onclick = () => openDatePick(dateSpan, item.announcement.date, setDate);
+        dateSpan.onclick = () => openDatePick(dateSpan, item.announcement.date);
         dateSpan.onblur = () => {
           const m = /^(\d+)月(\d+)日$/.exec(normDate(dateSpan.innerText));
           setDate(m ? item.announcement.date.slice(0, 5) + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : '');

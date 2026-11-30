@@ -182,20 +182,45 @@
       const m = /(\d{1,2})\s*[\/.\-月]\s*(\d{1,2})/.exec(String(s || ''));
       return m ? `${+m[1]}月${+m[2]}日` : String(s || '').trim();
     }
-    // 點日期 → 跳出日曆（也可以直接打字）。iso＝目前的 yyyy-mm-dd，onPick(iso)
-    function openDatePick(el, iso, onPick) {
-      const r = el.getBoundingClientRect(), i = document.createElement('input');
-      i.type = 'date'; i.value = iso || '';
-      i.style.cssText = `position:fixed;left:${r.left}px;top:${r.bottom}px;width:1px;height:1px;opacity:0;border:0;padding:0`;
-      document.body.append(i);
-      let done = false;
-      i.onchange = () => { if (done || !i.value) return; done = true; el.blur(); onPick(i.value); i.remove(); };
-      i.onblur = () => setTimeout(() => i.remove(), 500);
-      try { i.showPicker(); } catch (_) { i.remove(); }
+    // 點日期 → 日期正下方跳出小日曆（像 Google 表單），選了就寫回這個日期格；也可以直接打字
+    function openDatePick(el, iso) {
+      closeDatePick();
+      const base = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? new Date(iso + 'T00:00') : new Date();
+      let y = base.getFullYear(), m = base.getMonth();
+      const pop = document.createElement('div');
+      pop.id = 'serve-date-pop';
+      pop.className = 'fixed z-50 bg-white border border-[#C5DEC8] rounded-xl shadow-lg p-2 text-[#1E3323] select-none';
+      pop.style.width = '252px';
+      pop.onmousedown = e => e.preventDefault(); // 不讓日期格失焦
+      const draw = () => {
+        const first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
+        let h = `<div class="flex items-center justify-between mb-1"><button type="button" data-n="-1" class="w-8 h-8 rounded-full hover:bg-[#EEF6EE] font-black text-[#2C5E34]">‹</button>` +
+          `<div class="font-black text-[#2C5E34]">${y} 年 ${m + 1} 月</div><button type="button" data-n="1" class="w-8 h-8 rounded-full hover:bg-[#EEF6EE] font-black text-[#2C5E34]">›</button></div>` +
+          '<div class="grid grid-cols-7 text-center text-xs font-bold text-[#5C7260] mb-1">' + [...'日一二三四五六'].map(d => `<div>${d}</div>`).join('') + '</div><div class="grid grid-cols-7 gap-0.5 text-center text-sm font-bold">';
+        for (let i = 0; i < first; i++) h += '<div></div>';
+        for (let d = 1; d <= days; d++) {
+          const sel = base && y === base.getFullYear() && m === base.getMonth() && d === base.getDate() && iso;
+          h += `<button type="button" data-d="${d}" class="h-8 rounded-full ${sel ? 'bg-[#3D7A47] text-white' : 'hover:bg-[#EEF6EE]'}">${d}</button>`;
+        }
+        pop.innerHTML = h + '</div>';
+      };
+      pop.onclick = e => {
+        const n = e.target.closest('[data-n]'), d = e.target.closest('[data-d]');
+        if (n) { m += +n.dataset.n; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } draw(); }
+        else if (d) { closeDatePick(); el.textContent = `${m + 1}月${d.dataset.d}日`; el.blur(); }
+      };
+      draw();
+      document.body.append(pop);
+      const r = el.getBoundingClientRect(), ph = pop.offsetHeight;
+      pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 260)) + 'px';
+      pop.style.top = (r.bottom + 4 + ph > window.innerHeight && r.top > ph + 4 ? r.top - ph - 4 : r.bottom + 4) + 'px';
+      el.addEventListener('blur', closeDatePick, { once: true });
+      window.addEventListener('scroll', closeDatePick, { once: true, capture: true });
     }
+    function closeDatePick() { const p = document.getElementById('serve-date-pop'); if (p) p.remove(); }
     function pickWeekDate(el, weekIdx) {
       if (!canManageRoster()) return;
-      openDatePick(el, isoWeek(quarter().weeks[weekIdx]), v => updateActivityField(weekIdx, 'date', displayDate(v)));
+      openDatePick(el, isoWeek(quarter().weeks[weekIdx]));
     }
     // 全站規則：可編輯文字按 Enter＝結束（離開格子），Shift+Enter 才換行（格子自己處理過的就不管）
     document.addEventListener('keydown', e => {
