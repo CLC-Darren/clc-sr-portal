@@ -22,11 +22,49 @@
         if (doc.metadata.hasPendingWrites) return;
         rosterConfig = { autoFrom: 16, autoTo: 20, ...(doc.exists ? (doc.data() || {}) : {}) }; // 預設每季自動：第 2 個月 16 日～第 3 個月 20 日
         syncAdminUiState();
+        seedLeadersOnce();
       }, (err) => {
         console.warn('Roster settings listener error:', err);
         rosterConfig = {};
         syncAdminUiState();
       });
+    }
+
+    // 一次性：Admin 打開 ?seedLeaders=1 → 貼上名單（每人「欄位 姓名 email」，欄位可用、分隔）→ 加進負責人（已有的 email 不動）。用完可刪。2026-11-30
+    function parseLeaderList(text) {
+      const alias = { PPT: ['slides'], 交誼廳: ['loungeReception', 'loungeBP'], 血壓: ['loungeBP'] };
+      Object.entries(SERVE_COLS).forEach(([k, v]) => { alias[v] = [k]; });
+      const out = []; let last = 0;
+      String(text).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, (email, _g, i) => {
+        const items = [], name = [];
+        text.slice(last, i).split(/[\s、,，\/]+/).filter(Boolean).forEach(t => {
+          const c = alias[t] || alias[t.toUpperCase()];
+          c ? c.forEach(x => items.includes(x) || items.push(x)) : name.push(t);
+        });
+        last = i + email.length;
+        out.push({ name: name.join(' '), email: email.toLowerCase(), items });
+        return email;
+      });
+      return out;
+    }
+    let seedTries = 0;
+    function seedLeadersOnce() {
+      if (!/[?&]seedLeaders=1/.test(location.search) || seedLeadersOnce.done) return;
+      if (!serveIsAdmin()) { if (seedTries++ < 20) setTimeout(seedLeadersOnce, 500); return; }
+      seedLeadersOnce.done = true;
+      const list = parseLeaderList(prompt('貼上負責人名單（欄位 姓名 email）') || '');
+      if (!list.length) return;
+      const bad = list.filter(l => !l.items.length || !l.name);
+      if (bad.length) { showToast('看不懂：' + bad.map(l => l.email).join('、')); return; }
+      if (!confirm(list.map(l => l.name + '：' + l.items.map(k => SERVE_COLS[k]).join('、')).join('\n') + '\n\n確定加入？')) return;
+      const leaders = (rosterConfig.leaders || []).slice();
+      const has = new Set(leaders.map(l => String(l.email || '').toLowerCase()));
+      list.forEach(l => { if (!has.has(l.email)) leaders.push(l); });
+      const access = {};
+      leaders.forEach(l => { access[String(l.email).toLowerCase()] = (l.items || []).slice(); });
+      getFirestoreDb().collection('system_config').doc('roster_editing').set({ leaders, access }, { merge: true })
+        .then(() => showToast('已加入負責人：共 ' + leaders.length + ' 位'))
+        .catch(e => { console.warn(e); showToast('加入負責人失敗：' + e.message); });
     }
 
     // 每個欄位一份（clc_sr_roster_quarters/{季}/parts/{欄位}），規則才能照負責人把關；主檔只有 Admin 能寫。
