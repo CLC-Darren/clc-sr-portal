@@ -10,22 +10,26 @@
       if (window.clcGuestView) return '';
       try { return String((firebase.auth().currentUser || {}).email || '').toLowerCase(); } catch (_) { return ''; }
     }
-    const leaderCols = () => window.CLCAssign ? CLCAssign.itemsFor(rosterConfig, serveEmail()) : [];
-    // 負責人只能改「下一季」（台灣時間）；Admin／Superuser 每季都能改。規則 rosterNextQ 同步。
-    function nextQuarterKey() {
-      const t = new Date(Date.now() + 8 * 3600e3), m = t.getUTCMonth(), y = t.getUTCFullYear();
-      return m >= 9 ? (y + 1) + '-Q1' : y + '-Q' + (Math.floor(m / 3) + 2);
+    // 負責人：設定頁的「排哪一季」＋開放日期內，只能改那一季、勾選的欄位（規則 rosterTimeOk 同步）
+    const leaderCols = () => window.CLCAssign && CLCAssign.itemsForQuarter ? CLCAssign.itemsForQuarter(rosterConfig, serveEmail(), currentQuarterKey) : [];
+    const leaderHere = leaderCols;
+    // Admin／Superuser：齒輪選單「編輯／查看」。預設跟開放時間連動（開放中的那一季＝編輯，其他＝查看）；
+    // 手動切換只到這次分頁關掉為止（sessionStorage），每季分開記。所有修改都即時存檔。
+    const ADMIN_MODE_KEY = 'clc-serve-admin-mode';
+    function adminModeMap() { try { return JSON.parse(sessionStorage.getItem(ADMIN_MODE_KEY)) || {}; } catch (_) { return {}; } }
+    function adminDefaultEdit() {
+      if (!window.CLCAssign || !CLCAssign.effective) return false;
+      const f = CLCAssign.effective(rosterConfig), now = Date.now();
+      return f.quarter === currentQuarterKey && now >= f.start.getTime() && now <= f.end.getTime();
     }
-    const leaderHere = () => currentQuarterKey === nextQuarterKey() ? leaderCols() : [];
-    // Admin／Superuser：這一季和過去的季預設鎖住（只是畫面，避免誤改），按「解鎖編輯」才能改；下一季之後直接可改
-    const adminUnlocked = {};
-    const adminLocked = () => currentQuarterKey < nextQuarterKey() && !adminUnlocked[currentQuarterKey];
-    const adminHere = () => serveIsAdmin() && !adminLocked();
-    function toggleAdminUnlock() {
-      adminUnlocked[currentQuarterKey] = !adminUnlocked[currentQuarterKey];
-      showToast(adminUnlocked[currentQuarterKey] ? '已解鎖，可以編輯這一季' : '已鎖住');
+    const adminEditing = () => { const m = adminModeMap()[currentQuarterKey]; return m ? m === 'edit' : adminDefaultEdit(); };
+    function setAdminMode(edit) {
+      const m = adminModeMap(); m[currentQuarterKey] = edit ? 'edit' : 'view';
+      try { sessionStorage.setItem(ADMIN_MODE_KEY, JSON.stringify(m)); } catch (_) {}
+      showToast(edit ? '編輯模式：修改會直接存檔' : '查看模式');
       syncAdminUiState();
     }
+    const adminHere = () => serveIsAdmin() && adminEditing();
     const canManageRoster = () => rosterLoaded && adminHere();
     const canEditCol = col => rosterLoaded && (adminHere() || leaderHere().includes(col));
     const canEditRoster = () => rosterLoaded && (adminHere() || leaderHere().length > 0);
@@ -35,51 +39,13 @@
       if (!db) return;
       return db.collection('system_config').doc('roster_editing').onSnapshot({ includeMetadataChanges: true }, (doc) => {
         if (doc.metadata.hasPendingWrites) return;
-        rosterConfig = { autoFrom: 16, autoTo: 20, ...(doc.exists ? (doc.data() || {}) : {}) }; // 預設每季自動：第 2 個月 16 日～第 3 個月 20 日
+        rosterConfig = doc.exists ? (doc.data() || {}) : {}; // 沒設＝預設：下一季，這季第 2 個月 16 日～第 3 個月 20 日
         syncAdminUiState();
-        seedLeadersOnce();
       }, (err) => {
         console.warn('Roster settings listener error:', err);
         rosterConfig = {};
         syncAdminUiState();
       });
-    }
-
-    // 一次性：Admin 打開 ?seedLeaders=1 → 貼上名單（每人「欄位 姓名 email」，欄位可用、分隔）→ 加進負責人（已有的 email 不動）。用完可刪。2026-11-30
-    function parseLeaderList(text) {
-      const alias = { PPT: ['slides'], 交誼廳: ['loungeReception', 'loungeBP'], 血壓: ['loungeBP'] };
-      Object.entries(SERVE_COLS).forEach(([k, v]) => { alias[v] = [k]; });
-      const out = []; let last = 0;
-      String(text).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, (email, _g, i) => {
-        const items = [], name = [];
-        text.slice(last, i).split(/[\s、,，\/]+/).filter(Boolean).forEach(t => {
-          const c = alias[t] || alias[t.toUpperCase()];
-          c ? c.forEach(x => items.includes(x) || items.push(x)) : name.push(t);
-        });
-        last = i + email.length;
-        out.push({ name: name.join(' '), email: email.toLowerCase(), items });
-        return email;
-      });
-      return out;
-    }
-    let seedTries = 0;
-    function seedLeadersOnce() {
-      if (!/[?&]seedLeaders=1/.test(location.search) || seedLeadersOnce.done) return;
-      if (!serveIsAdmin()) { if (seedTries++ < 20) setTimeout(seedLeadersOnce, 500); return; }
-      seedLeadersOnce.done = true;
-      const list = parseLeaderList(prompt('貼上負責人名單（欄位 姓名 email）') || '');
-      if (!list.length) return;
-      const bad = list.filter(l => !l.items.length || !l.name);
-      if (bad.length) { showToast('看不懂：' + bad.map(l => l.email).join('、')); return; }
-      if (!confirm(list.map(l => l.name + '：' + l.items.map(k => SERVE_COLS[k]).join('、')).join('\n') + '\n\n確定加入？')) return;
-      const leaders = (rosterConfig.leaders || []).slice();
-      const has = new Set(leaders.map(l => String(l.email || '').toLowerCase()));
-      list.forEach(l => { if (!has.has(l.email)) leaders.push(l); });
-      const access = {};
-      leaders.forEach(l => { access[String(l.email).toLowerCase()] = (l.items || []).slice(); });
-      getFirestoreDb().collection('system_config').doc('roster_editing').set({ leaders, access }, { merge: true })
-        .then(() => showToast('已加入負責人：共 ' + leaders.length + ' 位'))
-        .catch(e => { console.warn(e); showToast('加入負責人失敗：' + e.message); });
     }
 
     // 每個欄位一份（clc_sr_roster_quarters/{季}/parts/{欄位}），規則才能照負責人把關；主檔只有 Admin 能寫。

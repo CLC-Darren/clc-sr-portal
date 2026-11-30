@@ -141,32 +141,32 @@ service cloud.firestore {
     match /system_config/roster_editing {
       allow get: if true;
       allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(['leaders', 'access', 'start', 'end', 'mode', 'autoFrom', 'autoTo', 'alwaysOpen'])
+        && request.resource.data.keys().hasOnly(['leaders', 'access', 'start', 'end', 'mode', 'autoFrom', 'autoTo', 'alwaysOpen', 'quarter'])
         && request.resource.data.leaders is list && request.resource.data.leaders.size() <= 50
         && request.resource.data.access is map && request.resource.data.access.size() <= 50
         && (request.resource.data.start == null || request.resource.data.start is timestamp)
         && (request.resource.data.end == null || request.resource.data.end is timestamp)
         && request.resource.data.get('mode', 'custom') in ['auto', 'custom']
         && request.resource.data.get('autoFrom', 16) is int && request.resource.data.get('autoTo', 20) is int
-        && request.resource.data.get('alwaysOpen', false) is bool;
+        && request.resource.data.get('alwaysOpen', false) is bool
+        && (request.resource.data.get('quarter', null) == null || request.resource.data.quarter.matches('^20[0-9]{2}-Q[1-4]$'));
     }
-    // 負責人：名單裡有這一欄、而且在可編輯時間內
-    function rosterCan(col) {
+    // 負責人：名單裡有這一欄、改的是開放的那一季、而且在開放日期內
+    function rosterCan(col, quarter) {
       let path = /databases/$(database)/documents/system_config/roster_editing;
-      return signedIn() && exists(path) && rosterOk(get(path).data, col);
+      return signedIn() && exists(path) && rosterOk(get(path).data, col, quarter);
     }
-    function rosterOk(c, col) {
+    function rosterOk(c, col, quarter) {
       return col in c.get('access', {}).get(myEmail(), [])
-        && rosterTimeOk(c);
+        && rosterTimeOk(c, quarter);
     }
-    // 可編輯時間：每季自動（第 2 個月 autoFrom 日～第 3 個月 autoTo 日，台灣時間；沒設 mode 且沒有 start/end 也算自動）或自訂 start/end
-    // alwaysOpen == true：一直開放，不管時間
-    function rosterTimeOk(c) {
-      let auto = c.get('mode', '') == 'auto' || (c.get('mode', '') == '' && c.get('start', null) == null && c.get('end', null) == null);
+    // 可編輯時間：自訂（quarter＋start／end，過了 end 就失效）或預設（下一季；這季第 2 個月 16 日～第 3 個月 20 日，台灣時間）
+    function rosterTimeOk(c, quarter) {
+      let custom = c.get('quarter', null) != null && c.get('end', null) != null && request.time <= c.end;
       let t = request.time + duration.value(8, 'h');
-      return c.get('alwaysOpen', false) == true
-        || (auto && ((t.month() % 3 == 2 && t.day() >= c.get('autoFrom', 16)) || (t.month() % 3 == 0 && t.day() <= c.get('autoTo', 20))))
-        || (!auto && (c.get('start', null) == null || request.time >= c.start) && (c.get('end', null) == null || request.time <= c.end));
+      return custom
+        ? (quarter == c.quarter && (c.get('start', null) == null || request.time >= c.start))
+        : (quarter == rosterNextQ() && ((t.month() % 3 == 2 && t.day() >= 16) || (t.month() % 3 == 0 && t.day() <= 20)));
     }
     // 負責人只能改下一季（台灣時間）
     function rosterNextQ() {
@@ -195,7 +195,7 @@ service cloud.firestore {
         allow create, update: if quarter.matches('^202[67]-Q[1-4]$')
           && col in ['worship', 'musician', 'slides', 'sound', 'photo', 'usher', 'meal', 'shuttle',
                      'rollcall', 'loungeReception', 'loungeBP', 'exercise', 'duty']
-          && (isAdmin() || (rosterCan(col) && quarter == rosterNextQ()))
+          && (isAdmin() || rosterCan(col, quarter))
           && request.resource.data.keys().hasOnly(['byWeek', 'updatedAt'])
           && request.resource.data.byWeek is map && request.resource.data.byWeek.size() <= 53
           && request.resource.data.updatedAt == request.time;

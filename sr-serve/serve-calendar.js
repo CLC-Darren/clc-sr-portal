@@ -79,7 +79,37 @@
       return card;
     }
 
-    function onAdminGearClick() {
+    // 齒輪＝小選單：後台管理、編輯／查看（只給 Admin、Superuser）
+    function onAdminGearClick(ev) {
+      if (!serveIsAdmin()) return;
+      if (ev) ev.stopPropagation();
+      let menu = document.getElementById('serve-admin-menu');
+      if (menu) { menu.remove(); return; }
+      const btn = document.getElementById('roster-settings-button'), r = btn.getBoundingClientRect();
+      menu = document.createElement('div');
+      menu.id = 'serve-admin-menu';
+      menu.className = 'fixed z-50 bg-white border border-[#C5DEC8] rounded-xl shadow-lg p-1 text-sm font-bold text-[#2C5E34] min-w-[180px]';
+      menu.style.top = (r.bottom + 6) + 'px';
+      menu.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+      const editing = adminEditing();
+      menu.innerHTML =
+        '<button type="button" data-m="settings" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#EEF6EE]">⚙️ 後台管理</button>' +
+        '<div class="px-3 pt-2 pb-1 text-xs text-gray-500">這一季（只給 Admin、Superuser）</div>' +
+        '<div class="flex gap-1 px-2 pb-2"><button type="button" data-m="view" class="flex-1 px-2 py-1.5 rounded-lg border ' + (editing ? 'border-[#C5DEC8]' : 'bg-[#3D7A47] text-white border-[#3D7A47]') + '">👀 查看</button>' +
+        '<button type="button" data-m="edit" class="flex-1 px-2 py-1.5 rounded-lg border ' + (editing ? 'bg-[#3D7A47] text-white border-[#3D7A47]' : 'border-[#C5DEC8]') + '">✏️ 編輯</button></div>';
+      document.body.append(menu);
+      const close = () => { menu.remove(); document.removeEventListener('click', close); };
+      setTimeout(() => document.addEventListener('click', close), 0);
+      menu.onclick = e => {
+        e.stopPropagation();
+        const m = e.target.closest('[data-m]'); if (!m) return;
+        close();
+        const k = m.getAttribute('data-m');
+        if (k === 'settings') openServeSettings();
+        else if ((k === 'edit') !== adminEditing()) setAdminMode(k === 'edit');
+      };
+    }
+    function openServeSettings() {
       if (!serveIsAdmin() || !window.CLCAssign || !window.CLCSettings) return;
       let settings = null;
       CLCSettings.open({
@@ -87,13 +117,14 @@
         categories: [
           CLCAssign.category({
             desc: '誰在什麼時間可以改哪幾欄。',
-            note: 'Admin、Superuser 隨時可改。下面的負責人只在可編輯時間內、只能改勾選的欄位；其他人只能看。',
+            note: 'Admin、Superuser 隨時可改（齒輪選單切到「編輯」）。負責人只在開放日期內、只能改那一季勾選的欄位；其他人只能看。',
             items: SERVE_COLS,
-            auto: { from: 16, to: 20 },
+            aliases: { PPT: ['slides'], 交誼廳: ['loungeReception', 'loungeBP'], 血壓: ['loungeBP'] },
             load: () => rosterConfig,
             onSave: async cfg => {
               const ts = d => d ? firebase.firestore.Timestamp.fromDate(d) : null;
               await getFirestoreDb().collection('system_config').doc('roster_editing').set({ ...cfg, start: ts(cfg.start), end: ts(cfg.end) });
+              rosterConfig = { ...cfg }; syncAdminUiState();
             }
           }),
           // 📥 匯入（2026 已匯完，先拿掉；2027 要用時把 serve-import.js 加回 index.html，這裡加回 serveImportCategory({ onDone: () => settings && settings.close() })）
@@ -107,11 +138,6 @@
       const arrowEl = document.getElementById('version-status-arrow');
       const badgeEl = document.getElementById('version-status-badge');
       if (gearBtn) gearBtn.hidden = !serveIsAdmin();
-      const unlockBtn = document.getElementById('roster-unlock-button');
-      if (unlockBtn) {
-        unlockBtn.hidden = !serveIsAdmin() || currentQuarterKey >= nextQuarterKey();
-        unlockBtn.textContent = adminLocked() ? '🔒 解鎖編輯' : '🔓 重新鎖住';
-      }
       if (arrowEl) arrowEl.style.display = 'inline-block';
       if (badgeEl) {
         badgeEl.classList.add('cursor-pointer');
