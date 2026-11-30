@@ -3,7 +3,7 @@
  * Header、登入與權限的程式在 DX 共用檔 shared/header/site-header.v1.js（YA、SR 共用，頁面緊接在本檔後面載入）。
  * 這裡只放 SR 自己的設定：Firebase、頁面類型、頁面齒輪選單。
  */
-window.CLC_HEADER = { site: 'sr', label: 'CLC SR' };
+window.CLC_HEADER = { site: 'sr', label: 'CLC SR', googleClientId: '670007709518-mhk4jqdd13thfroq1ikhkg2vhl16cjd9.apps.googleusercontent.com' };
 
 window.firebaseConfig = {
   apiKey: "AIzaSyDq4QVCPxV9RHC0ciWSJgrZ9QnOsKK4B9w",
