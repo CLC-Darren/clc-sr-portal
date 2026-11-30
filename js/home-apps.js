@@ -43,6 +43,8 @@
 
     #homeApps .ha-tile { width:100%; height:100%; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:13px; background:none; color:var(--text,#1e293b); text-decoration:none; padding:0; border:0; cursor:pointer; -webkit-tap-highlight-color:transparent; -webkit-touch-callout:none; user-select:none; font:inherit; overflow:visible; }
     .dark #homeApps .ha-tile { color:var(--text,#f1f5f9); }
+    #homeApps .ha-soon .ha-icon { filter:grayscale(.85); opacity:.5; }
+    #homeApps .ha-soon .ha-name { opacity:.55; }
     #homeApps .ha-tile:focus-visible { outline:2px solid #2dd4bf; outline-offset:4px; }
     #homeApps .ha-icon { width:min(var(--ha-icon-size),100%); flex:none; aspect-ratio:1; display:grid; place-items:center; overflow:hidden; border-radius:var(--ha-squircle, 26% / 22%); background:var(--pine,#007e8a); color:#fff; font-size:clamp(26px,8vw,44px); line-height:1; transition:transform .2s; }
     #homeApps .ha-tile:hover .ha-icon { transform:scale(1.05); }
@@ -168,7 +170,28 @@
     }
   }
 
+  // 訪客（沒登入）：通訊錄、牧區小組先顯示但點不進去，跳「尚未開放」（2026-11-30）
+  const SOON_IDS = ['members', 'groups'];
+  const isSoon = a => !isAdmin() && (window.clcGuestView || !window.clcSiteUser) && SOON_IDS.includes(a.id);
+  function showSoon(tile) {
+    let t = document.getElementById('haSoonToast');
+    if (!t) {
+      t = document.createElement('div'); t.id = 'haSoonToast'; t.setAttribute('role', 'status');
+      t.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:200;padding:12px 20px;border-radius:999px;background:rgba(15,23,42,.92);color:#fff;font-weight:800;font-size:16px;letter-spacing:.04em;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity .25s;pointer-events:none';
+      document.body.append(t);
+    }
+    t.textContent = '「' + (tile.title || '') + '」尚未開放，登入會員後才能使用';
+    t.style.opacity = '1';
+    clearTimeout(showSoon.timer); showSoon.timer = setTimeout(() => { t.style.opacity = '0'; }, 2600);
+  }
   function renderTile(app, editing) {
+    if (!editing && isSoon(app)) {
+      const tile = document.createElement('button');
+      tile.type = 'button'; tile.className = 'ha-tile ha-soon'; tile.dataset.appId = app.id; tile.dataset.soon = '1';
+      tile.title = app.name; tile.setAttribute('aria-label', app.name + '（尚未開放）');
+      tile.innerHTML = iconHtml(app) + `<span class="ha-name">${renderAppName(app.name)}</span>`;
+      return tile;
+    }
     const hasMenu = Array.isArray(app.menu) && app.menu.length > 1;
     const label = `<span class="ha-name">${renderAppName(app.name)}</span>`;
     let tile;
@@ -194,7 +217,7 @@
     minSlots: MIN_SLOTS, cellClass: 'ha-cell', emptyClass: 'ha-slot', removeClass: 'ha-remove',
     canEdit: isAdmin,
     // App 櫃門檻 minRole：Superuser 看全部（編輯用）；其他人只看夠格的（shared/auth/app-gate.v1.js 還沒載入時先藏有門檻的）
-    getItems: () => isAdmin() ? apps : apps.filter(a => !a.minRole || a.minRole === 'public' || (window.CLCAppGate && CLCAppGate.visible(a, window.clcGuestView ? null : window.clcSiteUser))),
+    getItems: () => isAdmin() ? apps : apps.filter(a => isSoon(a) || !a.minRole || a.minRole === 'public' || (window.CLCAppGate && CLCAppGate.visible(a, window.clcGuestView ? null : window.clcSiteUser))),
     renderTile,
     dragIcon: '.ha-icon',
     save: persist,
@@ -256,6 +279,8 @@
 
   grid.addEventListener('click', e => {
     if (slots.isEditing() || e.target.closest('.ha-menu a')) return;
+    const soonTile = e.target.closest('.ha-tile[data-soon]');
+    if (soonTile) { e.preventDefault(); showSoon(soonTile); return; }
     const tile = e.target.closest('.ha-tile[aria-expanded]');
     if (!tile) return;
     const app = apps.find(item => item.id === tile.dataset.appId);
