@@ -168,6 +168,13 @@ service cloud.firestore {
         || (auto && ((t.month() % 3 == 2 && t.day() >= c.get('autoFrom', 16)) || (t.month() % 3 == 0 && t.day() <= c.get('autoTo', 20))))
         || (!auto && (c.get('start', null) == null || request.time >= c.start) && (c.get('end', null) == null || request.time <= c.end));
     }
+    // 負責人只能改下一季（台灣時間）
+    function rosterNextQ() {
+      let t = request.time + duration.value(8, 'h');
+      let m = t.month();
+      return m >= 10 ? string(t.year() + 1) + '-Q1'
+        : string(t.year()) + '-Q' + (m <= 3 ? '2' : (m <= 6 ? '3' : '4'));
+    }
     function validRoster(d, quarter) {
       return d.keys().hasOnly(['year', 'title', 'months', 'weeks', 'calendar', 'versionStatus', 'updatedAt'])
         && d.year in ['2026', '2027'] && quarter.matches('^' + d.year + '-Q[1-4]$')
@@ -188,7 +195,7 @@ service cloud.firestore {
         allow create, update: if quarter.matches('^202[67]-Q[1-4]$')
           && col in ['worship', 'musician', 'slides', 'sound', 'photo', 'usher', 'meal', 'shuttle',
                      'rollcall', 'loungeReception', 'loungeBP', 'exercise', 'duty']
-          && (isAdmin() || rosterCan(col))
+          && (isAdmin() || (rosterCan(col) && quarter == rosterNextQ()))
           && request.resource.data.keys().hasOnly(['byWeek', 'updatedAt'])
           && request.resource.data.byWeek is map && request.resource.data.byWeek.size() <= 53
           && request.resource.data.updatedAt == request.time;

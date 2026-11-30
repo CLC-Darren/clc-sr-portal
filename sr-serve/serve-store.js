@@ -12,8 +12,14 @@
     }
     const leaderCols = () => window.CLCAssign ? CLCAssign.itemsFor(rosterConfig, serveEmail()) : [];
     const canManageRoster = () => rosterLoaded && serveIsAdmin();
-    const canEditCol = col => rosterLoaded && (serveIsAdmin() || leaderCols().includes(col));
-    const canEditRoster = () => rosterLoaded && (serveIsAdmin() || leaderCols().length > 0);
+    // 負責人只能改「下一季」（台灣時間）；Admin／Superuser 每季都能改。規則 rosterNextQ 同步。
+    function nextQuarterKey() {
+      const t = new Date(Date.now() + 8 * 3600e3), m = t.getUTCMonth(), y = t.getUTCFullYear();
+      return m >= 9 ? (y + 1) + '-Q1' : y + '-Q' + (Math.floor(m / 3) + 2);
+    }
+    const leaderHere = () => currentQuarterKey === nextQuarterKey() ? leaderCols() : [];
+    const canEditCol = col => rosterLoaded && (serveIsAdmin() || leaderHere().includes(col));
+    const canEditRoster = () => rosterLoaded && (serveIsAdmin() || leaderHere().length > 0);
 
     function watchRosterEditing() {
       const db = getFirestoreDb();
