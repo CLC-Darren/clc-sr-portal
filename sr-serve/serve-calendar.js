@@ -28,29 +28,48 @@
       return entries;
     }
 
+    // 休會一律寫「聚會暫停」（舊的「本週休會／農曆春節休會」也顯示成聚會暫停；可以點文字改）
+    const annLabel = a => a.type === 'pause' && (!a.label || /休會$/.test(a.label)) ? '聚會暫停' : a.label;
     function renderDesktopAnnouncement(item, monthEnd) {
       const row = document.createElement('tr');
       row.className = 'roster-announcement '+item.announcement.type+' '+(monthEnd ? 'month-divider' : 'week-divider');
+      const canEdit = canManageRoster();
+      // 日期格：跟一般週的日期一樣（字體、位置），Admin 可改：點了跳日曆，或直接打 2/11、2.11
       const date = row.insertCell();
       date.className = 'sticky-col-left';
-      date.textContent = displayDate(item.date);
+      date.style.padding = '5px 8px';
+      const dateSpan = document.createElement('span');
+      dateSpan.className = 'editable-cell inline-block text-[16px] font-black px-1 rounded leading-tight min-w-[68px]';
+      dateSpan.contentEditable = String(canEdit);
+      dateSpan.textContent = displayDate(item.date);
+      const setDate = iso => {
+        if (!iso || iso === item.announcement.date) return renderDesktopTable();
+        updateCalendar(calendar().map(entry => entry === item.announcement ? { ...entry, date: iso } : entry));
+      };
+      if (canEdit) {
+        dateSpan.onclick = () => openDatePick(dateSpan, item.announcement.date, setDate);
+        dateSpan.onblur = () => {
+          const m = /^(\d+)月(\d+)日$/.exec(normDate(dateSpan.innerText));
+          setDate(m ? item.announcement.date.slice(0, 5) + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : '');
+        };
+      }
+      date.append(dateSpan);
       const label = row.insertCell();
       label.colSpan = GRID_COLS.length;
-      const canEdit = canManageRoster();
       const wrap = document.createElement('div');
       wrap.className = 'flex items-center justify-between gap-2';
       const textSpan = document.createElement('span');
-      textSpan.innerHTML = `<strong>${CALENDAR_LABELS[item.announcement.type]}</strong>　`;
+      if (item.announcement.type !== 'pause') textSpan.innerHTML = `<strong>${CALENDAR_LABELS[item.announcement.type]}</strong>　`; // 休會只顯示文字（預設「聚會暫停」）
       const editableLabel = document.createElement('span');
       editableLabel.contentEditable = String(canEdit);
       editableLabel.className = canEdit ? 'editable-cell px-1.5 py-0.5 rounded min-w-[120px] inline-block' : '';
-      editableLabel.textContent = item.announcement.label;
+      editableLabel.textContent = annLabel(item.announcement);
       if (canEdit) {
         editableLabel.onblur = () => {
           const nextText = editableLabel.innerText.trim();
           if (!nextText) {
             updateCalendar(calendar().filter(entry => entry !== item.announcement));
-          } else if (nextText !== item.announcement.label) {
+          } else if (nextText !== annLabel(item.announcement)) {
             const updated = calendar().map(entry => entry === item.announcement ? { ...entry, label: nextText } : entry);
             updateCalendar(updated);
           }
@@ -75,7 +94,7 @@
     function renderMobileAnnouncement(item) {
       const card = document.createElement('div');
       card.className = 'roster-announcement mobile-announcement '+item.announcement.type;
-      card.textContent = displayDate(item.date)+'　'+CALENDAR_LABELS[item.announcement.type]+'　'+item.announcement.label;
+      card.textContent = displayDate(item.date)+'　'+(item.announcement.type === 'pause' ? '' : CALENDAR_LABELS[item.announcement.type]+'　')+annLabel(item.announcement);
       return card;
     }
 

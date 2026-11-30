@@ -65,7 +65,7 @@
     function quarterOverrideFor(qObj, week) {
       const qKey = `${qObj.year}-Q${Math.ceil(week.month / 3)}`;
       const cal = localRosterSettings[qKey]?.calendar ?? qObj.calendar ?? (
-        qKey === '2027-Q1' ? [{date:'2027-02-04',type:'pause',label:'農曆春節休會'}] : []
+        qKey === '2027-Q1' ? [{date:'2027-02-04',type:'pause',label:'聚會暫停'}] : []
       );
       const match = /^(\d{1,2})月\s*(\d{1,2})日$/.exec(week.date.trim());
       const iso = match ? qObj.year+'-'+match[1].padStart(2,'0')+'-'+match[2].padStart(2,'0') : '';

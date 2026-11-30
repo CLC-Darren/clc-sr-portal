@@ -134,7 +134,8 @@
                   <!-- Line 1: Month & Day + Top-Right Admin Action Down Arrow -->
                   <div class="flex items-center justify-between gap-1">
                     <span contenteditable="${canManageRoster()}"
-                      onblur="updateActivityField(${realIdx}, 'date', this.innerText)"
+                      onblur="updateActivityField(${realIdx}, 'date', this.innerText)
+                      onclick="pickWeekDate(this, ${realIdx})"
                       class="editable-cell inline-block text-[16px] font-black px-1 rounded leading-tight min-w-[68px] ${
                         (week.date || '').trim() ? 'text-[#2C5E34]' : 'text-[#5C7260]/60'
                       }">${(week.date || '').trim() ? escapeHtml(week.date) : (canManageRoster() ? '輸入日期' : '日期未定')}</span>

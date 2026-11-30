@@ -92,8 +92,8 @@
           return;
         }
         const entries = calendar().filter(item => !(item.date === iso && item.type !== 'special'));
-        updateCalendar([...entries, { date: iso, type: 'pause', label: '本週休會' }]);
-        showToast(`已將 ${targetWeek.date} 設為「休會」（可直接點擊文字修改）`);
+        updateCalendar([...entries, { date: iso, type: 'pause', label: '聚會暫停' }]);
+        showToast(`已將 ${targetWeek.date} 設為「聚會暫停」（可直接點擊文字修改）`);
         return;
       }
 
@@ -177,6 +177,33 @@
       renderMobileCards();
     }
 
+    // 日期：認得 2/11、2.11、2-11、2月11日 → 2月11日
+    function normDate(s) {
+      const m = /(\d{1,2})\s*[\/.\-月]\s*(\d{1,2})/.exec(String(s || ''));
+      return m ? `${+m[1]}月${+m[2]}日` : String(s || '').trim();
+    }
+    // 點日期 → 跳出日曆（也可以直接打字）。iso＝目前的 yyyy-mm-dd，onPick(iso)
+    function openDatePick(el, iso, onPick) {
+      const r = el.getBoundingClientRect(), i = document.createElement('input');
+      i.type = 'date'; i.value = iso || '';
+      i.style.cssText = `position:fixed;left:${r.left}px;top:${r.bottom}px;width:1px;height:1px;opacity:0;border:0;padding:0`;
+      document.body.append(i);
+      let done = false;
+      i.onchange = () => { if (done || !i.value) return; done = true; el.blur(); onPick(i.value); i.remove(); };
+      i.onblur = () => setTimeout(() => i.remove(), 500);
+      try { i.showPicker(); } catch (_) { i.remove(); }
+    }
+    function pickWeekDate(el, weekIdx) {
+      if (!canManageRoster()) return;
+      openDatePick(el, isoWeek(quarter().weeks[weekIdx]), v => updateActivityField(weekIdx, 'date', displayDate(v)));
+    }
+    // 全站規則：可編輯文字按 Enter＝結束（離開格子），Shift+Enter 才換行（格子自己處理過的就不管）
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
+      const t = e.target;
+      if (t && t.isContentEditable) { e.preventDefault(); t.blur(); }
+    });
+
     function updateActivityField(weekIdx, field, val) {
       if (!canManageRoster()) return;
       const weeks = quarter().weeks;
@@ -186,7 +213,7 @@
       } else if (field === 'date' && (cleaned === '輸入日期' || cleaned === '日期未定')) {
         weeks[weekIdx][field] = '';
       } else {
-        weeks[weekIdx][field] = cleaned;
+        weeks[weekIdx][field] = field === 'date' ? normDate(cleaned) : cleaned;
         if (field === 'date') {
           weeks[weekIdx].month = inferMonthFromDateStr(cleaned, weeks[weekIdx].month);
         }

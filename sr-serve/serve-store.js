@@ -228,7 +228,7 @@
     }
 
     const calendar = () => localRosterSettings[currentQuarterKey]?.calendar ?? quarter().calendar ?? (
-      currentQuarterKey === '2027-Q1' ? [{date:'2027-02-04',type:'pause',label:'農曆春節休會'}] : []
+      currentQuarterKey === '2027-Q1' ? [{date:'2027-02-04',type:'pause',label:'聚會暫停'}] : []
     );
 
 
