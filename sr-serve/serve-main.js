@@ -32,7 +32,7 @@
     window.addEventListener('resize',resizeRosterViewport);
     let lastKnownEditState;
     function syncAdminUiState() {
-      const state = `${serveIsAdmin()}:${rosterLoaded}:${leaderCols().join(',')}:${currentQuarterKey}:${adminEditing()}`;
+      const state = `${serveEmail()}:${serveIsAdmin()}:${rosterLoaded}:${leaderCols().join(',')}:${currentQuarterKey}:${adminEditing()}`;
       if (state === lastKnownEditState) return;
       lastKnownEditState = state;
       renderRosterSettings();

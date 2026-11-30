@@ -157,6 +157,8 @@
       const arrowEl = document.getElementById('version-status-arrow');
       const badgeEl = document.getElementById('version-status-badge');
       if (gearBtn) gearBtn.hidden = !serveIsAdmin();
+      const loginBtn = document.getElementById('serve-login-button');
+      if (loginBtn) loginBtn.hidden = !!serveEmail() || typeof triggerAdminLogin !== 'function';
       if (arrowEl) arrowEl.style.display = 'inline-block';
       if (badgeEl) {
         badgeEl.classList.add('cursor-pointer');

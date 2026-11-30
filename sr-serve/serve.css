@@ -570,7 +570,7 @@
     .roster-announcement.special,.roster-announcement.special .sticky-col-left { background:#fbefd4 }
     .mobile-announcement { padding:12px 14px;border-radius:10px;font-size:18px }
     .roster-manager-panel { max-height:90dvh;overflow:auto;scrollbar-width:thin }
-    #roster-settings-button[hidden],#roster-tbody button[hidden] { display:none!important }
+    #roster-settings-button[hidden],#serve-login-button[hidden],#roster-tbody button[hidden] { display:none!important }
     .roster-settings-block { padding:8px 0;border-top:1px solid #c5dec8 }
     .roster-settings-block summary { color:#2c5e34;font-weight:800;cursor:pointer }
     .roster-settings-block form { margin-top:8px }
