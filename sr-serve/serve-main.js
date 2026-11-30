@@ -31,10 +31,20 @@
     }
     window.addEventListener('resize',resizeRosterViewport);
     let lastKnownEditState;
+    // 按「登入編輯」登入成功後，手機卡片自動切到表格（可編輯）
+    let serveLoginPending = false;
+    function serveLoginEdit() { serveLoginPending = true; if (typeof triggerAdminLogin === 'function') triggerAdminLogin(); }
+    function afterServeLogin() {
+      if (!serveLoginPending || !serveEmail()) return;
+      serveLoginPending = false;
+      const b = document.querySelector('#roster-view-switch [data-roster-view="table"]');
+      if (b && !document.body.classList.contains('roster-table-view')) b.click();
+    }
     function syncAdminUiState() {
       const state = `${serveEmail()}:${serveIsAdmin()}:${rosterLoaded}:${leaderCols().join(',')}:${currentQuarterKey}:${adminEditing()}`;
       if (state === lastKnownEditState) return;
       lastKnownEditState = state;
+      afterServeLogin();
       renderRosterSettings();
       renderDesktopTable();
       renderMobileCards();
