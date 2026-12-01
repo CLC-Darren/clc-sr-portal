@@ -31,15 +31,15 @@
     }
     window.addEventListener('resize',resizeRosterViewport);
     let lastKnownEditState;
-    // 按「登入編輯」登入成功後，手機卡片自動切到表格（可編輯）
+    // 按「編輯」登入成功後，手機卡片自動切到表格（可編輯）
     let serveLoginPending = false;
-    // 「登入編輯」：SR 已登入就直接拿 Serve 通行證；沒登入才跳 Google 登入。「登出」只收回 Serve 通行證，SR 照樣登入。
+    // 「編輯」：SR 已登入就直接拿 Serve 通行證；沒登入才跳 Google 登入。「完成」只收回 Serve 通行證，SR 照樣登入。
     function serveLoginEdit() {
       if (servePassOk()) { serveLogout(); return; }
-      if (serveEmail()) { servePassGrant(); serveLoginPending = true; syncAdminUiState(); showToast('已登入 Serve 編輯'); return; }
+      if (serveEmail()) { servePassGrant(); serveLoginPending = true; syncAdminUiState(); showToast('已進入編輯'); return; }
       serveLoginPending = true; if (typeof triggerAdminLogin === 'function') triggerAdminLogin();
     }
-    function serveLogout() { servePassRevoke(); syncAdminUiState(); showToast('已登出 Serve'); }
+    function serveLogout() { servePassRevoke(); syncAdminUiState(); showToast('已完成編輯'); }
     // 有動作就延長通行證（30 分鐘沒動作才過期）
     (function () {
       let last = 0;
@@ -60,7 +60,7 @@
       const pass = servePassOk();
       const state = `${serveEmail()}:${serveIsAdmin()}:${rosterLoaded}:${leaderCols().join(',')}:${currentQuarterKey}:${adminEditing()}:${pass}`;
       if (state === lastKnownEditState) return;
-      if (!pass && servePassTime() && serveEmail()) { servePassRevoke(); showToast('30 分鐘沒有動作，已登出 Serve'); }
+      if (!pass && servePassTime() && serveEmail()) { servePassRevoke(); showToast('30 分鐘沒有動作，已自動結束編輯'); }
       lastKnownEditState = state;
       afterServeLogin();
       renderRosterSettings();

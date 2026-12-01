@@ -113,7 +113,7 @@
       const editing = adminEditing();
       menu.innerHTML =
         '<button type="button" data-m="settings" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#EEF6EE]">⚙️ 後台管理</button>' +
-        '<button type="button" data-m="logout" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#EEF6EE]">↪️ 登出</button>' +
+        (window.isSuperuser === true ? '' : '<button type="button" data-m="logout" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#EEF6EE]">✓ 完成編輯</button>') +
         '<div class="px-3 pt-2 pb-1 text-xs text-gray-500">這一季（只給 Admin、Superuser）</div>' +
         '<div class="flex gap-1 px-2 pb-2"><button type="button" data-m="view" class="flex-1 px-2 py-1.5 rounded-lg border ' + (editing ? 'border-[#C5DEC8]' : 'bg-[#3D7A47] text-white border-[#3D7A47]') + '">👀 查看</button>' +
         '<button type="button" data-m="edit" class="flex-1 px-2 py-1.5 rounded-lg border ' + (editing ? 'bg-[#3D7A47] text-white border-[#3D7A47]' : 'border-[#C5DEC8]') + '">✏️ 編輯</button></div>';
@@ -161,12 +161,12 @@
       const badgeEl = document.getElementById('version-status-badge');
       if (gearBtn) gearBtn.hidden = !(serveIsAdmin() && servePassOk());
       const loginBtn = document.getElementById('serve-login-button');
-      // 沒登入＝「登入編輯」；登入後（非 Admin）＝「登出」；Admin／Superuser 的登出在齒輪選單
+      // 按鈕寫動作不寫登入：「編輯」（沒登入才跳 Google 登入）→ 編輯中變「完成」（只結束 Serve 編輯，不登出 SR）；Admin 的「完成編輯」在齒輪選單
       if (loginBtn) {
         const signedIn = servePassOk(); // Serve 自己的登入（通行證），不是 SR 整站
         loginBtn.hidden = signedIn ? serveIsAdmin() : typeof triggerAdminLogin !== 'function';
-        loginBtn.textContent = signedIn ? '登出' : '登入編輯 ✏️';
-        loginBtn.title = signedIn ? '登出 ' + serveEmail() : '用 Google 帳號登入編輯';
+        loginBtn.textContent = signedIn ? '完成 ✓' : '編輯 ✏️';
+        loginBtn.title = signedIn ? '結束編輯（' + serveEmail() + '）' : '編輯（沒登入會先請你用 Google 登入）';
       }
       if (arrowEl) arrowEl.style.display = 'inline-block';
       if (badgeEl) {

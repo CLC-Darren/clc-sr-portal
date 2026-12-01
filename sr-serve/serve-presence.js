@@ -96,7 +96,7 @@
       id: 'online', icon: '🟢', title: '線上狀態', type: 'custom',
       desc: '登記的編輯者現在是否在線（每 30 秒更新）。',
       render: function (box) {
-        box.innerHTML = '<div class="sp-online"><div class="lfa-drawer-title">線上狀態</div><p class="sp-online-note">綠點＝在線（打開 Serve 且已登入編輯）。名單＝負責人，加上最近有上線的 Admin。</p><div class="sp-online-list"></div></div>';
+        box.innerHTML = '<div class="sp-online"><div class="lfa-drawer-title">線上狀態</div><p class="sp-online-note">綠點＝在線（打開 Serve 且在編輯中）。名單＝負責人，加上最近有上線的 Admin。</p><div class="sp-online-list"></div></div>';
         panels.add(box); listen(); refreshPanels();
       }
     };
