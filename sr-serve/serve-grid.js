@@ -240,6 +240,10 @@
           return;
         }
         if (e.button !== 0) return;
+        // 已在編輯這一格：交給瀏覽器，點哪裡游標就停哪裡
+        if (isEditableName && !e.shiftKey && !e.ctrlKey && !e.metaKey && document.activeElement && td.contains(document.activeElement) && document.activeElement.isContentEditable) {
+          return;
+        }
         closeCellContextMenu();
         // On touch devices (synthetic mousedown after touchstart) or double-click on desktop, allow native focus & keyboard
         if ((isTouchInteraction || e.detail >= 2) && isEditableName) {
