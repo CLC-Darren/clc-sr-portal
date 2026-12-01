@@ -206,6 +206,7 @@
             }
             isApplyingRemoteSnapshot = false;
             if (qKey === currentQuarterKey) window.ServeUndo?.rebase(qKey);
+            setTimeout(() => window.ServeNameFix?.(qKey), 0);
             showRosterDraftStatus('☁️ 已從 Firebase 載入最新資料');
           }
           syncAdminUiState();
