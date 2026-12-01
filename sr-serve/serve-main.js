@@ -38,13 +38,14 @@
       serveLoginPending = true; if (typeof triggerAdminLogin === 'function') triggerAdminLogin();
     }
     function serveLogout() { if (typeof handleAdminLogout === 'function') handleAdminLogout(); }
-    // 公用電腦防呆：登入後 30 分鐘沒有動作就自動登出（關掉分頁也會登出：CLC_AUTH_PERSISTENCE = session）
+    // 公用電腦防呆：登入後 30 分鐘沒有動作就自動登出（只在單獨開 Serve 時）
     (function () {
       const IDLE_MS = 30 * 60 * 1000;
       let lastActive = Date.now();
       ['pointerdown', 'keydown', 'touchstart', 'wheel', 'input'].forEach(t => addEventListener(t, () => { lastActive = Date.now(); }, { capture: true, passive: true }));
       function check() {
-        if (!serveEmail() || !window.auth || Date.now() - lastActive < IDLE_MS) return;
+        // 嵌在 SR／LinFamily 裡時不自動登出：登入是整站共用的，登出會把外層網站一起登出
+        if (window.top !== window || !serveEmail() || !window.auth || Date.now() - lastActive < IDLE_MS) return;
         lastActive = Date.now();
         window.auth.signOut().then(() => { if (typeof applyAdminState === 'function') applyAdminState(false, ''); showToast('30 分鐘沒有動作，已自動登出'); });
       }
