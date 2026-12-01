@@ -113,6 +113,7 @@
       const editing = adminEditing();
       menu.innerHTML =
         '<button type="button" data-m="settings" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#EEF6EE]">⚙️ 後台管理</button>' +
+        '<button type="button" data-m="logout" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#EEF6EE]">↪️ 登出</button>' +
         '<div class="px-3 pt-2 pb-1 text-xs text-gray-500">這一季（只給 Admin、Superuser）</div>' +
         '<div class="flex gap-1 px-2 pb-2"><button type="button" data-m="view" class="flex-1 px-2 py-1.5 rounded-lg border ' + (editing ? 'border-[#C5DEC8]' : 'bg-[#3D7A47] text-white border-[#3D7A47]') + '">👀 查看</button>' +
         '<button type="button" data-m="edit" class="flex-1 px-2 py-1.5 rounded-lg border ' + (editing ? 'bg-[#3D7A47] text-white border-[#3D7A47]' : 'border-[#C5DEC8]') + '">✏️ 編輯</button></div>';
@@ -125,6 +126,7 @@
         close();
         const k = m.getAttribute('data-m');
         if (k === 'settings') openServeSettings();
+        else if (k === 'logout') serveLogout();
         else if ((k === 'edit') !== adminEditing()) setAdminMode(k === 'edit');
       };
     }
@@ -158,7 +160,13 @@
       const badgeEl = document.getElementById('version-status-badge');
       if (gearBtn) gearBtn.hidden = !serveIsAdmin();
       const loginBtn = document.getElementById('serve-login-button');
-      if (loginBtn) loginBtn.hidden = !!serveEmail() || typeof triggerAdminLogin !== 'function';
+      // 沒登入＝「登入編輯」；登入後（非 Admin）＝「登出」；Admin／Superuser 的登出在齒輪選單
+      if (loginBtn) {
+        const signedIn = !!serveEmail();
+        loginBtn.hidden = signedIn ? serveIsAdmin() : typeof triggerAdminLogin !== 'function';
+        loginBtn.textContent = signedIn ? '登出' : '登入編輯 ✏️';
+        loginBtn.title = signedIn ? '登出 ' + serveEmail() : '用 Google 帳號登入編輯';
+      }
       if (arrowEl) arrowEl.style.display = 'inline-block';
       if (badgeEl) {
         badgeEl.classList.add('cursor-pointer');

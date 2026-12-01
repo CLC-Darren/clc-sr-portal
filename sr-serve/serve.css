@@ -672,3 +672,7 @@
       html.serve-printing #serve-print-root .sp-page:last-child { break-after: auto; page-break-after: auto; }
       html.serve-printing * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
+
+    /* 手機：格子不跳 iOS 原生長按選單（用我們的 複製／貼上／清除）；雙擊不縮放。編輯中恢復原生選字、游標。 */
+    #roster-tbody td { -webkit-touch-callout: none; touch-action: manipulation; }
+    #roster-tbody .roster-name-editor:focus { -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }

@@ -119,9 +119,15 @@
       updateSelectionByClientPoint(e.clientX, e.clientY);
     });
 
+    // 手機照 Google Sheets：點一下選格；選取中的格子再點一下（或長按）跳 複製／貼上／清除；快點兩下才進入編輯、跳鍵盤。
+    // 正在編輯的格子：點、長按都交給瀏覽器（放游標、選字），不跳我們的選單。
+    const DOUBLE_TAP_MS = 350, LONG_PRESS_MS = 600, TAP_SLOP_PX = 10;
+    let lastTapKey = '', lastTapAt = 0, tapMenuTimer = null;
+    const isEditingCell = td => { const a = document.activeElement; return !!(a && a.isContentEditable && td.contains(a)); };
     function attachGridCellEvents(td, globalRow, gridCol, isEditableName) {
       td.addEventListener('touchstart', (e) => {
         isTouchInteraction = true;
+        if (isEditingCell(td)) { longPressTriggered = false; clearLongPressTimer(); isTouchExtendingRange = false; touchMovedSignificantly = true; return; }
         longPressTriggered = false;
         clearLongPressTimer();
         if (!e.touches || e.touches.length !== 1) return;
@@ -148,8 +154,9 @@
             selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
             updateSelectionVisuals();
           }
+          clearTimeout(tapMenuTimer); lastTapKey = '';
           openCellContextMenu(touchStartX, touchStartY);
-        }, 480);
+        }, LONG_PRESS_MS);
 
         // On mobile table view: if user touches inside an already-selected cell/range,
         // lock container scroll and extend the selection range in any direction (up/down/left/right)
@@ -167,7 +174,7 @@
       td.addEventListener('touchmove', (e) => {
         if (!e.touches || e.touches.length !== 1) return;
         const touch = e.touches[0];
-        if (Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY) > 6) {
+        if (Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY) > TAP_SLOP_PX) {
           touchMovedSignificantly = true;
           clearLongPressTimer();
         }
@@ -179,6 +186,7 @@
 
       td.addEventListener('touchend', (e) => {
         clearLongPressTimer();
+        if (isEditingCell(td)) return; // 編輯中：交給瀏覽器
         const viewport = document.getElementById('roster-scroll');
         if (viewport) viewport.style.touchAction = '';
 
@@ -190,12 +198,24 @@
 
         if (isTouchExtendingRange) {
           isTouchExtendingRange = false;
-          // If user simply tapped (without dragging) on an already-selected editable cell, open keyboard to edit
-          if (!touchMovedSignificantly && isEditableName) {
-            closeCellContextMenu();
-            const target = td.querySelector('.roster-name-editor') || td;
-            if (document.activeElement !== target) {
+          // 已選取的格子：快點兩下＝編輯（跳鍵盤）；只點一下＝稍等確認不是雙擊，再跳 複製／貼上／清除 選單
+          if (!touchMovedSignificantly) {
+            const key = globalRow + ':' + gridCol, now = Date.now();
+            clearTimeout(tapMenuTimer);
+            if (e.cancelable) e.preventDefault();
+            if (isEditableName && key === lastTapKey && now - lastTapAt < DOUBLE_TAP_MS) {
+              lastTapKey = '';
+              if (e.cancelable) e.preventDefault();
+              closeCellContextMenu();
+              const target = td.querySelector('.roster-name-editor') || td;
               target.focus();
+              const sel = window.getSelection(), range = document.createRange();
+              range.selectNodeContents(target); range.collapse(false);
+              if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+            } else {
+              lastTapKey = key; lastTapAt = now;
+              const x = touchStartX, y = touchStartY;
+              tapMenuTimer = setTimeout(() => { lastTapKey = ''; openCellContextMenu(x, y); }, DOUBLE_TAP_MS);
             }
           }
           return;
@@ -204,6 +224,11 @@
         if (touchMovedSignificantly) return;
         closeCellContextMenu();
         // First tap on a cell selects it (disabling scroll on that selected cell so next drag extends range)
+        // 點一下只選格（不讓瀏覽器自己聚焦跳鍵盤）；離開原本正在編輯的格子
+        if (e.cancelable) e.preventDefault();
+        if (document.activeElement && document.activeElement.isContentEditable && document.activeElement.blur) document.activeElement.blur();
+        clearTimeout(tapMenuTimer);
+        lastTapKey = globalRow + ':' + gridCol; lastTapAt = Date.now(); // 快點兩下：第二下進入編輯
         extraRanges = [];
         selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
         updateSelectionVisuals();
@@ -246,6 +271,7 @@
         }
         closeCellContextMenu();
         // On touch devices (synthetic mousedown after touchstart) or double-click on desktop, allow native focus & keyboard
+        if (isTouchInteraction && isCoordInCurrentSelection(globalRow, gridCol)) { isTouchInteraction = false; return; } // 手機點選取範圍內：保留範圍給選單用
         if ((isTouchInteraction || e.detail >= 2) && isEditableName) {
           isTouchInteraction = false;
           extraRanges = [];
