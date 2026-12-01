@@ -175,6 +175,7 @@
           const wasLoaded = rosterLoaded;
           rosterLoaded = true;
           if (!core && !Object.keys(parts).length) {
+            if (qKey === currentQuarterKey) window.ServeUndo?.rebase(qKey);
             syncAdminUiState();
             showRosterDraftStatus('☁️ Firebase 已連線（雲端尚無修改紀錄）');
             return;
@@ -204,6 +205,7 @@
               renderMobileCards();
             }
             isApplyingRemoteSnapshot = false;
+            if (qKey === currentQuarterKey) window.ServeUndo?.rebase(qKey);
             showRosterDraftStatus('☁️ 已從 Firebase 載入最新資料');
           }
           syncAdminUiState();
