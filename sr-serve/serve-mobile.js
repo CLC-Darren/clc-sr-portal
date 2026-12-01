@@ -79,6 +79,7 @@
         const spStyle = SPEAKER_STYLES[week.speakerType] || SPEAKER_STYLES.church;
         const eventsList = Array.isArray(week.events) ? week.events : [];
         const card = document.createElement('article');
+        card.dataset.printWeek = item.date;
         card.className = 'bg-white rounded-[26px] border border-[#D4E4D6] shadow-sm overflow-hidden';
 
         // Special events pills (all >= 16px)

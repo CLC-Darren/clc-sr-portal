@@ -80,7 +80,7 @@
         const nextItem = visibleItems[index + 1];
         const isMonthEnd = nextItem && nextItem.month !== item.month;
         if (item.announcement) {
-          tbody.append(renderDesktopAnnouncement(item,isMonthEnd));
+          const annRow = renderDesktopAnnouncement(item,isMonthEnd); annRow.dataset.month = item.month; tbody.append(annRow);
           return;
         }
         const {week,realIdx} = item;
@@ -91,6 +91,7 @@
 
         for (let r = 0; r < 6; r++) {
           const tr = document.createElement('tr');
+          tr.dataset.month = item.month;
           let rowClasses = ['roster-row'];
           if (r === 5) {
             rowClasses.push(isMonthEnd ? 'month-divider' : 'week-divider');

@@ -632,3 +632,47 @@
     #roster-search-results h4 { font-weight:850;color:#2c5e34;min-width:68px }
     #roster-search-results ul { display:flex;flex-wrap:wrap;gap:6px 12px }
     .roster-search-choices { display:flex;flex-wrap:wrap;gap:7px;margin-top:8px }
+
+    /* ===== 列印／下載 PDF 選單（serve-print.js） ===== */
+    #serve-print-menu { position: fixed; z-index: 60; width: min(300px, calc(100vw - 16px)); background: #fff; border: 1px solid #C5DEC8; border-radius: 14px; box-shadow: 0 10px 28px rgba(30,51,35,.16); padding: 10px; color: #1E3323; font-size: 14px; font-weight: 700; }
+    #serve-print-menu .sp-seg { display: flex; background: #EEF6EE; border-radius: 999px; padding: 3px; gap: 3px; }
+    #serve-print-menu .sp-seg button { flex: 1; border-radius: 999px; padding: 6px 0; color: #2C5E34; font-weight: 900; }
+    #serve-print-menu .sp-seg button[aria-pressed="true"] { background: #3D7A47; color: #fff; }
+    #serve-print-menu .sp-label { margin: 10px 2px 6px; font-weight: 900; color: #2C5E34; display: flex; justify-content: space-between; gap: 8px; }
+    #serve-print-menu .sp-label span { font-size: 12px; font-weight: 700; color: #6C8570; }
+    #serve-print-menu .sp-months { flex-wrap: wrap; }
+    #serve-print-menu .sp-weeks { max-height: 240px; overflow-y: auto; border: 1px solid #E3EDE4; border-radius: 10px; padding: 4px; }
+    #serve-print-menu .sp-weeks label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+    #serve-print-menu .sp-weeks label:hover { background: #EEF6EE; }
+    #serve-print-menu .sp-weeks input { accent-color: #3D7A47; width: 16px; height: 16px; }
+    #serve-print-menu .sp-weeks small { margin-left: auto; color: #6C8570; font-weight: 600; }
+    #serve-print-menu .sp-empty { padding: 8px; color: #6C8570; }
+    #serve-print-menu .sp-actions { display: flex; gap: 6px; margin-top: 10px; }
+    #serve-print-menu .sp-actions button { flex: 1; padding: 8px 0; border-radius: 10px; border: 1px solid #C5DEC8; color: #2C5E34; font-weight: 900; }
+    #serve-print-menu .sp-actions button:first-child { background: #3D7A47; border-color: #3D7A47; color: #fff; }
+    #serve-print-menu .sp-actions button:disabled { opacity: .6; }
+
+    /* 要印的頁面：平常放在畫面外量尺寸／給 html2pdf 截圖 */
+    #serve-print-root { position: absolute; left: -100000px; top: 0; background: #fff; }
+    #serve-print-root .sp-page { position: relative; overflow: hidden; background: #fff; }
+    #serve-print-root .sp-inner { position: absolute; top: 0; left: 0; transform-origin: top left; width: max-content; }
+    #serve-print-root .sp-table table { width: 1500px; table-layout: fixed; }
+    #serve-print-root .sp-table th, #serve-print-root .sp-table td { position: static !important; }
+    #serve-print-root .sp-card { width: 560px; }
+    #serve-print-root .sp-card article { margin: 0 !important; box-shadow: none !important; }
+    #serve-print-root .sp-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 0 2px 10px; }
+    #serve-print-root .sp-heading h1 { font-size: 30px; font-weight: 900; color: #1E3323; }
+    #serve-print-root .sp-heading h1 b { color: #3D7A47; font-size: 40px; margin-right: 6px; }
+    #serve-print-root .sp-legend { display: flex; gap: 6px; font-size: 14px; font-weight: 800; }
+    @media print {
+      html.serve-printing body > *:not(#serve-print-root) { display: none !important; }
+      html.serve-printing body { min-height: 0 !important; display: block !important; background: #fff !important; }
+      html.serve-printing #serve-print-root { position: static; }
+      html.serve-printing #serve-print-root .sp-page { break-after: page; page-break-after: always; }
+      html.serve-printing #serve-print-root .sp-page:last-child { break-after: auto; page-break-after: auto; }
+      html.serve-printing * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+
+    /* 手機：格子不跳 iOS 原生長按選單（用我們的 複製／貼上／清除）；雙擊不縮放。編輯中恢復原生選字、游標。 */
+    #roster-tbody td { -webkit-touch-callout: none; touch-action: manipulation; }
+    #roster-tbody .roster-name-editor:focus { -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }
