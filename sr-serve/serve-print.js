@@ -3,7 +3,7 @@
    卡片：一週一張 A4 直式，不含表頭；只列這一季、跳過休會。
    下載 PDF 用 html2pdf（跟 YA 歌詞同一版），按下才載入。 */
 (function () {
-  const MM = 96 / 25.4, MARGIN = 8; // mm
+  const MM = 96 / 25.4, MARGIN = 5; // mm（Henry：留最小邊框，盡量滿版）
   const PAPER = { A3: [297, 420], A4: [210, 297] };
   const st = { mode: '', months: new Set(), weeks: new Set(), qKey: '' };
   let menu = null;
@@ -17,9 +17,7 @@
     if (st.qKey === key) return;
     st.qKey = key;
     st.months = new Set(quarterMonths());
-    const weeks = quarterWeeks(), today = new Date().toISOString().slice(0, 10);
-    const next = weeks.find(i => i.date >= today) || weeks[0];
-    st.weeks = new Set(next ? [next.date] : []);
+    st.weeks = new Set(); // 不預設勾選，避免沒注意就多印好幾張
   }
 
   function closeMenu() {
@@ -57,14 +55,18 @@
       body = `<div class="sp-label">月份 <span>${all ? '整季：A3 直式一張' : '每月一張：A4 橫式'}</span></div>
         <div class="roster-search-month-pills sp-months">${months.map(m => `<button type="button" data-month="${m}" aria-pressed="${st.months.has(m)}">${m}月</button>`).join('')}</div>`;
     } else {
-      body = `<div class="sp-label">週次 <span>一週一張：A4 直式</span></div>
+      body = `<div class="sp-label">週次 <span>已選 ${st.weeks.size} 週・一週一張 A4 直式</span></div>
         <div class="sp-weeks">${weeks.map(i => `<label><input type="checkbox" data-week="${i.date}" ${st.weeks.has(i.date) ? 'checked' : ''}>
           <span>${esc(displayDate(i.date))}</span><small>${esc((i.week.speaker || '').trim())}</small></label>`).join('') || '<p class="sp-empty">這一季沒有聚會週</p>'}</div>`;
     }
     menu.innerHTML = `<div class="sp-seg" role="group" aria-label="列印內容">${seg('cards', '卡片')}${seg('table', '表格')}</div>${body}
       <div class="sp-actions"><button type="button" data-act="print">🖨️ 列印</button><button type="button" data-act="pdf">⬇️ 下載為 PDF</button></div>`;
     menu.onclick = onMenuClick;
-    menu.onchange = e => { const w = e.target.dataset.week; if (w) e.target.checked ? st.weeks.add(w) : st.weeks.delete(w); };
+    menu.onchange = e => {
+      const w = e.target.dataset.week; if (!w) return;
+      e.target.checked ? st.weeks.add(w) : st.weeks.delete(w);
+      const lab = menu.querySelector('.sp-label span'); if (lab) lab.textContent = `已選 ${st.weeks.size} 週・一週一張 A4 直式`;
+    };
   }
 
   function onMenuClick(e) {
@@ -98,6 +100,12 @@
   function fitPages(root) {
     root.querySelectorAll('.sp-page').forEach(page => {
       const inner = page.firstChild;
+      // 表格比紙張「瘦長」時把表格拉寬到跟紙張同比例，縮放後才會滿版
+      const table = inner.querySelector('.sp-table table');
+      if (table) for (let k = 0; k < 2; k++) {
+        const want = inner.scrollHeight * page.clientWidth / page.clientHeight;
+        if (want > inner.scrollWidth + 4) table.style.width = (table.offsetWidth + want - inner.scrollWidth) + 'px';
+      }
       const s = Math.min(page.clientWidth / inner.scrollWidth, page.clientHeight / inner.scrollHeight);
       inner.style.transform = `scale(${s})`;
       inner.style.left = Math.max(0, (page.clientWidth - inner.scrollWidth * s) / 2) + 'px';
@@ -108,7 +116,7 @@
     h.className = 'sp-heading';
     const legend = document.getElementById('roster-legend');
     h.innerHTML = `<h1><b>${quarter().year}</b> ${esc(monthsText)}加樂團契服事表</h1>`;
-    if (legend) { const l = cleanClone(legend); l.querySelector('span:empty')?.remove(); l.className = 'sp-legend'; h.append(l); }
+    if (legend) { const l = legend.cloneNode(true); l.querySelector('#week-count-desktop')?.remove(); const c = cleanClone(l); c.className = 'sp-legend'; h.append(c); }
     return h;
   }
   function tablePart(months) {
@@ -137,11 +145,15 @@
     } else {
       paper = 'A4'; landscape = false;
       const sel = quarterWeeks().filter(i => st.weeks.has(i.date));
-      if (!sel.length) return { error: '請至少選一週' };
+      if (!sel.length) return { error: '請先選週次' };
+      const all = quarterMonths(), title = `${all[0]}-${all[all.length - 1]}月`;
       sel.forEach(i => {
         const card = document.querySelector(`#mobile-cards-list [data-print-week="${i.date}"]`);
         if (!card) return;
-        const box = document.createElement('div'); box.className = 'sp-card'; box.append(cleanClone(card));
+        const box = document.createElement('div'); box.className = 'sp-card';
+        const head = tableHeading(title);
+        head.querySelector('h1').insertAdjacentHTML('beforeend', ` <span class="sp-date">${esc(displayDate(i.date))}</span>`);
+        box.append(head, cleanClone(card));
         pages.push(makePage(paper, landscape, box));
       });
       if (!pages.length) return { error: '找不到要印的卡片' };
@@ -184,14 +196,20 @@
       let [w, h] = PAPER[job.paper]; if (job.landscape) [w, h] = [h, w];
       const orientation = job.landscape ? 'landscape' : 'portrait';
       const opt = { margin: MARGIN, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 }, jsPDF: { unit: 'mm', format: job.paper.toLowerCase(), orientation } };
-      const pages = [...job.root.children];
-      job.root.classList.add('is-capturing');
-      const pdf = await html2pdf().set(opt).from(pages[0]).toPdf().get('pdf');
-      for (const page of pages.slice(1)) {
-        const canvas = await html2pdf().set(opt).from(page).toCanvas().get('canvas');
+      // 每頁內容用原本大小截圖，再自己等比例放進紙張（html2pdf 遇到 transform 縮放會跑位、切邊）
+      const inners = [...job.root.children].map(p => p.firstChild);
+      inners.forEach(el => { el.style.transform = 'none'; el.style.left = '0px'; });
+      const canvases = [];
+      for (const el of inners) canvases.push(await html2pdf().set(opt).from(el).toCanvas().get('canvas'));
+      const pdf = await html2pdf().set(opt).from(inners[0]).toPdf().get('pdf');
+      const firstCount = pdf.getNumberOfPages();
+      const bw = w - MARGIN * 2, bh = h - MARGIN * 2;
+      for (const c of canvases) {
+        const s = Math.min(bw / c.width, bh / c.height), iw = c.width * s, ih = c.height * s;
         pdf.addPage(job.paper.toLowerCase(), orientation);
-        pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', MARGIN, MARGIN, w - MARGIN * 2, h - MARGIN * 2);
+        pdf.addImage(c.toDataURL('image/jpeg', 0.95), 'JPEG', MARGIN + (bw - iw) / 2, MARGIN, iw, ih);
       }
+      for (let k = 0; k < firstCount; k++) pdf.deletePage(1);
       const name = st.mode === 'table'
         ? `${quarter().year}-${st.qKey.split('-').pop() || ''}服事表${job.count > 1 || job.paper === 'A4' ? '_' + quarterMonths().filter(m => st.months.has(m)).join('-') + '月' : ''}`
         : `${quarter().year}服事卡片_${quarterWeeks().filter(i => st.weeks.has(i.date)).map(i => displayDate(i.date)).join('_')}`;
