@@ -33,34 +33,34 @@
     let lastKnownEditState;
     // 按「登入編輯」登入成功後，手機卡片自動切到表格（可編輯）
     let serveLoginPending = false;
+    // 「登入編輯」：SR 已登入就直接拿 Serve 通行證；沒登入才跳 Google 登入。「登出」只收回 Serve 通行證，SR 照樣登入。
     function serveLoginEdit() {
-      if (serveEmail()) { serveLogout(); return; }
+      if (servePassOk()) { serveLogout(); return; }
+      if (serveEmail()) { servePassGrant(); serveLoginPending = true; syncAdminUiState(); showToast('已登入 Serve 編輯'); return; }
       serveLoginPending = true; if (typeof triggerAdminLogin === 'function') triggerAdminLogin();
     }
-    function serveLogout() { if (typeof handleAdminLogout === 'function') handleAdminLogout(); }
-    // 公用電腦防呆：登入後 30 分鐘沒有動作就自動登出（只在單獨開 Serve 時）
+    function serveLogout() { servePassRevoke(); syncAdminUiState(); showToast('已登出 Serve'); }
+    // 有動作就延長通行證（30 分鐘沒動作才過期）
     (function () {
-      const IDLE_MS = 30 * 60 * 1000;
-      let lastActive = Date.now();
-      ['pointerdown', 'keydown', 'touchstart', 'wheel', 'input'].forEach(t => addEventListener(t, () => { lastActive = Date.now(); }, { capture: true, passive: true }));
-      function check() {
-        // 嵌在 SR／LinFamily 裡時不自動登出：登入是整站共用的，登出會把外層網站一起登出
-        if (window.top !== window || !serveEmail() || !window.auth || Date.now() - lastActive < IDLE_MS) return;
-        lastActive = Date.now();
-        window.auth.signOut().then(() => { if (typeof applyAdminState === 'function') applyAdminState(false, ''); showToast('30 分鐘沒有動作，已自動登出'); });
-      }
-      setInterval(check, 60 * 1000);
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+      let last = 0;
+      ['pointerdown', 'keydown', 'touchstart', 'wheel', 'input'].forEach(t => addEventListener(t, () => {
+        if (Date.now() - last < 15000 || !servePassOk()) return;
+        last = Date.now(); servePassGrant();
+      }, { capture: true, passive: true }));
     })();
     function afterServeLogin() {
       if (!serveLoginPending || !serveEmail()) return;
       serveLoginPending = false;
+      servePassGrant();
       const b = document.querySelector('#roster-view-switch [data-roster-view="table"]');
       if (b && !document.body.classList.contains('roster-table-view')) b.click();
     }
     function syncAdminUiState() {
-      const state = `${serveEmail()}:${serveIsAdmin()}:${rosterLoaded}:${leaderCols().join(',')}:${currentQuarterKey}:${adminEditing()}`;
+      afterServeLogin();
+      const pass = servePassOk();
+      const state = `${serveEmail()}:${serveIsAdmin()}:${rosterLoaded}:${leaderCols().join(',')}:${currentQuarterKey}:${adminEditing()}:${pass}`;
       if (state === lastKnownEditState) return;
+      if (!pass && servePassTime() && serveEmail()) { servePassRevoke(); showToast('30 分鐘沒有動作，已登出 Serve'); }
       lastKnownEditState = state;
       afterServeLogin();
       renderRosterSettings();

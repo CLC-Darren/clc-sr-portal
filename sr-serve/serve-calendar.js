@@ -100,7 +100,7 @@
 
     // 齒輪＝小選單：後台管理、編輯／查看（只給 Admin、Superuser）
     function onAdminGearClick(ev) {
-      if (!serveIsAdmin()) return;
+      if (!serveIsAdmin() || !servePassOk()) return;
       if (ev) ev.stopPropagation();
       let menu = document.getElementById('serve-admin-menu');
       if (menu) { menu.remove(); return; }
@@ -158,11 +158,11 @@
       const gearBtn = document.getElementById('roster-settings-button');
       const arrowEl = document.getElementById('version-status-arrow');
       const badgeEl = document.getElementById('version-status-badge');
-      if (gearBtn) gearBtn.hidden = !serveIsAdmin();
+      if (gearBtn) gearBtn.hidden = !(serveIsAdmin() && servePassOk());
       const loginBtn = document.getElementById('serve-login-button');
       // 沒登入＝「登入編輯」；登入後（非 Admin）＝「登出」；Admin／Superuser 的登出在齒輪選單
       if (loginBtn) {
-        const signedIn = !!serveEmail();
+        const signedIn = servePassOk(); // Serve 自己的登入（通行證），不是 SR 整站
         loginBtn.hidden = signedIn ? serveIsAdmin() : typeof triggerAdminLogin !== 'function';
         loginBtn.textContent = signedIn ? '登出' : '登入編輯 ✏️';
         loginBtn.title = signedIn ? '登出 ' + serveEmail() : '用 Google 帳號登入編輯';
