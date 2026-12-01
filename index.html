@@ -98,7 +98,7 @@
         <p class="mt-[14px] text-sm lg:text-base text-slate-600 dark:text-slate-300 font-normal tracking-[0.05em] leading-[1.6] max-w-xl mx-auto">加樂服事管理系統，相關功能將陸續整合。</p>
       </div>
 
-      <!-- 功能圖示：清單存在 Firestore system_config/home_apps（js/home-apps.js）。
+      <!-- 功能圖示：清單存在 Firestore system_config/home_apps（DX shared/home/home-apps.v1.js）。
            Superuser 長按進入編輯（晃動）：拖到空格或互換位置、「−」移除、「＋」新增、點圖示修改；最少 6 格。 -->
       <nav id="homeApps" data-site="sr" aria-label="功能選單" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-y-9 sm:gap-y-10 lg:gap-y-11 gap-x-6 sm:gap-x-7 lg:gap-x-8 w-full max-w-[310px] sm:max-w-[530px] lg:max-w-[880px] mx-auto"></nav>
       <div class="mt-10 lg:mt-12 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs tracking-[0.06em] leading-[1.6] text-slate-600 dark:text-[#E2E8F0]">
@@ -119,6 +119,7 @@
       id: 'sr-serve', name: '加樂服事表', url: 'sr-serve/',
       icon: new URL('sr-serve/sr-serve-apple-touch-icon.png', document.baseURI).href
     };
+    window.CLC_HOME_APPS_SOON = ['members', 'groups']; // 訪客看得到、點了顯示「尚未開放」
     window.CLC_HOME_APPS_DEFAULT = [
       { id: 'hymns', name: '詩歌歌詞下載', icon: '🎵', url: 'hymn-lyrics.html' },
       { id: 'join', name: '新朋友留名單', icon: '🌱', url: 'join.html' },
@@ -131,6 +132,6 @@
   <script src="https://clc-dx04.pages.dev/shared/home/clc-slot-grid.v1.js?v=1"></script>
   <script>window.CLC_ICON_UPLOAD = { radius: '26% / 22%', squircle: true, appAccent: '#06C755' };</script><script src="https://clc-dx04.pages.dev/shared/upload/clc-icon-upload.v1.js?v=1"></script>
   <script src="https://clc-dx04.pages.dev/verse-wait.js?v=2"></script>
-  <script src="js/home-apps.js?v=20261130-soon"></script>
+  <script src="https://clc-dx04.pages.dev/shared/home/home-apps.v1.js?v=1"></script>
 </body>
 </html>
