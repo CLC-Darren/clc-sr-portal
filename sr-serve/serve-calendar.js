@@ -148,6 +148,7 @@
               rosterConfig = { ...cfg }; syncAdminUiState();
             }
           }),
+          window.servePresenceCategory && window.servePresenceCategory(),
           // 📥 匯入（2026 已匯完，先拿掉；2027 要用時把 serve-import.js 加回 index.html，這裡加回 serveImportCategory({ onDone: () => settings && settings.close() })）
         ].filter(Boolean)
       }).then(s => { settings = s; }).catch(e => { console.warn(e); showToast('設定頁載入失敗'); });
