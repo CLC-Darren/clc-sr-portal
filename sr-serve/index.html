@@ -17,7 +17,7 @@
     };
   </script>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;900&amp;family=Quicksand:wght@600;700&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="serve.css?v=5">
+  <link rel="stylesheet" href="serve.css?v=6">
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -65,10 +65,10 @@
       </div>
 
       <!-- 列印／下載 PDF（所有人都看得到；在齒輪／登入左邊） -->
-      <button id="serve-print-button" type="button" onclick="toggleServePrintMenu(event)" title="列印／下載 PDF" aria-haspopup="menu" aria-expanded="false"
+      <button id="serve-print-button" type="button" onclick="toggleServePrintMenu(event)" title="列印／匯出" aria-haspopup="menu" aria-expanded="false"
         class="order-2 sm:order-3 self-start ml-auto w-9 h-9 rounded-full bg-[#EEF6EE] hover:bg-[#3D7A47] text-[#2C5E34] hover:text-white border border-[#C5DEC8] flex items-center justify-center transition-colors shadow-2xs shrink-0">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/><circle cx="17" cy="12" r=".6" fill="currentColor"/>
+          <path d="M12 15V3.5"/><path d="M7.5 8L12 3.5 16.5 8"/><path d="M8 11H6a2 2 0 00-2 2v6a2 2 0 002 2h12a2 2 0 002-2v-6a2 2 0 00-2-2h-2"/>
         </svg>
       </button>
       <!-- 沒登入：右上角「登入編輯」→ Google 登入（Admin、Superuser 登入後換成齒輪） -->
@@ -291,7 +291,7 @@
   <script src="serve-data.js?v=1"></script>
   <script src="serve-seed.js?v=1"></script>
   <script src="serve-state.js?v=1"></script>
-  <script src="serve-store.js?v=9"></script>
+  <script src="serve-store.js?v=10"></script>
   <script src="serve-calendar.js?v=9"></script>
   <script src="https://clc-dx04.pages.dev/shared/search/voice-input.v1.js?v=1"></script>
   <script src="serve-search.js?v=5"></script>
@@ -301,7 +301,7 @@
   <script src="serve-admin.js?v=3"></script>
   <script src="serve-mobile.js?v=7"></script>
   <script src="serve-main.js?v=8"></script>
-  <script src="serve-print.js?v=1"></script>
+  <script src="serve-print.js?v=2"></script>
   <script src="serve-undo.js?v=1"></script>
   <script src="serve-namefix.js?v=1"></script>
 

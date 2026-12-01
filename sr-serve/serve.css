@@ -658,7 +658,9 @@
     #serve-print-root .sp-inner { position: absolute; top: 0; left: 0; transform-origin: top left; width: max-content; }
     #serve-print-root .sp-table table { width: 1500px; table-layout: fixed; }
     #serve-print-root .sp-table th, #serve-print-root .sp-table td { position: static !important; }
-    #serve-print-root .sp-card { width: 560px; }
+    #serve-print-root .sp-card { width: 760px; }
+    #serve-print-root .sp-card .sp-heading h1 { font-size: 24px; }
+    #serve-print-root .sp-date { color: #2C5E34; margin-left: 10px; }
     #serve-print-root .sp-card article { margin: 0 !important; box-shadow: none !important; }
     #serve-print-root .sp-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 0 2px 10px; }
     #serve-print-root .sp-heading h1 { font-size: 30px; font-weight: 900; color: #1E3323; }

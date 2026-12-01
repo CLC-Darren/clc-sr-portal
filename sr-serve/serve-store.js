@@ -18,6 +18,7 @@
     const ADMIN_MODE_KEY = 'clc-serve-admin-mode';
     function adminModeMap() { try { return JSON.parse(sessionStorage.getItem(ADMIN_MODE_KEY)) || {}; } catch (_) { return {}; } }
     function adminDefaultEdit() {
+      if (window.isSuperuser === true) return true; // Superuser：任何一季預設都是編輯，不受開放時間限制
       if (!window.CLCAssign || !CLCAssign.effective) return false;
       const f = CLCAssign.effective(rosterConfig), now = Date.now();
       return f.quarter === currentQuarterKey && now >= f.start.getTime() && now <= f.end.getTime();
@@ -33,7 +34,8 @@
     // SR 整站登出時 serveEmail() 變空，通行證自然失效。存在 sessionStorage（關分頁就沒了），30 分鐘沒動作就過期。
     const SERVE_PASS_KEY = 'clc-serve-edit-pass', SERVE_IDLE_MS = 30 * 60 * 1000;
     function servePassTime() { try { return Number(sessionStorage.getItem(SERVE_PASS_KEY)) || 0; } catch (_) { return 0; } }
-    const servePassOk = () => !!serveEmail() && servePassTime() > 0 && Date.now() - servePassTime() < SERVE_IDLE_MS;
+    // Superuser 寫死：不受閒置／關分頁限制，一直可以編輯
+    const servePassOk = () => !!serveEmail() && (window.isSuperuser === true || (servePassTime() > 0 && Date.now() - servePassTime() < SERVE_IDLE_MS));
     function servePassGrant() { try { sessionStorage.setItem(SERVE_PASS_KEY, String(Date.now())); } catch (_) {} }
     function servePassRevoke() { try { sessionStorage.removeItem(SERVE_PASS_KEY); } catch (_) {} }
     const adminHere = () => serveIsAdmin() && servePassOk() && adminEditing();
