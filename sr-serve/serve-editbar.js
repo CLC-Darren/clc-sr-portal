@@ -14,6 +14,7 @@
     finish();
     const binding=target._serveMobileEdit;
     if(!binding.valid())return false;
+    setRosterSearchOpen(false);
     const initial=binding.read();
     active=target;
     td.classList.add('gs-mobile-editing');
@@ -32,7 +33,9 @@
     const el=e.target;
     if(ui.contains(el))return;
     if(active){finish();}
-    if(!mobile.matches || !el.isContentEditable || !el.closest('#roster-tbody,#mobile-cards-list'))return;
+    if(!el.isContentEditable || !el.closest('#roster-tbody,#mobile-cards-list'))return;
+    setRosterSearchOpen(false);
+    if(!mobile.matches)return;
     if(inline===el)return;
     finish();inline=el;
     const initial=el.innerText;

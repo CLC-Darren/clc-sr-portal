@@ -207,7 +207,11 @@
       renderSearchMonthPills();
     }
     function setRosterSearchOpen(open) {
-      if (!open) cancelRosterVoice();
+      if (open) {
+        window.ServeCellEditor?.finish();
+        const editor = document.activeElement;
+        if (editor?.isContentEditable && editor.closest('#roster-tbody,#mobile-cards-list')) editor.blur();
+      } else cancelRosterVoice();
       searchPanel.hidden = !open;
       document.getElementById('roster-search-toggle').setAttribute('aria-expanded',String(open));
       resizeRosterViewport();

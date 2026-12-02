@@ -756,6 +756,9 @@
       const clearBtn = document.getElementById('cell-ctx-clear');
       if (pasteBtn) pasteBtn.disabled = !editable;
       if (clearBtn) clearBtn.disabled = !editable;
+      const undoBtn = document.getElementById('cell-ctx-undo'), redoBtn = document.getElementById('cell-ctx-redo');
+      if (undoBtn) undoBtn.disabled = !editable || !window.ServeUndo?.canUndo();
+      if (redoBtn) redoBtn.disabled = !editable || !window.ServeUndo?.canRedo();
 
       cellContextMenu.hidden = false;
       const rect = cellContextMenu.getBoundingClientRect();
@@ -785,6 +788,14 @@
       performSelectionPaste();
     });
 
+    ['undo','redo'].forEach(name => {
+      document.getElementById('cell-ctx-'+name).addEventListener('click', () => {
+        closeCellContextMenu();
+        if (!canEditRoster()) return;
+        window.ServeCellEditor?.finish();
+        if (canEditRoster()) window.ServeUndo?.[name]();
+      });
+    });
     document.getElementById('cell-ctx-clear').addEventListener('click', () => {
       closeCellContextMenu();
       performSelectionClear();

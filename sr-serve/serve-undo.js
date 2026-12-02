@@ -59,9 +59,27 @@
     return r;
   };
 
+  // Recheck current permissions, including paths captured before a role
+  // or editable-column change. Never consume an unauthorized history entry.
+  function canApply(entry) {
+    if (!canEditRoster() || !entry?.length) return false;
+    if (canManageRoster()) return true;
+    return entry.every(([path]) => {
+      if (path[0] !== 'weeks' || path.length < 3) return false;
+      const field = path[2];
+      const col = field === 'songs' ? 'worship' : (TAG_COL[field] || field);
+      return Object.hasOwn(SERVE_COLS,col) && canEditCol(col);
+    });
+  }
+  function available(dir) {
+    const list = stackOf(currentQuarterKey)[dir];
+    return canApply(list[list.length-1]);
+  }
   function step(dir) {
+    if (!canEditRoster()) return;
     const q = currentQuarterKey, s = stackOf(q);
     const from = dir === 'undo' ? s.undo : s.redo, to = dir === 'undo' ? s.redo : s.undo;
+    if (from.length && !canApply(from[from.length-1])) { showToast('目前權限無法復原或重做此項操作'); return; }
     const entry = from.pop();
     if (!entry) { showToast(dir === 'undo' ? '沒有可以復原的動作' : '沒有可以重做的動作'); return; }
     const state = snap();
@@ -102,5 +120,5 @@
     step(isUndo ? 'undo' : 'redo');
   });
 
-  window.ServeUndo = { rebase, undo: () => step('undo'), redo: () => step('redo') };
+  window.ServeUndo = { rebase, undo: () => step('undo'), redo: () => step('redo'), canUndo: () => available('undo'), canRedo: () => available('redo') };
 })();
