@@ -667,11 +667,12 @@
     .sp-dot { width: 10px; height: 10px; border-radius: 50%; background: #C9D3CB; flex: none; }
     .sp-dot.is-on { background: #22A04B; box-shadow: 0 0 0 3px rgba(34,160,75,.18); }
 
-    /* 手機編輯工具列（serve-editbar.js）：貼在鍵盤上方 */
-    #serve-edit-bar { position: fixed; left: 0; right: 0; z-index: 70; display: flex; gap: 8px; padding: 6px 10px; background: #F4F8F4; border-top: 1px solid #C5DEC8; box-shadow: 0 -4px 12px rgba(30,51,35,.08); }
-    #serve-edit-bar[hidden] { display: none; }
-    #serve-edit-bar button { flex: 1; height: 38px; border-radius: 10px; border: 1px solid #C5DEC8; background: #fff; color: #2C5E34; font-weight: 900; font-size: 15px; }
-    #serve-edit-bar button.is-done { background: #3D7A47; border-color: #3D7A47; color: #fff; }
+    /* Mobile editor is a normal-flow row under the navigation, never an overlay. */
+    #serve-cell-editor-host:not(:empty) { padding:0 var(--clc-pad,16px); }
+    #serve-cell-editor-host:has(.clc-cell-editor:not([hidden])) { padding-block:4px; }
+    #serve-cell-editor-host { flex:none; }
+    #roster-tbody td.gs-mobile-editing { box-shadow:inset 0 0 0 2px #3D7A47!important; }
+    @media print { #serve-cell-editor-host { display:none!important; } }
 
 /* Compact admin mode segmented switch; no icon or redundant role label. */
 .serve-mode-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; border-top:1px solid #E3EDE4; font-size:12px; color:#6C8570; white-space:nowrap; }
