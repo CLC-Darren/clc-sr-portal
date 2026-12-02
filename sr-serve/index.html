@@ -6,6 +6,32 @@
   <title>2026 10-12月加樂團契服事表</title>
   <link rel="icon" href="./sr-serve-favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./sr-serve-apple-touch-icon.png">
+  <!-- LINE entry guard: applies to every SR Serve URL, including quarter links. -->
+  <script>
+    (() => {
+      if (!/\bLine\//i.test(navigator.userAgent)) return;
+      const url = new URL(location.href);
+      const external = new URL(url.href);
+      external.searchParams.set('openExternalBrowser', '1');
+      const android = /Android/i.test(navigator.userAgent);
+      const intent = 'intent://' + external.host + external.pathname + external.search + external.hash +
+        '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' +
+        encodeURIComponent(external.href) + ';end';
+      // Do not initialize Firebase or the shared login UI inside LINE.
+      document.open();
+      document.write('<!doctype html><html lang="zh-TW"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>請使用外部瀏覽器</title><body style="margin:0;background:#f4f8f4;color:#23482b;font:16px/1.7 system-ui,sans-serif"><main style="max-width:420px;margin:12vh auto;padding:24px"><h2>請使用外部瀏覽器開啟</h2><p>為了正常使用 Google 登入與服事表，請離開 LINE 內建瀏覽器。</p><a id="external" style="display:block;text-align:center;background:#3D7A47;color:white;padding:14px;border-radius:12px;text-decoration:none;font-weight:bold">開啟外部瀏覽器</a><p>若未自動跳轉，請點上方按鈕，或使用 LINE 右上角選單，選擇「使用其他瀏覽器開啟」。</p></main></body></html>');
+      document.close();
+      const button = document.getElementById('external');
+      button.href = android ? intent : external.href;
+      button.textContent = android ? '使用 Chrome 開啟' : '使用外部瀏覽器開啟';
+      // LINE/Android may block automatic app launches; retain a user-gesture fallback.
+      if (!url.searchParams.has('openExternalBrowser')) {
+        setTimeout(() => { location.replace(external.href); }, 100);
+      } else if (android && !external.hash) {
+        setTimeout(() => { location.href = intent; }, 100);
+      }
+    })();
+  </script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
