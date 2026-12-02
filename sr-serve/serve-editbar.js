@@ -4,6 +4,7 @@
 (function () {
   if (!window.matchMedia || !(matchMedia('(pointer: coarse)').matches || matchMedia('(any-pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent))) return;
   const vv = window.visualViewport;
+  const viewport = window.CLCViewport; // optional; v9 local fallback if unavailable
   const bar = document.createElement('div');
   bar.id = 'serve-edit-bar';
   bar.hidden = true;
@@ -40,7 +41,7 @@
     if (!debugBox) return;
     const entry = Math.round(performance.now())+' '+message;
     debugHistory.push(entry); if (debugHistory.length > 8) debugHistory.shift();
-    debugBox.textContent = 'KB v9 / '+debugMode+' / '+debugReason+'\n'+debugHistory.join('\n');
+    debugBox.textContent = 'KB v10 / '+debugMode+' / '+debugReason+'\n'+debugHistory.join('\n');
     debugBox.style.top = (window.scrollY+(vv?.offsetTop || 0)+5)+'px';
   }
   if (debug) {
@@ -54,6 +55,14 @@
   function geometry() {
     const fixed = probe.getBoundingClientRect().bottom || window.innerHeight;
     const layout = document.documentElement.clientHeight || window.innerHeight;
+    const adapted = viewport?.read();
+    // The parent rectangle is already in this frame's CSS coordinates.
+    // Do not mix it with the frame's unrelated local keyboard insets.
+    if (adapted?.source === 'parent') {
+      const {top: viewTop, bottom, height: viewHeight} = adapted;
+      return {fixed,visual:bottom,layout,viewTop,viewHeight,rectTop:0,rectHeight:0,insetHeight:0,bottom,offset:Math.max(0,fixed-bottom),source:'parent'};
+    }
+    // Preserve the tested standalone geometry and fallback in v1.
     const viewTop = vv && Number.isFinite(vv.offsetTop) ? vv.offsetTop : 0;
     const viewHeight = vv && vv.height > 0 ? vv.height : window.innerHeight;
     const visual = viewTop + viewHeight;
@@ -66,7 +75,7 @@
     let bottom = Math.min(fixed,visual,layout,window.innerHeight);
     if (rectTop > 0) bottom = Math.min(bottom,rectTop);
     if (insetHeight > 0) bottom = Math.min(bottom,fixed-insetHeight);
-    return {fixed,visual,layout,viewTop,viewHeight,rectTop,rectHeight,insetHeight,bottom,offset:Math.max(0,fixed-bottom)};
+    return {fixed,visual,layout,viewTop,viewHeight,rectTop,rectHeight,insetHeight,bottom,offset:Math.max(0,fixed-bottom),source:adapted?.source || 'legacy'};
   }
   // The keyboard and the editor have independent layout responsibilities:
   // docking never calls scrollBy or modifies the table's dimensions.
@@ -114,7 +123,7 @@
       lastVisibleHeight = g.viewHeight;
     }
     if (debugBox) {
-      const sample = 'focus='+ (active===editor?'editor':active?.tagName||'-')+' kb='+keyboard+' hidden='+bar.hidden+'\nF/L/I='+[g.fixed,g.layout,window.innerHeight].map(Math.round).join('/')+' VV='+[g.viewHeight,g.viewTop].map(Math.round).join('/')+'\nVK='+[g.rectTop,g.rectHeight,g.insetHeight].map(Math.round).join('/')+' B/T='+[bar.getBoundingClientRect().bottom,g.bottom].map(Math.round).join('/')+'\nscroll='+Math.round(window.scrollY)+' barH='+bar.offsetHeight+' closed='+Math.round(closedHeight);
+      const sample = 'source='+g.source+' focus='+ (active===editor?'editor':active?.tagName||'-')+' kb='+keyboard+' hidden='+bar.hidden+'\nF/L/I='+[g.fixed,g.layout,window.innerHeight].map(Math.round).join('/')+' VV='+[g.viewHeight,g.viewTop].map(Math.round).join('/')+'\nVK='+[g.rectTop,g.rectHeight,g.insetHeight].map(Math.round).join('/')+' B/T='+[bar.getBoundingClientRect().bottom,g.bottom].map(Math.round).join('/')+'\nscroll='+Math.round(window.scrollY)+' barH='+bar.offsetHeight+' closed='+Math.round(closedHeight);
       if (sample !== debugLast) { debugLast = sample; debugLog(sample); }
     }
     dockFrame = requestAnimationFrame(trackDock);
@@ -230,6 +239,7 @@
     vv.addEventListener('scroll', requestDock);
   }
   if (vk) vk.addEventListener('geometrychange', viewportChanged);
+  if (viewport && window.parent !== window) viewport.subscribe(viewportChanged);
 
   // 按鈕不能搶走焦點（不然鍵盤會收起來）
   bar.addEventListener('mousedown', e => e.preventDefault());
