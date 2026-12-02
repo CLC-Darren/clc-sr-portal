@@ -706,9 +706,19 @@
 /* Adjacent quarter text navigation: desktop only. */
 #quarter-step-nav { display:none; }
 @media (min-width:900px) and (pointer:fine) {
-  #quarter-step-nav { display:inline-flex; align-items:center; flex-shrink:0; gap:12px; padding-left:10px; margin-left:2px; border-left:1px solid #D4E4D6; white-space:nowrap; }
-  #quarter-step-nav button { color:#3D7A47; font-size:12px; font-weight:700; line-height:26px; padding:0 2px; background:transparent; border:0; }
+  #roster-nav, #roster-nav > div { align-items:flex-end; }
+  #quarter-step-nav { display:inline-flex; align-items:center; align-self:flex-end; flex-shrink:0; gap:8px; padding:0 0 1px; margin-left:0; white-space:nowrap; }
+  #quarter-step-nav::after { content:""; width:1px; height:13px; background:#C5DEC8; order:1; }
+  #quarter-prev { order:0; }
+  #quarter-next { order:2; }
+  #quarter-step-nav button { color:#3D7A47; font-size:12px; font-weight:700; line-height:20px; padding:0 2px; background:transparent; border:0; }
+  #roster-legend { align-self:flex-end; margin-bottom:1px; }
   #quarter-step-nav button:not(:disabled):hover { text-decoration:underline; color:#2C5E34; }
   #quarter-step-nav button:disabled { color:#A4B5A6; cursor:default; }
 }
-@media (max-width:1024px) and (orientation:portrait) { #quarter-step-nav { display:none; } }
+@media (max-width:1024px) and (orientation:portrait) {
+  #quarter-step-nav { display:none; }
+  #roster-nav, #roster-nav > div { align-items:center; }
+}
+/* Separate the two right-hand lounge assignments without dividing the left reception column. */
+.roster-table tbody tr.roster-row > td.lounge-half-divider { border-top:1px dashed #C4D3C8 !important; }

@@ -349,11 +349,14 @@
             const bpDividerClass = isMonthEnd ? 'month-divider-cell' : 'week-divider-cell';
             tdVerticalBpLabel.className = `bg-[#E6F4F6] ${bpDividerClass} text-[#23626E] font-bold text-[12px] text-center align-middle py-1 select-none cursor-pointer hover:bg-[#D3ECF0] leading-none`;
             if (isRecHalf) tdVerticalBpLabel.className = tdVerticalBpLabel.className.replace(bpDividerClass, '').replace('bg-[#E6F4F6]', 'bg-[#EEF6EE]').replace('text-[#23626E]', 'text-[#2C5E34]').replace('hover:bg-[#D3ECF0]', 'hover:bg-[#DCECDC]').replace('align-middle', 'align-top');
+            if (!isRecHalf) tdVerticalBpLabel.classList.add('lounge-half-divider');
             attachGridCellEvents(tdVerticalBpLabel, displayIdx * 6 + r, 13, false);
             tdVerticalBpLabel.innerHTML = `<div class="vertical-zh-single mx-auto">${isRecHalf ? '交誼廳接待' : '量血壓'}</div>`;
             tr.appendChild(tdVerticalBpLabel);
           }
-          tr.appendChild(createNameCell(realIdx, 'loungeBP', r, week.loungeBP[r] || '', globalRow, 14));
+          const loungeRightName = createNameCell(realIdx, 'loungeBP', r, week.loungeBP[r] || '', globalRow, 14);
+          if (r === 3) loungeRightName.classList.add('lounge-half-divider');
+          tr.appendChild(loungeRightName);
 
           // -----------------------------------------------------------------
           // COLUMN 12 & 13: 體操 (gridCol = 15) & 值班 (gridCol = 16)
