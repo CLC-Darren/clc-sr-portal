@@ -10,24 +10,120 @@
   bar.innerHTML = '<button type="button" data-a="undo">↶ 復原</button><button type="button" data-a="redo">↷ 重做</button><button type="button" data-a="done" class="is-done">完成</button>';
   document.body.append(bar);
   let editor = null, startText = '';
+  const roster = document.getElementById('roster-scroll');
+  const vk = navigator.virtualKeyboard;
+  let previousOverlay = null, savedMaxHeight = '', savedPadding = '';
+  let frame = 0, needsReveal = false, focusVersion = 0;
 
   const isCellEditor = el => el && el.isContentEditable && el.closest && el.closest('#roster-tbody, #mobile-cards-list, #desktop-table-section');
-  function place() {
-    if (bar.hidden) return;
-    const h = bar.offsetHeight;
-    const top = vv ? vv.offsetTop + vv.height - h : window.innerHeight - h;
-    bar.style.top = Math.max(0, top) + 'px';
+
+  // Layout viewport, visual viewport and Android VirtualKeyboard geometry can
+  // differ between a browser tab and a standalone PWA. Use the nearest edge.
+  function visibleBottom() {
+    let bottom = Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight);
+    if (vv) bottom = Math.min(bottom, vv.offsetTop + vv.height);
+    const rect = vk && vk.boundingRect;
+    if (rect && rect.height > 0) bottom = Math.min(bottom, rect.top);
+    return bottom;
+  }
+
+  function place(reveal) {
+    if (bar.hidden || !editor || !editor.isConnected) return;
+    const bottom = visibleBottom();
+    const top = Math.max(0, bottom - bar.offsetHeight);
+    bar.style.top = top + 'px';
+    // Correct for browsers that move fixed elements with the visual viewport.
+    const error = bottom - bar.getBoundingClientRect().bottom;
+    if (Math.abs(error) > 0.5) bar.style.top = (top + error) + 'px';
+    const barTop = bar.getBoundingClientRect().top;
+    const viewTop = vv ? vv.offsetTop : 0;
+    const covered = Math.max(0, window.innerHeight - bottom);
+    const padding = Math.ceil(covered + bar.offsetHeight + 8) + 'px';
+    if (document.body.style.paddingBottom !== padding) document.body.style.paddingBottom = padding;
+
+    if (roster && roster.contains(editor)) {
+      const header = roster.querySelector('thead');
+      const headerHeight = header ? header.getBoundingClientRect().height : 0;
+      const cellHeight = Math.min(90, Math.max(36, editor.getBoundingClientRect().height));
+      const minHeight = headerHeight + cellHeight + 12;
+      let rect = roster.getBoundingClientRect();
+      if (reveal && barTop - rect.top < minHeight && rect.top > viewTop) {
+        window.scrollBy(0, Math.min(rect.top - viewTop, minHeight - (barTop - rect.top) + 6));
+        rect = roster.getBoundingClientRect();
+      }
+      const maxHeight = Math.max(minHeight, barTop - rect.top - 4) + 'px';
+      if (roster.style.maxHeight !== maxHeight) roster.style.maxHeight = maxHeight;
+      if (reveal) {
+        rect = roster.getBoundingClientRect();
+        const cell = editor.getBoundingClientRect();
+        const headerBottom = header ? header.getBoundingClientRect().bottom : rect.top;
+        const upper = Math.max(viewTop, rect.top, headerBottom) + 4;
+        const lower = Math.min(barTop, rect.bottom) - 6;
+        if (cell.bottom > lower) roster.scrollTop += cell.bottom - lower;
+        else if (cell.top < upper) roster.scrollTop -= upper - cell.top;
+      }
+    } else if (reveal) {
+      const cell = editor.getBoundingClientRect();
+      if (cell.bottom > barTop - 8) window.scrollBy(0, cell.bottom - barTop + 8);
+      else if (cell.top < viewTop + 8) window.scrollBy(0, cell.top - viewTop - 8);
+    }
+  }
+
+  function schedule(reveal = false) {
+    needsReveal = needsReveal || reveal;
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const move = needsReveal;
+      needsReveal = false;
+      place(move);
+    });
   }
   function show(el) {
+    if (editor === el && !bar.hidden) { schedule(true); return; }
+    if (bar.hidden) {
+      savedMaxHeight = roster ? roster.style.maxHeight : '';
+      savedPadding = document.body.style.paddingBottom;
+      // Opt in only during cell editing; other inputs retain normal resizing.
+      if (vk) {
+        try {
+          previousOverlay = vk.overlaysContent;
+          vk.overlaysContent = true;
+        } catch (_) { previousOverlay = null; }
+      }
+    }
     editor = el; startText = el.innerText;
-    bar.hidden = false; place();
-    setTimeout(() => { place(); try { el.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (_) {} }, 350);
+    bar.hidden = false;
+    const version = ++focusVersion;
+    schedule(true);
+    // Some Android keyboards report their geometry after the opening animation.
+    [80, 250, 500, 850].forEach(ms => setTimeout(() => {
+      if (version === focusVersion && editor === el) schedule(true);
+    }, ms));
   }
-  function hide() { editor = null; bar.hidden = true; }
+  function hide() {
+    if (bar.hidden) return;
+    editor = null; bar.hidden = true; ++focusVersion;
+    if (roster) roster.style.maxHeight = savedMaxHeight;
+    document.body.style.paddingBottom = savedPadding;
+    if (vk && previousOverlay !== null) {
+      try { vk.overlaysContent = previousOverlay; } catch (_) {}
+      previousOverlay = null;
+    }
+  }
 
   document.addEventListener('focusin', e => { if (isCellEditor(e.target)) show(e.target); });
-  document.addEventListener('focusout', () => setTimeout(() => { if (!isCellEditor(document.activeElement)) hide(); }, 0));
-  if (vv) { vv.addEventListener('resize', place); vv.addEventListener('scroll', place); }
+  document.addEventListener('focusout', () => setTimeout(() => {
+    if (!isCellEditor(document.activeElement)) hide();
+  }, 0));
+  window.addEventListener('resize', () => schedule(true));
+  window.addEventListener('scroll', () => schedule(), { passive: true });
+  window.addEventListener('orientationchange', () => schedule(true));
+  if (vv) {
+    vv.addEventListener('resize', () => schedule(true));
+    vv.addEventListener('scroll', () => schedule());
+  }
+  if (vk) vk.addEventListener('geometrychange', () => schedule(true));
 
   // 按鈕不能搶走焦點（不然鍵盤會收起來）
   bar.addEventListener('mousedown', e => e.preventDefault());
