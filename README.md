@@ -118,3 +118,8 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 DX 內的 SR 由同源 iframe 載入；iframe 自身 VisualViewport 不代表外層鍵盤遮擋後的可視範圍。改用 LF 的唯讀共用 [Viewport Adapter v1](https://github.com/DX04L/LinFamily/blob/main/shared/ui/README.md)，只在 source=parent 時使用已換算的父視窗座標；獨立開啟、載入失敗、跨域或多層框架保持 v9 fallback。保留原生滑動、SSO/Vault/Sandbox、Firebase、Header 與其他編輯邏輯。版本：serve-editbar.js?v=10，viewport.v1.js?v=1。
 
 程式及模擬測試已通過，正式部署與 Android 實機尚未驗收。先測直接 SR 與 DX → SR（Android Chrome、Brave、PWA 的上下半格、收鍵盤、工具列、選字與原有操作）；診斷網址 `?kbdebug=1` 顯示 KB v10 和 source。Brave 獨立開啟偶發空白尚未確診，不寫死高度。LF 多層 iframe、其他 App 接入及外部 App 契約延期，詳見 [URGENT](https://github.com/DX04L/ideas-incubator/blob/main/linfamily/URGENT-platform-extensibility-2026-12-02.md)。
+
+
+## 2026-12-02｜手機編輯列 v12（取代鍵盤底部 v10，待實機驗收）
+回到原始需求（手機編輯時需要復原／重做／完成），改為上方 Google Sheets 式 Cell Editor。SR 姓名格使用 LF shared/ui/cell-editor.v1.js/.css（?v=2）；原生 textarea 即時同步原格預覽，最多三行自動增高，超過內捲；完成、點其他格／離開提交至既有 saveRosterDraft，權限及週 ID／季度檢查、同格遠端衝突保護。手機仍沿用原單點進入、長按選單、選格及範圍操作；特殊日期、活動、標籤等保留原生編輯與上方按鈕。Windows 電腦原格操作不改。原固定列高不變，移除舊底部工具列與額外留白計算；LF Viewport Adapter 留存供其他功能。
+實測待辦：直接 SR、DX 內 SR、Android Chrome/Brave/PWA、iPhone；姓名格一至四行、複製貼上、中文候選字、Undo/Redo、點其他格與完成、原長按／範圍選取、桌面雙擊及權限。程式與 Chromium 元件測試通過，不宣稱正式部署或手機整合已驗收。
