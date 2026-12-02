@@ -111,3 +111,10 @@ Content-Security-Policy: frame-ancestors 'self' https://clc-ya-portal.pages.dev 
 新搜尋介面沿用 YA 歌詞系統的做法。輸入時即時列出提示，依完整符合、開頭、包含、同音、近音與相關字排序，並標示符合原因。支援鍵盤方向鍵與 Enter，也可直接點選提示。當有多個相近的人名或項目時，讓使用者選定候選項後再顯示對應資料。
 
 服事表於手機直接顯示搜尋，電腦可在原頁展開同一個介面。姓名提示涵蓋同工與講員。日期預設為本季內的今天（查閱其他季度時為該季第一天）至季度最後一天，使用者自行改過的結束日期會保留。
+
+
+## 2026-12-02｜SR Serve 鍵盤定位 v10（第一階段，待實機驗收）
+
+DX 內的 SR 由同源 iframe 載入；iframe 自身 VisualViewport 不代表外層鍵盤遮擋後的可視範圍。改用 LF 的唯讀共用 [Viewport Adapter v1](https://github.com/DX04L/LinFamily/blob/main/shared/ui/README.md)，只在 source=parent 時使用已換算的父視窗座標；獨立開啟、載入失敗、跨域或多層框架保持 v9 fallback。保留原生滑動、SSO/Vault/Sandbox、Firebase、Header 與其他編輯邏輯。版本：serve-editbar.js?v=10，viewport.v1.js?v=1。
+
+程式及模擬測試已通過，正式部署與 Android 實機尚未驗收。先測直接 SR 與 DX → SR（Android Chrome、Brave、PWA 的上下半格、收鍵盤、工具列、選字與原有操作）；診斷網址 `?kbdebug=1` 顯示 KB v10 和 source。Brave 獨立開啟偶發空白尚未確診，不寫死高度。LF 多層 iframe、其他 App 接入及外部 App 契約延期，詳見 [URGENT](https://github.com/DX04L/ideas-incubator/blob/main/linfamily/URGENT-platform-extensibility-2026-12-02.md)。
