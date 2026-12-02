@@ -33,13 +33,14 @@
     let lastKnownEditState;
     // 按「編輯」登入成功後，手機卡片自動切到表格（可編輯）
     let serveLoginPending = false;
+    let pendingServeCell = null;
     // 「編輯」：SR 已登入就直接拿 Serve 通行證；沒登入才跳 Google 登入。「完成」只收回 Serve 通行證，SR 照樣登入。
     function serveLoginEdit() {
       if (servePassOk()) { serveLogout(); return; }
       if (serveEmail()) { servePassGrant(); serveLoginPending = true; syncAdminUiState(); showToast('已進入編輯'); return; }
       serveLoginPending = true; if (typeof triggerAdminLogin === 'function') triggerAdminLogin();
     }
-    function serveLogout() { servePassRevoke(); syncAdminUiState(); showToast('已完成編輯'); }
+    function serveLogout() { pendingServeCell = null; servePassRevoke(); syncAdminUiState(); showToast('已結束編輯'); }
     // 有動作就延長通行證（30 分鐘沒動作才過期）
     (function () {
       let last = 0;
@@ -66,7 +67,103 @@
       renderRosterSettings();
       renderDesktopTable();
       renderMobileCards();
+      resumeServeCell();
     }
+
+    // A prompt is an entry point only. It must never change admin mode,
+    // configured quarter/time, or the assigned columns.
+    function describeServeCell(td) {
+      if (!td || !td.closest('#roster-tbody')) return null;
+      const d = td.dataset;
+      let col = d.colKey;
+      let kind = 'name';
+      if (!col && td.querySelector('input[data-song-row]')) { col = 'worship'; kind = 'song'; }
+      if (!col && d.gridCol === '5' && td.querySelector('.editable-cell')) { col = 'usher'; kind = 'tag'; }
+      if (!col && d.gridCol === '8' && td.querySelector('.editable-cell')) { col = 'shuttle'; kind = 'tag'; }
+      if (!col || !Object.hasOwn(SERVE_COLS, col)) return null;
+      const item = d.weekIdx !== undefined ? quarter().weeks[Number(d.weekIdx)] :
+        rosterSchedule().filter(x => !x.announcement)[Math.floor(Number(d.globalRow) / 6)]?.week;
+      if (!item || !item.id) return null;
+      return { q: currentQuarterKey, col, kind, weekId: item.id, row: d.rowIdx ?? String(Number(d.globalRow) % 6) };
+    }
+    function findServeCell(ref) {
+      if (!ref || ref.q !== currentQuarterKey) return null;
+      return [...document.querySelectorAll('#roster-tbody td')].find(td => {
+        const d = describeServeCell(td);
+        return d && d.col === ref.col && d.kind === ref.kind && d.weekId === ref.weekId && d.row === ref.row;
+      }) || null;
+    }
+    function showServeEditDialog(title, message, actionLabel, action) {
+      document.getElementById('serve-edit-prompt')?.remove();
+      const dialog = document.createElement('dialog');
+      dialog.id = 'serve-edit-prompt';
+      dialog.setAttribute('aria-labelledby', 'serve-edit-prompt-title');
+      dialog.style.cssText = 'position:fixed;inset:0;margin:auto;width:min(90vw,380px);max-width:380px;border:1px solid #C5DEC8;border-radius:18px;padding:22px;background:#fff;color:#1E3323;box-shadow:0 16px 50px #183a2440;z-index:100;';
+      dialog.innerHTML = '<style>#serve-edit-prompt::backdrop{background:rgba(18,35,24,.42)}</style><h2 id="serve-edit-prompt-title" class="text-xl font-black text-[#2C5E34] mb-3"></h2><p class="text-base leading-relaxed mb-5"></p><div class="flex gap-2"><button type="button" data-no class="flex-1 rounded-xl border border-[#C5DEC8] px-3 py-3 font-bold text-[#2C5E34]"></button><button type="button" data-yes class="flex-1 rounded-xl bg-[#3D7A47] px-3 py-3 text-white font-black"></button></div>';
+      dialog.querySelector('h2').textContent = title;
+      dialog.querySelector('p').textContent = message;
+      const no = dialog.querySelector('[data-no]'), yes = dialog.querySelector('[data-yes]');
+      no.textContent = action ? '繼續查看' : '知道了';
+      yes.textContent = actionLabel || '';
+      yes.hidden = !action;
+      const close = () => { dialog.close(); dialog.remove(); };
+      no.onclick = close;
+      yes.onclick = () => { close(); if (action) action(); };
+      dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
+      document.body.append(dialog);
+      dialog.showModal();
+    }
+    function focusRequestedServeCell(ref) {
+      if (!ref || ref.q !== currentQuarterKey || !canEditCol(ref.col)) return false;
+      const td = findServeCell(ref);
+      if (!td) return false;
+      const target = td.querySelector('[contenteditable="true"], input:not([readonly]), select:not([disabled])');
+      if (!target) return false;
+      const r = Number(td.dataset.globalRow), c = Number(td.dataset.gridCol ?? td.dataset.gridColStart);
+      if (Number.isFinite(r) && Number.isFinite(c)) {
+        extraRanges = [];
+        selectionRange = {startR:r,startC:c,endR:r,endC:c};
+        updateSelectionVisuals();
+      }
+      if (target.matches('.roster-name-editor')) startTouchEdit(td);
+      else { target.focus(); if (target.isContentEditable) { const range = document.createRange(); range.selectNodeContents(target); range.collapse(false); const sel = window.getSelection(); if (sel) { sel.removeAllRanges(); sel.addRange(range); } } }
+      return true;
+    }
+    function resumeServeCell() {
+      const ref = pendingServeCell;
+      if (!ref || !serveEmail() || !servePassOk() || !rosterLoaded) return;
+      pendingServeCell = null;
+      if (ref.q !== currentQuarterKey) return;
+      if (focusRequestedServeCell(ref)) return;
+      if (serveIsAdmin() && !adminEditing()) {
+        showServeEditDialog('目前為查看模式', '如需編輯這一季，請由右上角齒輪選單明確切換為「編輯」。');
+      } else {
+        showServeEditDialog('目前無法編輯', '此欄位或季度不在你的可編輯範圍，或尚未到開放時間。');
+      }
+    }
+    function requestServeCellEdit(td) {
+      const ref = describeServeCell(td);
+      if (!ref || !rosterLoaded || canEditCol(ref.col)) return;
+      if (serveEmail() && serveIsAdmin() && !adminEditing()) {
+        showServeEditDialog('目前為查看模式', '如需編輯這一季，請由右上角齒輪選單明確切換為「編輯」。');
+        return;
+      }
+      // Known users outside their assigned period/column remain read-only.
+      if (serveEmail() && !serveIsAdmin() && !leaderHere().includes(ref.col)) return;
+      if (servePassOk()) return;
+      if (!serveEmail() && typeof triggerAdminLogin !== 'function') return;
+      const signedIn = !!serveEmail();
+      showServeEditDialog('進入編輯模式？',
+        signedIn ? '目前為查看模式。進入編輯模式後，只能修改你有權限的欄位。' : '請先登入。系統將依照你的編輯時間及欄位權限開啟編輯。',
+        signedIn ? '開始編輯' : '登入後編輯', () => {
+          if (ref.q !== currentQuarterKey || !rosterLoaded || servePassOk()) return;
+          if (serveEmail() && (serveIsAdmin() ? !adminEditing() : !leaderHere().includes(ref.col))) return;
+          pendingServeCell = ref;
+          serveLoginEdit();
+          resumeServeCell();
+        });
+    }
+
     window.addEventListener('clc-admin-changed', syncAdminUiState);
     setInterval(syncAdminUiState, 600);
     window.addEventListener('DOMContentLoaded', () => {

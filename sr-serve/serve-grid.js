@@ -251,6 +251,7 @@
             selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
             updateSelectionVisuals();
             if (isEditableName) startTouchEdit(td);
+            else requestServeCellEdit(td);
           }
           return;
         }
@@ -265,6 +266,7 @@
         selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
         updateSelectionVisuals();
         if (isEditableName) startTouchEdit(td); // 點一下就編輯、跳鍵盤
+        else requestServeCellEdit(td);
       }, { passive: false });
 
       // Suppress native browser contextmenu on mobile long-press / desktop right-click and show custom menu
@@ -352,6 +354,11 @@
         isDraggingSelection = true;
         startDesktopDragAutoScroll();
         updateSelectionVisuals();
+      });
+
+      td.addEventListener('dblclick', (e) => {
+        if (e.shiftKey || e.ctrlKey || e.metaKey || isEditableName) return;
+        requestServeCellEdit(td);
       });
 
       td.addEventListener('mouseenter', (e) => {
