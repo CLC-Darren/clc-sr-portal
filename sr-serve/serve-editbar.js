@@ -8,6 +8,12 @@
   bar.id = 'serve-edit-bar';
   bar.hidden = true;
   bar.innerHTML = '<button type="button" data-a="undo">↶ 復原</button><button type="button" data-a="redo">↷ 重做</button><button type="button" data-a="done" class="is-done">完成</button>';
+  // Avoid Android's fixed-layer compositing/panning dependency. The bar is
+  // an independent absolute overlay, measured against the visible viewport.
+  bar.style.position = 'absolute';
+  bar.style.top = '0px';
+  bar.style.bottom = 'auto';
+  bar.style.transform = 'translateZ(0)';
   document.body.append(bar);
   let editor = null, startText = '';
   const roster = document.getElementById('roster-scroll');
@@ -24,15 +30,15 @@
   insetProbe.style.cssText = 'position:fixed;bottom:env(keyboard-inset-bottom,0px);left:0;width:0;height:env(keyboard-inset-height,0px);visibility:hidden;pointer-events:none;';
   document.body.append(probe,insetProbe);
   let savedMaxHeight = '', savedPadding = '';
-  let frame = 0, needsReveal = false, focusVersion = 0;
-  let geometryTimer = 0, lastGeometry = '';
+  let dockFrame = 0, revealFrame = 0, focusVersion = 0;
+  let lastGeometry = '', lastVisibleHeight = 0, blurSince = 0, lastRevealKey = '', closedHeight = 0;
   const debug = new URLSearchParams(location.search).get('kbdebug') === '1';
   let debugBox = null;
   if (debug) {
     debugBox = document.createElement('pre');
     debugBox.style.cssText = 'position:fixed;top:5px;left:5px;max-width:95vw;z-index:99999;background:#123321;color:#fff;font:11px/1.3 monospace;padding:7px;border-radius:6px;pointer-events:none;white-space:pre-wrap;';
     document.body.append(debugBox);
-    debugBox.textContent = 'Keyboard docking v7 · tap an editable cell';
+    debugBox.textContent = 'Keyboard docking v8 · tap an editable cell';
   }
 
   const isCellEditor = el => el && el.isContentEditable && el.closest && el.closest('#roster-tbody, #mobile-cards-list, #desktop-table-section');
@@ -53,110 +59,167 @@
     if (insetHeight > 0) bottom = Math.min(bottom,fixed-insetHeight);
     return {fixed,visual,layout,viewTop,viewHeight,rectTop,rectHeight,insetHeight,bottom,offset:Math.max(0,fixed-bottom)};
   }
-  function watchGeometry() {
-    if (bar.hidden || !editor || !editor.isConnected) { hide(); return; }
-    const g = geometry();
-    const key = [g.fixed,g.visual,g.layout,g.viewTop,g.viewHeight,g.rectTop,g.insetHeight,g.bottom].map(n=>Math.round(n)).join(':');
-    if (key !== lastGeometry || Math.abs(bar.getBoundingClientRect().bottom-g.bottom)>2) {
-      const changed = key !== lastGeometry;
-      lastGeometry = key;
-      schedule(changed);
+  // The keyboard and the editor have independent layout responsibilities:
+  // docking never calls scrollBy or modifies the table's dimensions.
+  function dock(g) {
+    if (bar.hidden) return;
+    const target = Math.max(g.viewTop, g.bottom - bar.offsetHeight);
+    const actual = bar.getBoundingClientRect().top;
+    const delta = target - actual;
+    if (Math.abs(delta) > 0.5) {
+      bar.style.top = ((parseFloat(bar.style.top) || 0) + delta) + 'px';
     }
-    if (debugBox) debugBox.textContent = 'Keyboard docking v7\nmode: native visual resize\nfixed: '+Math.round(g.fixed)+' visual: '+Math.round(g.visual)+' layout: '+Math.round(g.layout)+'\nvisual height: '+Math.round(g.viewHeight)+' offsetTop: '+Math.round(g.viewTop)+'\nkeyboard top: '+Math.round(g.rectTop)+' height: '+Math.round(g.rectHeight)+'\nCSS inset: '+Math.round(g.insetHeight)+' bottom: '+Math.round(g.bottom)+' offset: '+Math.round(g.offset)+'\nbar bottom: '+Math.round(bar.getBoundingClientRect().bottom);
+    // Measure once more after browser scroll anchoring/layout changes.
+    const remaining = g.bottom - bar.getBoundingClientRect().bottom;
+    if (Math.abs(remaining) > 1 && g.bottom - bar.offsetHeight >= g.viewTop)
+      bar.style.top = ((parseFloat(bar.style.top) || 0) + remaining) + 'px';
   }
-  function place(reveal) {
+
+  function keyboardIsVisible(g) {
+    return g.rectHeight > 60 || g.insetHeight > 60 ||
+      (closedHeight > 0 && closedHeight - g.viewHeight > 60) ||
+      g.fixed - g.bottom > 60;
+  }
+
+  // Run continuously only during a real editing session. Even when the
+  // browser doesn't emit scroll events for a top-half cell, keep docking.
+  function trackDock() {
+    dockFrame = 0;
+    if (bar.hidden || !editor) return;
+    const g = geometry();
+    const active = document.activeElement;
+    if (!editor.isConnected || !editor.isContentEditable) { hide(); return; }
+    if (isCellEditor(active) && active !== editor) { show(active); return; }
+    const keyboard = keyboardIsVisible(g);
+    if (active === editor || editor.contains(active)) blurSince = 0;
+    else if (!blurSince) blurSince = Date.now();
+    // Brief Android IME focus transitions should not hide a visible bar.
+    // Explicit exits and permission loss still end the session immediately.
+    if (blurSince && Date.now() - blurSince > (keyboard ? 750 : 350)) { hide(); return; }
+
+    dock(g);
+    const key = [g.bottom,g.viewTop,g.viewHeight,g.fixed,g.rectTop,g.insetHeight].map(n=>Math.round(n)).join(':');
+    if (key !== lastGeometry) {
+      lastGeometry = key;
+      if (keyboard || Math.abs(lastVisibleHeight-g.viewHeight)>1) requestReveal();
+      lastVisibleHeight = g.viewHeight;
+    }
+    if (debugBox) {
+      debugBox.style.top = (g.viewTop + 5) + 'px';
+      debugBox.textContent = 'Keyboard docking v8\nfocus: '+(active===editor?'editor':active?.tagName||'-')+' keyboard: '+keyboard+'\nfixed: '+Math.round(g.fixed)+' visual: '+Math.round(g.visual)+' layout: '+Math.round(g.layout)+'\nvisual height: '+Math.round(g.viewHeight)+' offsetTop: '+Math.round(g.viewTop)+'\nkeyboard top: '+Math.round(g.rectTop)+' height: '+Math.round(g.rectHeight)+' inset: '+Math.round(g.insetHeight)+'\nbar bottom: '+Math.round(bar.getBoundingClientRect().bottom)+' target: '+Math.round(g.bottom);
+    }
+    dockFrame = requestAnimationFrame(trackDock);
+  }
+
+  function requestDock() {
+    if (!bar.hidden && !dockFrame) dockFrame = requestAnimationFrame(trackDock);
+  }
+
+  // This second, independent step only adjusts the table for a keyboard
+  // that actually covers usable space; scroll a cell only when it is hidden.
+  function revealEditor() {
+    revealFrame = 0;
     if (bar.hidden || !editor || !editor.isConnected) return;
-    const g = geometry(), bottom = g.bottom;
-    // Position by visible viewport coordinates, not by editor location.
-    // Correct the actual measured bar edge for Chromium fixed-layer quirks.
-    bar.style.bottom = 'auto';
-    const targetTop = Math.max(g.viewTop, bottom - bar.offsetHeight);
-    bar.style.top = targetTop + 'px';
-    const error = bottom - bar.getBoundingClientRect().bottom;
-    if (Math.abs(error) > 1) bar.style.top = (targetTop + error) + 'px';
+    const g = geometry();
+    dock(g);
     const barTop = bar.getBoundingClientRect().top;
-    const viewTop = vv ? vv.offsetTop : 0;
-    const covered = Math.max(0, window.innerHeight - bottom);
+    const keyboard = keyboardIsVisible(g);
+    const covered = Math.max(0, window.innerHeight - g.bottom);
     const padding = Math.ceil(covered + bar.offsetHeight + 8) + 'px';
     if (document.body.style.paddingBottom !== padding) document.body.style.paddingBottom = padding;
-
+    if (!keyboard) { if (roster) roster.style.maxHeight = savedMaxHeight; return; }
     if (roster && roster.contains(editor)) {
       const header = roster.querySelector('thead');
       const headerHeight = header ? header.getBoundingClientRect().height : 0;
       const cellHeight = Math.min(90, Math.max(36, editor.getBoundingClientRect().height));
       const minHeight = headerHeight + cellHeight + 12;
       let rect = roster.getBoundingClientRect();
-      if (reveal && barTop - rect.top < minHeight && rect.top > viewTop) {
-        window.scrollBy(0, Math.min(rect.top - viewTop, minHeight - (barTop - rect.top) + 6));
-        rect = roster.getBoundingClientRect();
-      }
-      const maxHeight = Math.max(minHeight, barTop - rect.top - 4) + 'px';
-      if (roster.style.maxHeight !== maxHeight) roster.style.maxHeight = maxHeight;
-      if (reveal) {
-        rect = roster.getBoundingClientRect();
-        const cell = editor.getBoundingClientRect();
-        const headerBottom = header ? header.getBoundingClientRect().bottom : rect.top;
-        const upper = Math.max(viewTop, rect.top, headerBottom) + 4;
-        const lower = Math.min(barTop, rect.bottom) - 6;
-        if (cell.bottom > lower) roster.scrollTop += cell.bottom - lower;
-        else if (cell.top < upper) roster.scrollTop -= upper - cell.top;
-      }
-    } else if (reveal) {
       const cell = editor.getBoundingClientRect();
-      if (cell.bottom > barTop - 8) window.scrollBy(0, cell.bottom - barTop + 8);
-      else if (cell.top < viewTop + 8) window.scrollBy(0, cell.top - viewTop - 8);
+      const headerBottom = header ? header.getBoundingClientRect().bottom : rect.top;
+      const upper = Math.max(g.viewTop, rect.top, headerBottom) + 4;
+      const lower = Math.min(barTop, rect.bottom) - 6;
+      const maxHeight = Math.max(minHeight, barTop - rect.top - 4) + 'px';
+      const key = [Math.round(barTop),Math.round(rect.top),maxHeight].join(':');
+      // An upper cell that is already visible must not trigger a viewport pan.
+      if (key !== lastRevealKey) {
+        lastRevealKey = key;
+        if (roster.style.maxHeight !== maxHeight) roster.style.maxHeight = maxHeight;
+      }
+      if (cell.bottom > lower || cell.top < upper) {
+        if (barTop - rect.top < minHeight && rect.top > g.viewTop) {
+          window.scrollBy(0, Math.min(rect.top-g.viewTop,minHeight-(barTop-rect.top)+6));
+        }
+        rect = roster.getBoundingClientRect();
+        const now = editor.getBoundingClientRect();
+        const top = Math.max(g.viewTop,rect.top,header?.getBoundingClientRect().bottom||rect.top)+4;
+        const bottom = Math.min(bar.getBoundingClientRect().top,rect.bottom)-6;
+        if (now.bottom > bottom) roster.scrollTop += now.bottom-bottom;
+        else if (now.top < top) roster.scrollTop -= top-now.top;
+      }
+    } else {
+      const cell = editor.getBoundingClientRect();
+      if (cell.bottom > barTop-8) window.scrollBy(0,cell.bottom-barTop+8);
+      else if (cell.top < g.viewTop+8) window.scrollBy(0,cell.top-g.viewTop-8);
     }
+    // The continuous dock loop repositions the bar after any table/page scroll.
   }
 
-  function schedule(reveal = false) {
-    needsReveal = needsReveal || reveal;
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      const move = needsReveal;
-      needsReveal = false;
-      place(move);
-    });
+  function requestReveal() {
+    if (!bar.hidden && !revealFrame) revealFrame = requestAnimationFrame(revealEditor);
   }
+
+  function recordClosedHeight() {
+    if (bar.hidden && !isCellEditor(document.activeElement)) closedHeight = geometry().viewHeight;
+  }
+  recordClosedHeight();
+
   function show(el) {
-    if (editor === el && !bar.hidden) { schedule(true); return; }
+    if (editor === el && !bar.hidden) { blurSince = 0; requestDock(); return; }
     if (bar.hidden) {
       savedMaxHeight = roster ? roster.style.maxHeight : '';
       savedPadding = document.body.style.paddingBottom;
-      lastGeometry = '';
-      clearInterval(geometryTimer);
-      geometryTimer = setInterval(watchGeometry, 120);
+      lastGeometry = ''; lastVisibleHeight = 0; lastRevealKey = '';
+      if (!closedHeight) closedHeight = geometry().viewHeight;
     }
-    editor = el; startText = el.innerText;
+    editor = el; startText = el.innerText; blurSince = 0;
     bar.hidden = false;
     const version = ++focusVersion;
-    schedule(true);
-    // Some Android keyboards report their geometry after the opening animation.
-    [0, 80, 180, 350, 500, 850, 1200].forEach(ms => setTimeout(() => {
-      if (version === focusVersion && editor === el) schedule(true);
-    }, ms));
+    dock(geometry());
+    requestDock(); requestReveal();
+    [80,250,500,850,1200].forEach(ms => setTimeout(() => {
+      if (version === focusVersion && editor === el) { requestDock(); requestReveal(); }
+    },ms));
   }
   function hide() {
     if (bar.hidden) return;
     editor = null; bar.hidden = true; ++focusVersion;
-    clearInterval(geometryTimer); geometryTimer = 0; lastGeometry = '';
+    cancelAnimationFrame(dockFrame); cancelAnimationFrame(revealFrame);
+    dockFrame = 0; revealFrame = 0; blurSince = 0; lastGeometry = '';
     if (roster) roster.style.maxHeight = savedMaxHeight;
     document.body.style.paddingBottom = savedPadding;
-    if (debugBox) debugBox.textContent = 'Keyboard docking v7 · tap an editable cell';
+    if (debugBox) debugBox.textContent = 'Keyboard docking v8 · editing ended';
   }
 
   document.addEventListener('focusin', e => { if (isCellEditor(e.target)) show(e.target); });
-  document.addEventListener('focusout', () => setTimeout(() => {
-    if (!isCellEditor(document.activeElement)) hide();
-  }, 0));
-  window.addEventListener('resize', () => schedule(true));
-  window.addEventListener('scroll', () => schedule(), { passive: true });
-  window.addEventListener('orientationchange', () => schedule(true));
-  if (vv) {
-    vv.addEventListener('resize', () => schedule(true));
-    vv.addEventListener('scroll', () => schedule(true));
+  document.addEventListener('focusout', () => { if (!bar.hidden) requestDock(); });
+  document.addEventListener('pointerdown', e => {
+    if (bar.hidden) { recordClosedHeight(); return; }
+    if (bar.contains(e.target) || editor?.contains(e.target) || isCellEditor(e.target)) return;
+    // End only on a genuine outside interaction, not an IME focusout.
+    if (!e.target.closest?.('#roster-tbody, #mobile-cards-list, #cell-context-menu')) hide();
+  }, true);
+  function viewportChanged() {
+    if (bar.hidden) recordClosedHeight();
+    else { requestDock(); requestReveal(); }
   }
-  if (vk) vk.addEventListener('geometrychange', () => { watchGeometry(); schedule(true); });
+  window.addEventListener('resize', viewportChanged);
+  window.addEventListener('scroll', requestDock, {passive:true});
+  window.addEventListener('orientationchange', viewportChanged);
+  if (vv) {
+    vv.addEventListener('resize', viewportChanged);
+    vv.addEventListener('scroll', requestDock);
+  }
+  if (vk) vk.addEventListener('geometrychange', viewportChanged);
 
   // 按鈕不能搶走焦點（不然鍵盤會收起來）
   bar.addEventListener('mousedown', e => e.preventDefault());
