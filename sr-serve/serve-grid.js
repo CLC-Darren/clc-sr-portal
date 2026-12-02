@@ -331,11 +331,10 @@
         const fromTouch = gridTouchCell === td ||
           (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) ||
           (consumedTouchCell === td && Date.now() <= consumedTouchUntil);
-        // Native text mode and the grid menu are mutually exclusive.
-        // Desktop right-click remains a grid action unless text is selected.
+        // Like Sheets: right-click a selected cell for grid actions; after
+        // entering its text editor, use the system menu even without a selection.
         const native = nativeCellGesture(td) ||
-          (fromTouch ? (gridTouchCell === td ? gridTouchNative : isEditingCell(td)) :
-            (isEditingCell(td) && hasNativeSelection()));
+          (fromTouch && gridTouchCell === td ? gridTouchNative : isEditingCell(td));
         if (native && !(consumedTouchCell === td && Date.now() <= consumedTouchUntil)) {
           clearLongPressTimer(); longPressTriggered = false; isTouchExtendingRange = false;
           closeCellContextMenu(); e.stopPropagation(); return;
