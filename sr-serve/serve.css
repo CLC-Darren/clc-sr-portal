@@ -705,3 +705,19 @@
 .serve-ann-date-tools { display:flex; align-items:center; justify-content:space-between; gap:4px; }
 .serve-ann-remove { font-size:11px; font-weight:800; padding:3px 6px; border:1px solid #D7B6B6; border-radius:6px; color:#A33B3B; background:#FFFFFFC9; white-space:nowrap; }
 .serve-ann-remove:hover { background:#FCE8E8; }
+
+/* In grid mode suppress native selection/callout until the user explicitly
+   selects text or actually starts editing. Keep a touch gesture in grid mode
+   even if the browser moves focus before the long-press timer fires. */
+#roster-tbody td:not(.gs-native-text):not(:focus-within),
+#roster-tbody td:not(.gs-native-text):not(:focus-within) * {
+  -webkit-user-select:none!important; user-select:none!important;
+  -webkit-touch-callout:none!important;
+}
+#roster-tbody td.gs-grid-touch, #roster-tbody td.gs-grid-touch * {
+  -webkit-user-select:none!important; user-select:none!important;
+  -webkit-touch-callout:none!important;
+}
+#roster-tbody td.gs-native-text, #roster-tbody td.gs-native-text * {
+  -webkit-touch-callout:default!important; -webkit-user-select:text!important; user-select:text!important;
+}

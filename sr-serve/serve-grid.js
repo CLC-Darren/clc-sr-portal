@@ -25,7 +25,7 @@
       endNativeTextMode(true);
       clearLongPressTimer();
       isTouchExtendingRange = false; longPressTriggered = false; isTouchInteraction = false;
-      consumedTouchCell = null; consumedTouchUntil = 0; gridTouchCell = null;
+      consumedTouchCell = null; consumedTouchUntil = 0; clearGridTouchCell();
       isDraggingSelection = false; stopDesktopDragAutoScroll();
       const viewport = document.getElementById('roster-scroll');
       if (viewport) viewport.style.touchAction = '';
@@ -163,7 +163,11 @@
     // 手機（Henry 2026-12-01）：點一下（手指放開、沒移動）就選格＋進入編輯跳鍵盤；手指有移動＝捲動；長按＝複製／貼上／清除選單。
     // 正在編輯的格子：點、長按都交給瀏覽器（放游標、系統選單），不跳我們的選單。
     const LONG_PRESS_MS = 600, TAP_SLOP_PX = 10;
-    let gridTouchCell = null, gridTouchStartedAt = 0;
+    let gridTouchCell = null, gridTouchStartedAt = 0, gridTouchNative = false;
+    function clearGridTouchCell() {
+      gridTouchCell?.classList.remove('gs-grid-touch');
+      gridTouchCell = null; gridTouchNative = false;
+    }
     let consumedTouchCell = null, consumedTouchUntil = 0;
     function consumeGridLongPress(td) {
       longPressTriggered = true;
@@ -189,15 +193,25 @@
       range.selectNodeContents(target); range.collapse(false);
       if (sel) { sel.removeAllRanges(); sel.addRange(range); }
     }
-    const isEditingCell = td => { const a = document.activeElement; return !!(a && td.contains(a) && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))); };
+    const isEditingCell = td => { const a = document.activeElement; return !!(a && td.contains(a) && (a.isContentEditable || (/^(INPUT|TEXTAREA)$/.test(a.tagName) && !a.readOnly && !a.disabled))); };
     function attachGridCellEvents(td, globalRow, gridCol, isEditableName) {
       td.addEventListener('touchstart', (e) => {
         isTouchInteraction = true;
+        clearGridTouchCell();
         gridTouchCell = td;
+        // Decide once at touchstart. A browser may focus an editor during a
+        // long press, but that must not switch the same gesture to native mode.
+        gridTouchNative = nativeCellGesture(td) || isEditingCell(td);
         gridTouchStartedAt = Date.now();
         consumedTouchCell = null;
         consumedTouchUntil = 0;
-        if (nativeCellGesture(td) || isEditingCell(td)) { longPressTriggered = false; clearLongPressTimer(); isTouchExtendingRange = false; touchMovedSignificantly = true; isTouchInteraction = false; const viewport = document.getElementById('roster-scroll'); if (viewport) viewport.style.touchAction = ''; return; }
+        if (gridTouchNative) {
+          closeCellContextMenu(); longPressTriggered = false; clearLongPressTimer();
+          isTouchExtendingRange = false; touchMovedSignificantly = true; isTouchInteraction = false;
+          const viewport = document.getElementById('roster-scroll'); if (viewport) viewport.style.touchAction = '';
+          return;
+        }
+        td.classList.add('gs-grid-touch');
         longPressTriggered = false;
         clearLongPressTimer();
         if (!e.touches || e.touches.length !== 1) return;
@@ -209,7 +223,7 @@
         // Mobile long-press (600ms): select the cell and open the menu.
         longPressTimer = setTimeout(() => {
           longPressTimer = null;
-          if (touchMovedSignificantly) return;
+          if (touchMovedSignificantly || gridTouchCell !== td || gridTouchNative) return;
           consumeGridLongPress(td);
           isTouchExtendingRange = false;
           const viewport = document.getElementById('roster-scroll');
@@ -241,7 +255,7 @@
       }, { passive: true });
 
       td.addEventListener('touchmove', (e) => {
-        if (nativeCellGesture(td) || isEditingCell(td)) return;
+        if (gridTouchNative || nativeCellGesture(td)) return;
         if (!e.touches || e.touches.length !== 1) return;
         const touch = e.touches[0];
         if (Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY) > TAP_SLOP_PX) {
@@ -256,8 +270,9 @@
 
       td.addEventListener('touchend', (e) => {
         clearLongPressTimer();
-        gridTouchCell = null;
-        if (nativeCellGesture(td) || (isEditingCell(td) && !longPressTriggered)) return; // 原生選字／編輯
+        const wasNative = gridTouchCell === td && gridTouchNative;
+        clearGridTouchCell();
+        if (wasNative || nativeCellGesture(td)) { closeCellContextMenu(); return; }
         const viewport = document.getElementById('roster-scroll');
         if (viewport) viewport.style.touchAction = '';
 
@@ -316,8 +331,15 @@
         const fromTouch = gridTouchCell === td ||
           (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) ||
           (consumedTouchCell === td && Date.now() <= consumedTouchUntil);
-        // Text selection inside an active editor belongs to the browser.
-        if (nativeCellGesture(td) || isEditingCell(td)) { e.stopPropagation(); return; }
+        // Native text mode and the grid menu are mutually exclusive.
+        // Desktop right-click remains a grid action unless text is selected.
+        const native = nativeCellGesture(td) ||
+          (fromTouch ? (gridTouchCell === td ? gridTouchNative : isEditingCell(td)) :
+            (isEditingCell(td) && hasNativeSelection()));
+        if (native && !(consumedTouchCell === td && Date.now() <= consumedTouchUntil)) {
+          clearLongPressTimer(); longPressTriggered = false; isTouchExtendingRange = false;
+          closeCellContextMenu(); e.stopPropagation(); return;
+        }
         e.preventDefault();
         e.stopPropagation();
         if (fromTouch) {
@@ -423,7 +445,7 @@
 
     document.addEventListener('touchcancel', () => {
       if (longPressTriggered && gridTouchCell) consumeGridLongPress(gridTouchCell);
-      gridTouchCell = null;
+      clearGridTouchCell();
       clearLongPressTimer();
       isTouchExtendingRange = false;
       longPressTriggered = false;
@@ -706,7 +728,7 @@
     const cellContextMenu = document.getElementById('cell-context-menu');
 
     function openCellContextMenu(x, y, td) {
-      if (!cellContextMenu) return;
+      if (!cellContextMenu || (td && nativeCellGesture(td))) return;
       menuTextCell = td || null;
       const textBtn = document.getElementById('cell-ctx-text');
       if (textBtn) textBtn.disabled = !td || !(td.querySelector('input')?.value || td.innerText || '').trim() || !!td.querySelector('select');
