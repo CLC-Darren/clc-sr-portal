@@ -34,11 +34,20 @@
   let lastGeometry = '', lastVisibleHeight = 0, blurSince = 0, lastRevealKey = '', closedHeight = 0;
   const debug = new URLSearchParams(location.search).get('kbdebug') === '1';
   let debugBox = null;
+  let debugHistory = [], debugLast = '', debugReason = 'idle';
+  const debugMode = matchMedia('(display-mode: standalone)').matches ? 'PWA' : 'browser';
+  function debugLog(message) {
+    if (!debugBox) return;
+    const entry = Math.round(performance.now())+' '+message;
+    debugHistory.push(entry); if (debugHistory.length > 8) debugHistory.shift();
+    debugBox.textContent = 'KB v9 / '+debugMode+' / '+debugReason+'\n'+debugHistory.join('\n');
+    debugBox.style.top = (window.scrollY+(vv?.offsetTop || 0)+5)+'px';
+  }
   if (debug) {
     debugBox = document.createElement('pre');
-    debugBox.style.cssText = 'position:fixed;top:5px;left:5px;max-width:95vw;z-index:99999;background:#123321;color:#fff;font:11px/1.3 monospace;padding:7px;border-radius:6px;pointer-events:none;white-space:pre-wrap;';
+    debugBox.style.cssText = 'position:absolute;top:5px;left:5px;max-width:95vw;z-index:2147483647;background:#123321;color:#fff;font:11px/1.3 monospace;padding:7px;border-radius:6px;pointer-events:none;white-space:pre-wrap;';
     document.body.append(debugBox);
-    debugBox.textContent = 'Keyboard docking v8 · tap an editable cell';
+    debugLog('ready; tap cell');
   }
 
   const isCellEditor = el => el && el.isContentEditable && el.closest && el.closest('#roster-tbody, #mobile-cards-list, #desktop-table-section');
@@ -88,14 +97,14 @@
     if (bar.hidden || !editor) return;
     const g = geometry();
     const active = document.activeElement;
-    if (!editor.isConnected || !editor.isContentEditable) { hide(); return; }
+    if (!editor.isConnected || !editor.isContentEditable) { hide('editor removed/disabled'); return; }
     if (isCellEditor(active) && active !== editor) { show(active); return; }
     const keyboard = keyboardIsVisible(g);
     if (active === editor || editor.contains(active)) blurSince = 0;
     else if (!blurSince) blurSince = Date.now();
     // Brief Android IME focus transitions should not hide a visible bar.
     // Explicit exits and permission loss still end the session immediately.
-    if (blurSince && Date.now() - blurSince > (keyboard ? 750 : 350)) { hide(); return; }
+    if (blurSince && Date.now() - blurSince > (keyboard ? 750 : 350)) { hide('focus timeout: '+(active?.tagName || '-')); return; }
 
     dock(g);
     const key = [g.bottom,g.viewTop,g.viewHeight,g.fixed,g.rectTop,g.insetHeight].map(n=>Math.round(n)).join(':');
@@ -105,8 +114,8 @@
       lastVisibleHeight = g.viewHeight;
     }
     if (debugBox) {
-      debugBox.style.top = (g.viewTop + 5) + 'px';
-      debugBox.textContent = 'Keyboard docking v8\nfocus: '+(active===editor?'editor':active?.tagName||'-')+' keyboard: '+keyboard+'\nfixed: '+Math.round(g.fixed)+' visual: '+Math.round(g.visual)+' layout: '+Math.round(g.layout)+'\nvisual height: '+Math.round(g.viewHeight)+' offsetTop: '+Math.round(g.viewTop)+'\nkeyboard top: '+Math.round(g.rectTop)+' height: '+Math.round(g.rectHeight)+' inset: '+Math.round(g.insetHeight)+'\nbar bottom: '+Math.round(bar.getBoundingClientRect().bottom)+' target: '+Math.round(g.bottom);
+      const sample = 'focus='+ (active===editor?'editor':active?.tagName||'-')+' kb='+keyboard+' hidden='+bar.hidden+'\nF/L/I='+[g.fixed,g.layout,window.innerHeight].map(Math.round).join('/')+' VV='+[g.viewHeight,g.viewTop].map(Math.round).join('/')+'\nVK='+[g.rectTop,g.rectHeight,g.insetHeight].map(Math.round).join('/')+' B/T='+[bar.getBoundingClientRect().bottom,g.bottom].map(Math.round).join('/')+'\nscroll='+Math.round(window.scrollY)+' barH='+bar.offsetHeight+' closed='+Math.round(closedHeight);
+      if (sample !== debugLast) { debugLast = sample; debugLog(sample); }
     }
     dockFrame = requestAnimationFrame(trackDock);
   }
@@ -182,6 +191,7 @@
       if (!closedHeight) closedHeight = geometry().viewHeight;
     }
     editor = el; startText = el.innerText; blurSince = 0;
+    debugReason = 'editing'; debugLast = ''; debugLog('focusin');
     bar.hidden = false;
     const version = ++focusVersion;
     dock(geometry());
@@ -190,23 +200,23 @@
       if (version === focusVersion && editor === el) { requestDock(); requestReveal(); }
     },ms));
   }
-  function hide() {
+  function hide(reason = 'explicit') {
     if (bar.hidden) return;
     editor = null; bar.hidden = true; ++focusVersion;
     cancelAnimationFrame(dockFrame); cancelAnimationFrame(revealFrame);
     dockFrame = 0; revealFrame = 0; blurSince = 0; lastGeometry = '';
     if (roster) roster.style.maxHeight = savedMaxHeight;
     document.body.style.paddingBottom = savedPadding;
-    if (debugBox) debugBox.textContent = 'Keyboard docking v8 · editing ended';
+    debugReason = reason; debugLog('HIDE: '+reason);
   }
 
   document.addEventListener('focusin', e => { if (isCellEditor(e.target)) show(e.target); });
-  document.addEventListener('focusout', () => { if (!bar.hidden) requestDock(); });
+  document.addEventListener('focusout', () => { if (!bar.hidden) { debugLog('focusout'); requestDock(); } });
   document.addEventListener('pointerdown', e => {
     if (bar.hidden) { recordClosedHeight(); return; }
     if (bar.contains(e.target) || editor?.contains(e.target) || isCellEditor(e.target)) return;
     // End only on a genuine outside interaction, not an IME focusout.
-    if (!e.target.closest?.('#roster-tbody, #mobile-cards-list, #cell-context-menu')) hide();
+    if (!e.target.closest?.('#roster-tbody, #mobile-cards-list, #cell-context-menu')) hide('outside pointer');
   }, true);
   function viewportChanged() {
     if (bar.hidden) recordClosedHeight();
@@ -232,7 +242,7 @@
     if (Date.now() - lastAct < 300) return; // touchend + click 只算一次
     lastAct = Date.now();
     const el = editor;
-    if (a === 'done') { if (el) el.blur(); hide(); return; }
+    if (a === 'done') { if (el) el.blur(); hide('done'); return; }
     const typed = el && el.innerText !== startText;
     if (typed) { document.execCommand(a); return; }
     if (el) el.blur();
