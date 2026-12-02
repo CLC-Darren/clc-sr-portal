@@ -31,6 +31,8 @@
     }
     window.addEventListener('resize',resizeRosterViewport);
     let lastKnownEditState;
+    let serveResolvedAuthEmail = null;
+    function serveRoleReady() { return serveResolvedAuthEmail !== null && serveResolvedAuthEmail === serveEmail(); }
     // 按「編輯」登入成功後，手機卡片自動切到表格（可編輯）
     let serveLoginPending = false;
     let pendingServeCell = null;
@@ -51,7 +53,7 @@
       }, { capture: true, passive: true }));
     })();
     function afterServeLogin() {
-      if (!serveLoginPending || !serveEmail()) return;
+      if (!serveLoginPending || !serveEmail() || !serveRoleReady()) return;
       serveLoginPending = false;
       servePassGrant();
       const b = document.querySelector('#roster-view-switch [data-roster-view="table"]');
@@ -60,7 +62,7 @@
     function syncAdminUiState() {
       afterServeLogin();
       const pass = servePassOk();
-      const state = `${serveEmail()}:${serveIsAdmin()}:${rosterLoaded}:${leaderCols().join(',')}:${currentQuarterKey}:${adminEditing()}:${pass}`;
+      const state = `${serveRoleReady()}:${serveEmail()}:${serveIsAdmin()}:${rosterLoaded}:${leaderCols().join(',')}:${currentQuarterKey}:${adminEditing()}:${pass}`;
       if (state === lastKnownEditState) { resumeServeCell(); return; }
       if (!pass && servePassTime() && serveEmail()) { servePassRevoke(); showToast('30 分鐘沒有動作，已自動結束編輯'); }
       lastKnownEditState = state;
@@ -204,7 +206,7 @@
         });
     }
 
-    window.addEventListener('clc-admin-changed', syncAdminUiState);
+    window.addEventListener('clc-admin-changed', () => { serveResolvedAuthEmail = serveEmail(); syncAdminUiState(); });
     setInterval(syncAdminUiState, 600);
     window.addEventListener('DOMContentLoaded', () => {
       restoreRosterDraft();

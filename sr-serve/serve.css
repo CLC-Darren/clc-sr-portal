@@ -549,25 +549,18 @@
     #roster-scroll {
       max-height:max(180px, calc(100dvh - var(--roster-top, 150px) - 12px));
       overflow:auto;border:1px solid #c5dec8;border-radius:9px;
-      scrollbar-width:thin;scrollbar-color:transparent transparent;
+      scrollbar-width:none !important;scrollbar-color:transparent transparent !important;scrollbar-gutter:auto !important;
     }
-    /* Overlay-style thin scrollbars; keep the existing scroll container. */
-    @media (hover:hover) and (pointer:fine) {
-      #roster-scroll { scrollbar-width:thin !important; scrollbar-color:transparent transparent !important; }
-      #roster-scroll:hover,#roster-scroll:focus-within { scrollbar-color:#9BB69E transparent !important; }
-      @supports selector(::-webkit-scrollbar) {
-        #roster-scroll,#roster-scroll:hover,#roster-scroll:focus-within { scrollbar-width:auto !important; scrollbar-color:auto !important; }
-        #roster-scroll::-webkit-scrollbar { width:4px !important; height:4px !important; background:transparent !important; }
-        #roster-scroll::-webkit-scrollbar-track,#roster-scroll::-webkit-scrollbar-corner { background:transparent !important; }
-        #roster-scroll::-webkit-scrollbar-thumb { background:transparent !important; border:0 !important; border-radius:9999px !important; }
-        #roster-scroll:hover::-webkit-scrollbar-thumb,#roster-scroll:focus-within::-webkit-scrollbar-thumb { background:#9BB69E !important; }
-        #roster-scroll::-webkit-scrollbar-thumb:hover,#roster-scroll::-webkit-scrollbar-thumb:active { background:#6F9876 !important; }
-      }
-    }
-    @media (hover:none), (pointer:coarse), (display-mode:standalone) {
-      #roster-scroll,#roster-scroll:hover,#roster-scroll:focus-within { scrollbar-width:none !important; scrollbar-color:transparent transparent !important; }
-      #roster-scroll::-webkit-scrollbar { display:none !important; width:0 !important; height:0 !important; }
-    }
+    #roster-scroll::-webkit-scrollbar { display:none !important; width:0 !important; height:0 !important; }
+    .serve-overlay-scrollbar { position:fixed; z-index:42; pointer-events:none; opacity:0; transition:opacity .18s ease; background:transparent; }
+    .serve-overlay-scrollbar.is-visible { opacity:1; }
+    .serve-overlay-scrollbar-thumb { position:absolute; background:#9BB69E; border-radius:999px; pointer-events:none; touch-action:none; cursor:default; }
+    .serve-overlay-scrollbar.is-visible .serve-overlay-scrollbar-thumb { pointer-events:auto; }
+    .serve-overlay-scrollbar-thumb:hover,.serve-overlay-scrollbar.is-dragging .serve-overlay-scrollbar-thumb { background:#6F9876; }
+    .serve-overlay-scrollbar[data-axis="y"] .serve-overlay-scrollbar-thumb { right:1px; width:4px; }
+    .serve-overlay-scrollbar[data-axis="x"] .serve-overlay-scrollbar-thumb { bottom:1px; height:4px; }
+    .serve-overlay-scrollbar-thumb::before { content:""; position:absolute; inset:-3px; }
+    @media print { .serve-overlay-scrollbar { display:none!important; } }
     #roster-scroll:focus-visible { outline:2px solid #3d7a47;outline-offset:2px }
     .roster-table th,.roster-table td { border-left:0 }
     .roster-announcement { background:#f8edda;color:#603d21;font-weight:750 }
@@ -706,9 +699,9 @@
 /* Compact admin mode segmented switch; no icon or redundant role label. */
 .serve-mode-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; border-top:1px solid #E3EDE4; font-size:12px; color:#6C8570; white-space:nowrap; }
 .serve-mode-toggle { position:relative; display:inline-flex; isolation:isolate; align-items:center; padding:2px; border:1px solid #C5DEC8; border-radius:999px; background:#EEF6EE; flex-shrink:0; }
-.serve-mode-toggle .serve-mode-thumb { position:absolute; inset:2px auto 2px 2px; width:calc((100% - 4px)/2); background:#3D7A47; border-radius:999px; z-index:-1; }
+.serve-mode-toggle .serve-mode-thumb { position:absolute; inset:2px auto 2px 2px; width:calc((100% - 4px)/2); background:#3D7A47; border-radius:999px; z-index:-1; transition:transform .22s cubic-bezier(.2,.8,.2,1); }
 .serve-mode-toggle.is-editing .serve-mode-thumb { transform:translateX(100%); }
-.serve-mode-toggle button { background:transparent; border:0; border-radius:999px; color:#2C5E34; font-size:12px; line-height:20px; padding:2px 9px; font-weight:800; white-space:nowrap; }
+.serve-mode-toggle button { background:transparent; border:0; border-radius:999px; color:#2C5E34; font-size:12px; line-height:20px; padding:2px 9px; font-weight:800; white-space:nowrap; flex:1 1 50%; transition:color .16s ease; }
 .serve-mode-toggle button[aria-pressed="true"] { color:#fff; }
 .serve-mode-toggle button:focus-visible { outline:2px solid #2C5E34; outline-offset:2px; }
 /* Adjacent quarter text navigation: desktop only. */
@@ -730,3 +723,8 @@
 }
 /* Separate the two right-hand lounge assignments without dividing the left reception column. */
 .roster-table tbody tr.roster-row > td.lounge-half-divider { border-top:1px dashed #C4D3C8 !important; }
+
+@media (prefers-reduced-motion:reduce) { .serve-mode-toggle .serve-mode-thumb,.serve-mode-toggle button,.serve-overlay-scrollbar { transition:none; } }
+.serve-ann-date-tools { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+.serve-ann-remove { font-size:11px; font-weight:800; padding:3px 6px; border:1px solid #D7B6B6; border-radius:6px; color:#A33B3B; background:#FFFFFFC9; white-space:nowrap; }
+.serve-ann-remove:hover { background:#FCE8E8; }

@@ -43,7 +43,8 @@
       dateSpan.contentEditable = String(canEdit);
       dateSpan.textContent = displayDate(item.date);
       const setDate = iso => {
-        if (!iso || iso === item.announcement.date) return renderDesktopTable();
+        if (!canManageRoster()) return;
+        if (!iso || iso === item.announcement.date) { dateSpan.textContent = displayDate(item.date); return; }
         updateCalendar(calendar().map(entry => entry === item.announcement ? { ...entry, date: iso } : entry));
       };
       if (canEdit) {
@@ -66,6 +67,7 @@
       editableLabel.textContent = annLabel(item.announcement);
       if (canEdit) {
         editableLabel.onblur = () => {
+          if (!canManageRoster()) return;
           const nextText = editableLabel.innerText.trim();
           if (!nextText) {
             updateCalendar(calendar().filter(entry => entry !== item.announcement));
@@ -78,35 +80,103 @@
       textSpan.append(editableLabel);
       wrap.append(textSpan);
       if (canEdit) {
+        const tools = document.createElement('div');
+        tools.className = 'serve-ann-date-tools';
+        date.append(tools); tools.append(dateSpan);
         const removeBtn = document.createElement('button');
         removeBtn.type = 'button';
-        removeBtn.textContent = item.announcement.type === 'special' ? '✕ 移除' : '↺ 恢復聚會';
-        removeBtn.className = 'text-xs font-black px-2 py-0.5 rounded bg-white/80 hover:bg-white border border-current/30 shrink-0';
-        removeBtn.onclick = () => {
-          updateCalendar(calendar().filter(entry => entry !== item.announcement));
-          showToast(item.announcement.type === 'special' ? '已移除特殊活動' : '已恢復該週聚會');
+        removeBtn.textContent = item.announcement.type === 'special' ? '刪除' : '操作 ▾';
+        removeBtn.className = 'serve-ann-remove';
+        removeBtn.title = item.announcement.type === 'special' ? '刪除特別活動' : '週次操作';
+        removeBtn.onpointerdown = e => e.preventDefault();
+        removeBtn.onclick = e => {
+          e.stopPropagation();
+          if (!canManageRoster()) return;
+          if (item.announcement.type === 'special') removeServeAnnouncement(item);
+          else openServeAnnouncementMenu(e,item);
         };
-        wrap.append(removeBtn);
+        tools.append(removeBtn);
       }
       label.append(wrap);
       return row;
+    }
+    function removeServeAnnouncement(item) {
+      if (!canManageRoster()) return;
+      const a = item.announcement;
+      const entries = calendar();
+      const index = entries.findIndex(entry => entry === a || (entry.date === a.date && entry.type === a.type && entry.label === a.label));
+      if (index < 0) { showToast('活動已變更，請重新選取'); return; }
+      if (!window.confirm('確定刪除「' + displayDate(a.date) + ' ' + annLabel(a) + '」？')) return;
+      if (!canManageRoster()) return;
+      updateCalendar(entries.filter((_,i) => i !== index));
+      showToast('已刪除特別活動');
+    }
+    function openServeAnnouncementMenu(e,item) {
+      if (!canManageRoster()) return;
+      document.getElementById('serve-ann-menu')?.remove();
+      const menu = document.createElement('div');
+      menu.id = 'serve-ann-menu';
+      menu.className = 'fixed z-50 bg-white border border-[#C5DEC8] rounded-xl shadow-lg p-1 text-sm font-bold min-w-[128px]';
+      const rect = e.currentTarget.getBoundingClientRect();
+      menu.innerHTML = '<button type="button" data-a="restore" class="block w-full text-left px-3 py-2 hover:bg-[#EEF6EE] rounded-lg">恢復聚會</button><button type="button" data-a="delete" class="block w-full text-left px-3 py-2 text-[#C53030] hover:bg-[#FDECEC] rounded-lg">刪除整週</button>';
+      document.body.append(menu);
+      menu.style.left = Math.max(8,Math.min(rect.left,innerWidth-menu.offsetWidth-8))+'px';
+      menu.style.top = Math.max(8,Math.min(rect.bottom+4,innerHeight-menu.offsetHeight-8))+'px';
+      const close = () => { menu.remove(); document.removeEventListener('click',outside,true); };
+      const outside = ev => { if (!menu.contains(ev.target)) close(); };
+      document.addEventListener('click',outside,true);
+      menu.onclick = ev => {
+        const action = ev.target.closest('[data-a]')?.dataset.a;
+        if (!action) return;
+        close();
+        if (!canManageRoster()) return;
+        if (action === 'delete') {
+          const idx = quarter().weeks.findIndex(w => w.id === item.week?.id);
+          if (idx >= 0) deleteServeWeek(idx);
+        } else {
+          const a = item.announcement;
+          updateCalendar(calendar().filter(entry => !(entry.date === a.date && entry.type === a.type)));
+          showToast('已恢復該週聚會');
+        }
+      };
     }
     function renderMobileAnnouncement(item) {
       const card = document.createElement('div');
       card.className = 'roster-announcement mobile-announcement '+item.announcement.type;
       card.textContent = displayDate(item.date)+'　'+(item.announcement.type === 'pause' ? '' : CALENDAR_LABELS[item.announcement.type]+'　')+annLabel(item.announcement);
+      if (canManageRoster()) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'serve-ann-remove';
+        btn.textContent = item.announcement.type === 'special' ? '刪除' : '操作 ▾';
+        btn.style.marginLeft = '8px';
+        btn.onclick = e => { e.stopPropagation(); if (!canManageRoster()) return; if (item.announcement.type === 'special') removeServeAnnouncement(item); else openServeAnnouncementMenu(e,item); };
+        card.append(btn);
+      }
       return card;
     }
 
     // 齒輪＝小選單：後台管理、編輯／查看（只給 Admin、Superuser）
+    let serveAdminMenuClose = null;
+    function closeServeAdminMenu() { if (serveAdminMenuClose) serveAdminMenuClose(); }
+    function refreshServeAdminModeMenu() {
+      const menu = document.getElementById('serve-admin-menu');
+      if (!menu) return;
+      if (!serveIsAdmin() || !servePassOk() || menu.dataset.quarter !== currentQuarterKey) { closeServeAdminMenu(); return; }
+      const editing = adminEditing();
+      menu.querySelector('.serve-mode-toggle')?.classList.toggle('is-editing', editing);
+      menu.querySelector('[data-m="view"]')?.setAttribute('aria-pressed', String(!editing));
+      menu.querySelector('[data-m="edit"]')?.setAttribute('aria-pressed', String(editing));
+    }
     function onAdminGearClick(ev) {
       if (!serveIsAdmin() || !servePassOk()) return;
       if (ev) ev.stopPropagation();
       let menu = document.getElementById('serve-admin-menu');
-      if (menu) { menu.remove(); return; }
+      if (menu) { closeServeAdminMenu(); return; }
       const btn = document.getElementById('roster-settings-button'), r = btn.getBoundingClientRect();
       menu = document.createElement('div');
       menu.id = 'serve-admin-menu';
+      menu.dataset.quarter = currentQuarterKey;
       menu.className = 'fixed z-50 bg-white border border-[#C5DEC8] rounded-xl shadow-lg p-1 text-sm font-bold text-[#2C5E34] min-w-[180px]';
       menu.style.top = (r.bottom + 6) + 'px';
       menu.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
@@ -118,16 +188,30 @@
         '<span class="serve-mode-thumb" aria-hidden="true"></span><button type="button" data-m="view" aria-pressed="' + !editing + '">查看</button>' +
         '<button type="button" data-m="edit" aria-pressed="' + editing + '">編輯</button></div></div>';
       document.body.append(menu);
-      const close = () => { menu.remove(); document.removeEventListener('click', close); };
-      setTimeout(() => document.addEventListener('click', close), 0);
+      const outside = e => { if (!menu.contains(e.target) && !btn.contains(e.target)) close(); };
+      const escape = e => { if (e.key === 'Escape') close(); };
+      const close = () => {
+        menu.remove();
+        document.removeEventListener('pointerdown', outside, true);
+        document.removeEventListener('click', outside, true);
+        document.removeEventListener('keydown', escape);
+        if (serveAdminMenuClose === close) serveAdminMenuClose = null;
+      };
+      serveAdminMenuClose = close;
+      document.addEventListener('pointerdown', outside, true);
+      document.addEventListener('click', outside, true);
+      document.addEventListener('keydown', escape);
       menu.onclick = e => {
         e.stopPropagation();
         const m = e.target.closest('[data-m]'); if (!m) return;
-        close();
         const k = m.getAttribute('data-m');
-        if (k === 'settings') openServeSettings();
-        else if (k === 'logout') serveLogout();
-        else if ((k === 'edit') !== adminEditing()) setAdminMode(k === 'edit');
+        if (k === 'settings') { close(); openServeSettings(); }
+        else if (k === 'logout') { close(); serveLogout(); }
+        else if (k === 'view' || k === 'edit') {
+          if (!serveIsAdmin() || !servePassOk()) { close(); return; }
+          if ((k === 'edit') !== adminEditing()) setAdminMode(k === 'edit');
+          refreshServeAdminModeMenu();
+        }
       };
     }
     function openServeSettings() {
@@ -159,12 +243,16 @@
       const gearBtn = document.getElementById('roster-settings-button');
       const arrowEl = document.getElementById('version-status-arrow');
       const badgeEl = document.getElementById('version-status-badge');
-      if (gearBtn) gearBtn.hidden = !(serveIsAdmin() && servePassOk());
+      const roleReady = serveRoleReady();
+      const showGear = roleReady && serveIsAdmin() && servePassOk();
+      if (gearBtn) gearBtn.hidden = !showGear;
+      if (!showGear) closeServeAdminMenu(); else refreshServeAdminModeMenu();
       const loginBtn = document.getElementById('serve-login-button');
       // 按鈕寫動作不寫登入：「編輯」（沒登入才跳 Google 登入）→ 編輯中變「完成」（只結束 Serve 編輯，不登出 SR）；Admin 的「完成編輯」在齒輪選單
       if (loginBtn) {
         const signedIn = servePassOk(); // Serve 自己的登入（通行證），不是 SR 整站
-        loginBtn.hidden = signedIn ? serveIsAdmin() : typeof triggerAdminLogin !== 'function';
+        const awaitingSuperuser = !!serveEmail() && Array.isArray(window.ADMIN_WHITELIST) && window.ADMIN_WHITELIST.includes(serveEmail()) && !serveIsAdmin();
+        loginBtn.hidden = !roleReady || showGear || awaitingSuperuser || typeof triggerAdminLogin !== 'function';
         loginBtn.textContent = signedIn ? '結束 ✓' : '編輯 ✏️';
         loginBtn.title = signedIn ? '結束編輯（' + serveEmail() + '）' : '編輯（沒登入會先請你用 Google 登入）';
       }

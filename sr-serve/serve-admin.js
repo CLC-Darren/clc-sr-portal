@@ -123,18 +123,22 @@
         return;
       }
 
-      if (action === 'deleteWeek') {
-        const label = (targetWeek.date || '').trim() || '此空白週次';
-        if (!window.confirm(`確定要刪除「${label}」的整週服事排班嗎？此操作無法復原。`)) {
-          return;
-        }
-        weeks.splice(idx, 1);
-        saveRosterDraft();
-        updateQuarterHeaderAndTabs();
-        renderDesktopTable();
-        renderMobileCards();
-        showToast(`已刪除「${label}」`);
-      }
+      if (action === 'deleteWeek') deleteServeWeek(idx);
+    }
+
+    function deleteServeWeek(idx) {
+      if (!canManageRoster()) return;
+      const weeks = quarter().weeks, targetWeek = weeks[idx];
+      if (!targetWeek) return;
+      const label = (targetWeek.date || '').trim() || '此空白週次';
+      if (!window.confirm('確定要刪除「'+label+'」的整週服事排班嗎？')) return;
+      if (!canManageRoster() || weeks !== quarter().weeks || weeks[idx] !== targetWeek) return;
+      const iso = isoWeek(targetWeek);
+      weeks.splice(idx,1);
+      // Remove only the matching week override; separate special events remain independent.
+      if (iso && !weeks.some(w => isoWeek(w) === iso)) updateCalendar(calendar().filter(a => a.date !== iso || a.type === 'special'));
+      else { saveRosterDraft(); updateQuarterHeaderAndTabs(); renderDesktopTable(); renderMobileCards(); }
+      showToast('已刪除「'+label+'」');
     }
 
     document.addEventListener('click', (e) => {
