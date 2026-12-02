@@ -122,7 +122,24 @@
     // 手機（Henry 2026-12-01）：點一下（手指放開、沒移動）就選格＋進入編輯跳鍵盤；手指有移動＝捲動；長按＝複製／貼上／清除選單。
     // 正在編輯的格子：點、長按都交給瀏覽器（放游標、系統選單），不跳我們的選單。
     const LONG_PRESS_MS = 600, TAP_SLOP_PX = 10;
-    let tapMenuTimer = null;
+    let gridTouchCell = null, gridTouchStartedAt = 0;
+    let consumedTouchCell = null, consumedTouchUntil = 0;
+    function consumeGridLongPress(td) {
+      longPressTriggered = true;
+      consumedTouchCell = td;
+      consumedTouchUntil = Date.now() + 1000;
+    }
+    function suppressGridTouchMouse(e) {
+      if (!consumedTouchCell || Date.now() > consumedTouchUntil) return;
+      if (!consumedTouchCell.contains(e.target)) return;
+      if (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents === false) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    // A native contextmenu can be followed by synthetic mouse/click events.
+    // Consume those before they reach contenteditable or close the menu.
+    ['mousedown', 'mouseup', 'click', 'dblclick'].forEach(type =>
+      document.addEventListener(type, suppressGridTouchMouse, true));
     function startTouchEdit(td) {
       const target = td.querySelector('.roster-name-editor');
       if (!target || target.contentEditable !== 'true') return;
@@ -135,6 +152,10 @@
     function attachGridCellEvents(td, globalRow, gridCol, isEditableName) {
       td.addEventListener('touchstart', (e) => {
         isTouchInteraction = true;
+        gridTouchCell = td;
+        gridTouchStartedAt = Date.now();
+        consumedTouchCell = null;
+        consumedTouchUntil = 0;
         if (isEditingCell(td)) { longPressTriggered = false; clearLongPressTimer(); isTouchExtendingRange = false; touchMovedSignificantly = true; return; }
         longPressTriggered = false;
         clearLongPressTimer();
@@ -144,11 +165,11 @@
         touchStartY = touch.clientY;
         touchMovedSignificantly = false;
 
-        // Mobile Long-Press (480ms): select cell if not already in selection and open 複製 / 貼上 / 清除 menu
+        // Mobile long-press (600ms): select the cell and open the menu.
         longPressTimer = setTimeout(() => {
           longPressTimer = null;
           if (touchMovedSignificantly) return;
-          longPressTriggered = true;
+          consumeGridLongPress(td);
           isTouchExtendingRange = false;
           const viewport = document.getElementById('roster-scroll');
           if (viewport) viewport.style.touchAction = '';
@@ -193,13 +214,30 @@
 
       td.addEventListener('touchend', (e) => {
         clearLongPressTimer();
-        if (isEditingCell(td)) return; // 編輯中：交給瀏覽器
+        gridTouchCell = null;
+        if (isEditingCell(td) && !longPressTriggered) return; // 編輯中：交給瀏覽器
         const viewport = document.getElementById('roster-scroll');
         if (viewport) viewport.style.touchAction = '';
 
-        if (longPressTriggered) {
+        if (longPressTriggered || (consumedTouchCell === td && Date.now() <= consumedTouchUntil)) {
+          consumeGridLongPress(td);
           longPressTriggered = false;
+          isTouchExtendingRange = false;
+          isTouchInteraction = false;
           if (e.cancelable) e.preventDefault();
+          return;
+        }
+        // If the timer was delayed, a long release must still never edit.
+        if (!touchMovedSignificantly && Date.now() - gridTouchStartedAt >= LONG_PRESS_MS) {
+          consumeGridLongPress(td);
+          longPressTriggered = false;
+          isTouchExtendingRange = false;
+          isTouchInteraction = false;
+          if (e.cancelable) e.preventDefault();
+          extraRanges = [];
+          selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
+          updateSelectionVisuals();
+          openCellContextMenu(touchStartX, touchStartY);
           return;
         }
 
@@ -231,8 +269,18 @@
 
       // Suppress native browser contextmenu on mobile long-press / desktop right-click and show custom menu
       td.addEventListener('contextmenu', (e) => {
+        const fromTouch = gridTouchCell === td ||
+          (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) ||
+          (consumedTouchCell === td && Date.now() <= consumedTouchUntil);
+        // Text selection inside an active editor belongs to the browser.
+        if (fromTouch && isEditingCell(td)) return;
         e.preventDefault();
         e.stopPropagation();
+        if (fromTouch) {
+          consumeGridLongPress(td);
+          isTouchExtendingRange = false;
+          isTouchInteraction = false;
+        }
         clearLongPressTimer();
         const winSel = window.getSelection();
         if (winSel) winSel.removeAllRanges();
@@ -324,6 +372,8 @@
     });
 
     document.addEventListener('touchcancel', () => {
+      if (longPressTriggered && gridTouchCell) consumeGridLongPress(gridTouchCell);
+      gridTouchCell = null;
       clearLongPressTimer();
       isTouchExtendingRange = false;
       longPressTriggered = false;
