@@ -34,6 +34,7 @@
     // 按「編輯」登入成功後，手機卡片自動切到表格（可編輯）
     let serveLoginPending = false;
     let pendingServeCell = null;
+    let servePopupInFlight = false;
     // 「編輯」：SR 已登入就直接拿 Serve 通行證；沒登入才跳 Google 登入。「完成」只收回 Serve 通行證，SR 照樣登入。
     function serveLoginEdit() {
       if (servePassOk()) { serveLogout(); return; }
@@ -60,7 +61,7 @@
       afterServeLogin();
       const pass = servePassOk();
       const state = `${serveEmail()}:${serveIsAdmin()}:${rosterLoaded}:${leaderCols().join(',')}:${currentQuarterKey}:${adminEditing()}:${pass}`;
-      if (state === lastKnownEditState) return;
+      if (state === lastKnownEditState) { resumeServeCell(); return; }
       if (!pass && servePassTime() && serveEmail()) { servePassRevoke(); showToast('30 分鐘沒有動作，已自動結束編輯'); }
       lastKnownEditState = state;
       afterServeLogin();
@@ -131,7 +132,9 @@
     }
     function resumeServeCell() {
       const ref = pendingServeCell;
-      if (!ref || !serveEmail() || !servePassOk() || !rosterLoaded) return;
+      if (!ref || servePopupInFlight || !serveEmail() || !servePassOk() || !rosterLoaded) return;
+      // The shared header resolves role state asynchronously after Firebase auth.
+      if (window.clcSiteUser?.email !== serveEmail()) return;
       pendingServeCell = null;
       if (ref.q !== currentQuarterKey) return;
       if (focusRequestedServeCell(ref)) return;
@@ -141,9 +144,46 @@
         showServeEditDialog('目前無法編輯', '此欄位或季度不在你的可編輯範圍，或尚未到開放時間。');
       }
     }
+    function startServeCellLogin() {
+      if (servePopupInFlight) return;
+      if (window.clcGuestView) {
+        pendingServeCell = null;
+        if (typeof triggerAdminLogin === 'function') triggerAdminLogin();
+        return;
+      }
+      if (!window.auth || !window.firebase) {
+        pendingServeCell = null;
+        showToast('登入服務尚未就緒，請重新整理後再試');
+        return;
+      }
+      // Called synchronously by the central confirmation button: preserve the
+      // browser user gesture and bypass One Tap / its anchored fallback.
+      servePopupInFlight = true;
+      serveLoginPending = true;
+      const fallback = document.getElementById('clcGoogleFallback');
+      if (fallback) fallback.querySelector('[data-x]')?.click();
+      try { window.google?.accounts?.id?.cancel(); } catch (_) {}
+      const finish = () => { servePopupInFlight = false; };
+      const failed = error => {
+        finish();
+        serveLoginPending = false;
+        pendingServeCell = null;
+        const code = error?.code || '';
+        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+        showServeEditDialog('登入未完成', code === 'auth/popup-blocked'
+          ? '瀏覽器阻擋了 Google 登入視窗。請允許此網站的彈出式視窗後再試。'
+          : 'Google 登入失敗，請重新試一次。' + (code ? '（' + code + '）' : ''));
+      };
+      try {
+        window.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(() => {
+          finish();
+          syncAdminUiState();
+        }, failed);
+      } catch (error) { failed(error); }
+    }
     function requestServeCellEdit(td) {
       const ref = describeServeCell(td);
-      if (!ref || !rosterLoaded || canEditCol(ref.col)) return;
+      if (!ref || servePopupInFlight || !rosterLoaded || canEditCol(ref.col)) return;
       if (serveEmail() && serveIsAdmin() && !adminEditing()) {
         showServeEditDialog('目前為查看模式', '如需編輯這一季，請由右上角齒輪選單明確切換為「編輯」。');
         return;
@@ -159,8 +199,8 @@
           if (ref.q !== currentQuarterKey || !rosterLoaded || servePassOk()) return;
           if (serveEmail() && (serveIsAdmin() ? !adminEditing() : !leaderHere().includes(ref.col))) return;
           pendingServeCell = ref;
-          serveLoginEdit();
-          resumeServeCell();
+          if (serveEmail()) { serveLoginEdit(); resumeServeCell(); }
+          else startServeCellLogin();
         });
     }
 
