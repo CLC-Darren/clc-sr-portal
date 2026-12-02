@@ -24,6 +24,7 @@
     }
 
     function switchQuarter(qKey, syncUrl = true) {
+      window.ServeCellEditor?.finish();
       ensureQuarterExists(qKey);
       currentQuarterKey = qKey;
       const yearPart = qKey.split('-')[0];
