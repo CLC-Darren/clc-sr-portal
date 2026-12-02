@@ -218,61 +218,38 @@
       background-color: #EEF6EE;
     }
 
-    /* Cell Context Menu (Desktop Right-Click & Mobile Long-Press: 複製 / 貼上 / 清除) */
+    /* Compact Sheets-style cell menu, using the SR palette. */
     #cell-context-menu {
-      position: fixed;
-      z-index: 9999;
-      min-width: 164px;
-      background: #FCFDFB;
-      border: 1.5px solid #3D7A47;
-      border-radius: 12px;
-      box-shadow: 0 12px 28px rgba(30, 51, 35, 0.24);
-      padding: 5px;
-      color: #1E3323;
-      user-select: none;
+      position:fixed; z-index:9999; min-width:158px; padding:4px 0;
+      background:#FCFDFB; border:1px solid #D2E3D4; border-radius:7px;
+      box-shadow:0 5px 18px rgba(30,51,35,.16); color:#1E3323; user-select:none;
     }
-    #cell-context-menu[hidden] {
-      display: none !important;
-    }
+    #cell-context-menu[hidden] { display:none!important; }
     #cell-context-menu button {
-      width: 100%;
-      text-align: left;
-      padding: 8px 11px;
-      border-radius: 8px;
-      font-size: 14px;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      transition: background-color 0.1s ease;
+      display:flex; width:100%; align-items:center; gap:8px; text-align:left;
+      padding:5px 10px; min-height:30px; font-size:13px; font-weight:500;
+      border:0; border-radius:0; background:transparent; white-space:nowrap;
     }
-    #cell-context-menu button:hover:not(:disabled) {
-      background-color: #EEF6EE;
+    #cell-context-menu button:hover:not(:disabled) { background:#EEF6EE; }
+    #cell-context-menu button:disabled { opacity:.38; cursor:not-allowed; }
+    #cell-context-menu svg { width:15px; height:15px; flex:none; color:#55755A; }
+    #cell-context-menu kbd { margin-left:auto; padding-left:13px; font-family:inherit; font-size:11px; font-weight:400; color:#6C8570; }
+    #cell-context-menu .cell-menu-separator { height:1px; background:#E3EDE4; margin:3px 0; }
+    #cell-ctx-clear,#cell-ctx-clear svg { color:#B64D4D; }
+    #cell-ctx-clear:hover:not(:disabled) { background:#FDECEC!important; }
+    @media (pointer:coarse), (max-width:899px) {
+      #cell-context-menu { min-width:148px; }
+      #cell-context-menu button { min-height:38px; font-size:14px; padding:6px 11px; }
+      #cell-context-menu kbd { display:none; }
     }
-    #cell-context-menu button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
+    /* Explicit read-only text selection and focused editors use native gestures. */
+    #roster-tbody td.gs-native-text, #roster-tbody td.gs-native-text *,
+    #roster-tbody td:focus-within [contenteditable="true"],
+    #roster-tbody td:focus-within input {
+      user-select:text!important; -webkit-user-select:text!important; touch-action:auto!important;
     }
-    #cell-context-menu button kbd {
-      font-family: inherit;
-      font-size: 11px;
-      font-weight: 700;
-      color: #6C8570;
-    }
-    @media (pointer: coarse), (max-width: 899px) {
-      #cell-context-menu {
-        min-width: 184px;
-        padding: 6px;
-      }
-      #cell-context-menu button {
-        padding: 11px 14px;
-        font-size: 16px;
-      }
-      #cell-context-menu button kbd {
-        display: none;
-      }
-    }
+    #roster-tbody td.gs-native-text, #roster-tbody td:has([contenteditable="true"]:focus), #roster-tbody td:has(input:focus) { touch-action:auto!important; }
+    #roster-tbody td.gs-native-text::after { display:none; }
 
     /* Crisp dark full-width week separator (extends through 當週活動 rowspan="6") */
     .roster-table tr.week-divider td,

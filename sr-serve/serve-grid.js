@@ -3,6 +3,47 @@
     // 4. GOOGLE SHEETS SELECTION, ARROW NAVIGATION, CTRL MULTI-SELECT, COPY & PASTE
     // =========================================================================
     let isTouchInteraction = false;
+    let nativeTextCell = null, menuTextCell = null;
+    const hasNativeSelection = () => {
+      const selection = window.getSelection();
+      return !!(selection && !selection.isCollapsed && selection.toString());
+    };
+    const nativeTextMode = () => !!nativeTextCell?.isConnected;
+    const nativeCellGesture = td => nativeTextMode() && nativeTextCell === td;
+    const isNativeTextControl = el => !!(el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)));
+    function endNativeTextMode(clear = false) {
+      if (!nativeTextCell) return;
+      if (clear && window.getSelection()?.containsNode(nativeTextCell,true)) window.getSelection().removeAllRanges();
+      nativeTextCell.classList.remove('gs-native-text');
+      nativeTextCell = null;
+    }
+    document.addEventListener('pointerdown', e => {
+      if (nativeTextMode() && !nativeTextCell.contains(e.target)) endNativeTextMode(true);
+    }, true);
+    function selectCellText(td) {
+      if (!td?.isConnected) return;
+      endNativeTextMode(true);
+      clearLongPressTimer();
+      isTouchExtendingRange = false; longPressTriggered = false; isTouchInteraction = false;
+      consumedTouchCell = null; consumedTouchUntil = 0; gridTouchCell = null;
+      isDraggingSelection = false; stopDesktopDragAutoScroll();
+      const viewport = document.getElementById('roster-scroll');
+      if (viewport) viewport.style.touchAction = '';
+      nativeTextCell = td;
+      td.classList.add('gs-native-text');
+      const target = td.querySelector('.roster-name-editor, .editable-cell, input, select') || td;
+      if (target.matches('input, textarea')) {
+        target.focus(); target.select();
+      } else if (target.matches('select')) {
+        endNativeTextMode();
+        return;
+      } else {
+        const sel = window.getSelection(), range = document.createRange();
+        range.selectNodeContents(target);
+        if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+      }
+      if (matchMedia('(pointer:coarse)').matches) showToast('長按文字可調整選取範圍');
+    }
 
     function isMobileTableMode() {
       return document.body.classList.contains('roster-table-view') || window.innerWidth < 900;
@@ -130,7 +171,7 @@
       consumedTouchUntil = Date.now() + 1000;
     }
     function suppressGridTouchMouse(e) {
-      if (!consumedTouchCell || Date.now() > consumedTouchUntil) return;
+      if (nativeTextMode() || !consumedTouchCell || Date.now() > consumedTouchUntil) return;
       if (!consumedTouchCell.contains(e.target)) return;
       if (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents === false) return;
       e.preventDefault();
@@ -148,7 +189,7 @@
       range.selectNodeContents(target); range.collapse(false);
       if (sel) { sel.removeAllRanges(); sel.addRange(range); }
     }
-    const isEditingCell = td => { const a = document.activeElement; return !!(a && a.isContentEditable && td.contains(a)); };
+    const isEditingCell = td => { const a = document.activeElement; return !!(a && td.contains(a) && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))); };
     function attachGridCellEvents(td, globalRow, gridCol, isEditableName) {
       td.addEventListener('touchstart', (e) => {
         isTouchInteraction = true;
@@ -156,7 +197,7 @@
         gridTouchStartedAt = Date.now();
         consumedTouchCell = null;
         consumedTouchUntil = 0;
-        if (isEditingCell(td)) { longPressTriggered = false; clearLongPressTimer(); isTouchExtendingRange = false; touchMovedSignificantly = true; return; }
+        if (nativeCellGesture(td) || isEditingCell(td)) { longPressTriggered = false; clearLongPressTimer(); isTouchExtendingRange = false; touchMovedSignificantly = true; isTouchInteraction = false; const viewport = document.getElementById('roster-scroll'); if (viewport) viewport.style.touchAction = ''; return; }
         longPressTriggered = false;
         clearLongPressTimer();
         if (!e.touches || e.touches.length !== 1) return;
@@ -183,7 +224,7 @@
             selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
             updateSelectionVisuals();
           }
-          openCellContextMenu(touchStartX, touchStartY);
+          openCellContextMenu(touchStartX, touchStartY, td);
         }, LONG_PRESS_MS);
 
         // On mobile table view: if user touches inside an already-selected cell/range,
@@ -200,6 +241,7 @@
       }, { passive: true });
 
       td.addEventListener('touchmove', (e) => {
+        if (nativeCellGesture(td) || isEditingCell(td)) return;
         if (!e.touches || e.touches.length !== 1) return;
         const touch = e.touches[0];
         if (Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY) > TAP_SLOP_PX) {
@@ -215,7 +257,7 @@
       td.addEventListener('touchend', (e) => {
         clearLongPressTimer();
         gridTouchCell = null;
-        if (isEditingCell(td) && !longPressTriggered) return; // 編輯中：交給瀏覽器
+        if (nativeCellGesture(td) || (isEditingCell(td) && !longPressTriggered)) return; // 原生選字／編輯
         const viewport = document.getElementById('roster-scroll');
         if (viewport) viewport.style.touchAction = '';
 
@@ -237,7 +279,7 @@
           extraRanges = [];
           selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
           updateSelectionVisuals();
-          openCellContextMenu(touchStartX, touchStartY);
+          openCellContextMenu(touchStartX, touchStartY, td);
           return;
         }
 
@@ -275,7 +317,7 @@
           (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) ||
           (consumedTouchCell === td && Date.now() <= consumedTouchUntil);
         // Text selection inside an active editor belongs to the browser.
-        if (fromTouch && isEditingCell(td)) return;
+        if (nativeCellGesture(td) || isEditingCell(td)) { e.stopPropagation(); return; }
         e.preventDefault();
         e.stopPropagation();
         if (fromTouch) {
@@ -296,10 +338,11 @@
           selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
           updateSelectionVisuals();
         }
-        openCellContextMenu(e.clientX, e.clientY);
+        openCellContextMenu(e.clientX, e.clientY, td);
       });
 
       td.addEventListener('mousedown', (e) => {
+        if (nativeCellGesture(td) || isEditingCell(td)) return;
         if (e.button === 2) {
           return;
         }
@@ -357,7 +400,7 @@
       });
 
       td.addEventListener('dblclick', (e) => {
-        if (e.shiftKey || e.ctrlKey || e.metaKey || isEditableName) return;
+        if (nativeCellGesture(td) || e.shiftKey || e.ctrlKey || e.metaKey || isEditableName) return;
         requestServeCellEdit(td);
       });
 
@@ -595,15 +638,15 @@
       };
     }
 
-    function performSelectionCopy() {
+    async function performSelectionCopy() {
       const { tsvText, rowCount, colCount, selectedCount } = buildSelectedRangeTsv();
       internalClipboardTsv = tsvText;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(tsvText).catch(() => copyTextFallback(tsvText));
-      } else {
-        copyTextFallback(tsvText);
-      }
-      showToast(selectedCount ? `已複製 ${selectedCount} 格多選資料` : `已複製 ${rowCount} 列 × ${colCount} 欄矩形資料`);
+      let copied = false;
+      try {
+        if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(tsvText); copied = true; }
+      } catch (_) {}
+      if (!copied) copied = copyTextFallback(tsvText);
+      showToast(copied ? (selectedCount ? `已複製 ${selectedCount} 格多選資料` : `已複製 ${rowCount} 列 × ${colCount} 欄矩形資料`) : '系統剪貼簿未授權，僅能在站內貼上');
     }
 
     async function performSelectionPaste() {
@@ -662,8 +705,11 @@
 
     const cellContextMenu = document.getElementById('cell-context-menu');
 
-    function openCellContextMenu(x, y) {
+    function openCellContextMenu(x, y, td) {
       if (!cellContextMenu) return;
+      menuTextCell = td || null;
+      const textBtn = document.getElementById('cell-ctx-text');
+      if (textBtn) textBtn.disabled = !td || !(td.querySelector('input')?.value || td.innerText || '').trim() || !!td.querySelector('select');
       closeFolderTabContextMenu();
       closeVersionDropdown();
       closeActivityActionMenu();
@@ -691,6 +737,12 @@
       performSelectionCopy();
     });
 
+    document.getElementById('cell-ctx-text').addEventListener('click', () => {
+      const td = menuTextCell;
+      closeCellContextMenu();
+      selectCellText(td);
+    });
+
     document.getElementById('cell-ctx-paste').addEventListener('click', () => {
       closeCellContextMenu();
       performSelectionPaste();
@@ -707,7 +759,7 @@
       }
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeCellContextMenu();
+      if (e.key === 'Escape') { closeCellContextMenu(); endNativeTextMode(true); }
     });
 
     function copyTextFallback(text) {
@@ -715,12 +767,17 @@
       ta.value = text;
       ta.style.position = 'fixed';
       ta.style.opacity = '0';
+      ta.style.pointerEvents = 'none';
+      ta.readOnly = true;
+      const previous = document.activeElement;
       document.body.appendChild(ta);
+      ta.focus({preventScroll:true});
       ta.select();
-      try {
-        document.execCommand('copy');
-      } catch (err) {}
-      document.body.removeChild(ta);
+      let copied = false;
+      try { copied = document.execCommand('copy') === true; } catch (_) {}
+      ta.remove();
+      if (previous && previous !== document.body && previous.isConnected && !isNativeTextControl(previous)) previous.focus({preventScroll:true});
+      return copied;
     }
 
     // Standard Ctrl+C / Cmd+C for rectangular or Ctrl multi-cell selection
@@ -729,20 +786,16 @@
       if (!desktopSection || desktopSection.offsetParent === null) return;
       if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
 
-      const winSel = window.getSelection();
-      if (winSel && winSel.toString().length > 0 && document.activeElement && document.activeElement.isContentEditable) {
-        return;
-      }
+      if (nativeTextMode() || hasNativeSelection() || isNativeTextControl(document.activeElement)) return;
 
       const { tsvText, rowCount, colCount, selectedCount } = buildSelectedRangeTsv();
       internalClipboardTsv = tsvText;
-      e.preventDefault();
+      let copied = false;
       if (e.clipboardData) {
-        e.clipboardData.setData('text/plain', tsvText);
-      } else {
-        copyTextFallback(tsvText);
+        try { e.clipboardData.setData('text/plain', tsvText); e.preventDefault(); copied = true; } catch (_) {}
       }
-      showToast(selectedCount ? `已複製 ${selectedCount} 格多選資料` : `已複製 ${rowCount} 列 × ${colCount} 欄矩形資料`);
+      if (!copied) copied = copyTextFallback(tsvText);
+      showToast(copied ? (selectedCount ? `已複製 ${selectedCount} 格多選資料` : `已複製 ${rowCount} 列 × ${colCount} 欄矩形資料`) : '系統剪貼簿未授權，僅能在站內貼上');
     });
 
     // Google Sheets keyboard shortcuts: Arrow navigation, Shift+Arrow range, Ctrl+A, Ctrl+C, F2 / direct typing, Delete
@@ -751,6 +804,8 @@
       if (!desktopSection || desktopSection.offsetParent === null) return;
       if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
       if (document.activeElement && document.activeElement.isContentEditable) return;
+
+      if (nativeTextMode() || hasNativeSelection() || document.querySelector('dialog[open]')) return;
 
       // Arrow keys: move active cell or extend range with Shift
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
@@ -773,6 +828,7 @@
 
       // Ctrl+C / Cmd+C
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+        e.preventDefault();
         performSelectionCopy();
         return;
       }
@@ -894,6 +950,7 @@
       if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
       if (document.activeElement && document.activeElement.isContentEditable) return;
 
+      if (nativeTextMode() || hasNativeSelection() || document.querySelector('dialog[open]')) return;
       const text = (e.clipboardData || window.clipboardData).getData('text');
       if (text) {
         e.preventDefault();
