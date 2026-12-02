@@ -68,6 +68,7 @@
       return changed;
     }
     function renderDesktopTable() {
+      window.ServeCellEditor?.beforeRender();
       if (normalizeBento(quarter().weeks) && canManageRoster()) setTimeout(saveRosterDraft, 0);
       const tbody = document.getElementById('roster-tbody');
       desktopEventObserver?.disconnect();
@@ -477,14 +478,36 @@
 
       attachGridCellEvents(td, globalRow, gridCol, editable);
 
-      function storeName() {
+      const editQuarter = currentQuarterKey, editWeekId = weeks[weekIdx].id;
+      const liveWeek = () => currentQuarterKey === editQuarter ? quarter().weeks.find(w => w.id === editWeekId) : null;
+      const validMobileEdit = () => editor.isConnected && editor.isContentEditable && canEditCol(colKey) && !!liveWeek()?.[colKey];
+      function storeName(raw, initial) {
         if (!canEditCol(colKey)) return;
         // Preserve internal newlines created by Shift+Enter while stripping trailing empty lines
-        const cleaned = editor.innerText.replace(/\r\n/g, '\n').replace(/\n+$/, '');
-        if (weeks[weekIdx][colKey][rowIdx] === cleaned) return;
-        weeks[weekIdx][colKey][rowIdx] = cleaned;
+        const mobileEdit = typeof raw === 'string';
+        const cleaned = (mobileEdit ? raw : editor.innerText).replace(/\r\n/g, '\n').replace(/\n+$/, '');
+        const week = mobileEdit ? liveWeek() : weeks[weekIdx];
+        if (!week || (mobileEdit && !validMobileEdit())) return;
+        const previous = week[colKey][rowIdx] || '';
+        if (mobileEdit) {
+          // Never overwrite a concurrently changed cell or a different quarter.
+          if (cleaned === initial || (previous !== initial && previous !== cleaned)) {
+            editor.textContent = previous;
+            if (cleaned !== initial && previous !== cleaned) showToast('此格已被其他人修改，本次未覆蓋');
+            return;
+          }
+          editor.textContent = cleaned;
+        }
+        if (previous === cleaned) return;
+        week[colKey][rowIdx] = cleaned;
         saveRosterDraft();
       }
+      editor._serveMobileEdit = {
+        label: `${weeks[weekIdx].date || ''}／${SEARCH_ROLES[colKey] || colKey}`,
+        valid: validMobileEdit,
+        read: () => liveWeek()?.[colKey]?.[rowIdx] || '',
+        commit: (value, initial) => { storeName(value, initial); renderMobileCards(); }
+      };
       editor.oninput = event => { if (!event.isComposing) storeName(); };
       editor.oncompositionend = storeName;
       editor.onblur = () => { storeName(); renderMobileCards(); };
