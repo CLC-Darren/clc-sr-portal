@@ -6,8 +6,27 @@
     const activityActionMenu = document.getElementById('activity-action-menu');
     let activityMenuTargetWeekIdx = -1;
 
+    function canChangeVersionStatus() {
+      return serveRoleReady() && canManageRoster();
+    }
+    function refreshVersionStatusPermission() {
+      const enabled = canChangeVersionStatus();
+      const badge = document.getElementById('version-status-badge');
+      const arrow = document.getElementById('version-status-arrow');
+      if (arrow) arrow.style.display = enabled ? 'inline-block' : 'none';
+      if (badge) {
+        badge.disabled = !enabled;
+        badge.classList.toggle('cursor-pointer', enabled);
+        badge.classList.toggle('cursor-default', !enabled);
+        badge.title = enabled ? '點擊切換確認版 / 初稿' : '目前版本：' + versionStatus;
+        if (enabled) badge.setAttribute('aria-haspopup','menu');
+        else badge.removeAttribute('aria-haspopup');
+      }
+      if (!enabled) closeVersionDropdown();
+    }
     function toggleVersionDropdown(e) {
       e.stopPropagation();
+      if (!canChangeVersionStatus()) { closeVersionDropdown(); return; }
       closeActivityActionMenu();
       const nextHidden = !versionMenu.hidden;
       versionMenu.hidden = nextHidden;
@@ -23,10 +42,9 @@
 
     function selectVersionStatus(status) {
       closeVersionDropdown();
+      if (!canChangeVersionStatus() || !['確認版', '初稿'].includes(status) || status === versionStatus) return;
       setVersionStatus(status, true);
-      if (canManageRoster()) {
-        saveRosterDraft();
-      }
+      saveRosterDraft();
     }
 
     function setVersionStatus(status, notify = true) {
@@ -42,6 +60,7 @@
           badge.className = 'relative inline-flex items-center px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-black bg-[#FEF5DC] text-[#9A6700] border border-[#F4BD3E] cursor-pointer';
         }
       }
+      refreshVersionStatusPermission();
       if (notify) showToast(`已切換狀態為「${status}」`);
     }
 

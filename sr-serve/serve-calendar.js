@@ -241,8 +241,6 @@
     function renderRosterSettings() {
       const granted = canManageRoster();
       const gearBtn = document.getElementById('roster-settings-button');
-      const arrowEl = document.getElementById('version-status-arrow');
-      const badgeEl = document.getElementById('version-status-badge');
       const roleReady = serveRoleReady();
       const showGear = roleReady && serveIsAdmin() && servePassOk();
       if (gearBtn) gearBtn.hidden = !showGear;
@@ -256,12 +254,7 @@
         loginBtn.textContent = signedIn ? '結束 ✓' : '編輯 ✏️';
         loginBtn.title = signedIn ? '結束編輯（' + serveEmail() + '）' : '編輯（沒登入會先請你用 Google 登入）';
       }
-      if (arrowEl) arrowEl.style.display = 'inline-block';
-      if (badgeEl) {
-        badgeEl.classList.add('cursor-pointer');
-        badgeEl.classList.remove('cursor-default');
-        badgeEl.title = '點擊切換確認版 / 初稿';
-      }
+      refreshVersionStatusPermission();
       if (!granted) {
         closeActivityActionMenu();
       }
