@@ -12,64 +12,73 @@
   let editor = null, startText = '';
   const roster = document.getElementById('roster-scroll');
   const vk = navigator.virtualKeyboard;
-  const standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
-  let geometryTimer = 0, lastGeometry = '', openedAt = 0, fallbackTried = false;
-  let baseline = 0;
+  // Configure the keyboard mode BEFORE any editor receives focus. Chromium
+  // can ignore a mode change made after the IME has already begun opening.
+  const android = /Android/i.test(navigator.userAgent);
+  let overlayEnabled = false;
+  if (android && vk) {
+    try { vk.overlaysContent = true; overlayEnabled = vk.overlaysContent; } catch (_) {}
+  }
   const probe = document.createElement('div');
   probe.setAttribute('aria-hidden', 'true');
   probe.style.cssText = 'position:fixed;bottom:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;';
-  document.body.append(probe);
-  let previousOverlay = null, savedMaxHeight = '', savedPadding = '';
+  const insetProbe = document.createElement('div');
+  insetProbe.setAttribute('aria-hidden', 'true');
+  insetProbe.style.cssText = 'position:fixed;bottom:env(keyboard-inset-bottom,0px);left:0;width:0;height:env(keyboard-inset-height,0px);visibility:hidden;pointer-events:none;';
+  document.body.append(probe,insetProbe);
+  let savedMaxHeight = '', savedPadding = '';
   let frame = 0, needsReveal = false, focusVersion = 0;
+  let geometryTimer = 0, lastGeometry = '', openedAt = 0, fallbackTried = false;
+  let baseline = 0;
+  const debug = new URLSearchParams(location.search).get('kbdebug') === '1';
+  let debugBox = null;
+  if (debug) {
+    debugBox = document.createElement('pre');
+    debugBox.style.cssText = 'position:fixed;top:5px;left:5px;max-width:95vw;z-index:99999;background:#123321;color:#fff;font:11px/1.3 monospace;padding:7px;border-radius:6px;pointer-events:none;white-space:pre-wrap;';
+    document.body.append(debugBox);
+    debugBox.textContent = 'Keyboard docking v6 · tap an editable cell';
+  }
 
   const isCellEditor = el => el && el.isContentEditable && el.closest && el.closest('#roster-tbody, #mobile-cards-list, #desktop-table-section');
-
-  // Native resizes-content is preferred in browser tabs. In a standalone
-  // Android app, preserve VirtualKeyboard geometry as an alternative.
-  function viewportBottom() {
-    const layout = document.documentElement.clientHeight || window.innerHeight;
-    const fixedBottom = probe.getBoundingClientRect().bottom;
+  function geometry() {
+    const fixed = probe.getBoundingClientRect().bottom || window.innerHeight;
     const visual = vv && vv.height > 0 ? vv.offsetTop + vv.height : window.innerHeight;
-    return Math.min(layout, window.innerHeight, visual, fixedBottom > 0 ? fixedBottom : Infinity);
-  }
-  function keyboardTop() {
-    try {
-      const r = vk && vk.boundingRect;
-      return r && r.height > 0 && r.top > 0 ? r.top : 0;
-    } catch (_) { return 0; }
-  }
-  function visibleBottom() {
-    const bottom = viewportBottom();
-    const kb = keyboardTop();
-    // If the native viewport already shrank, don't subtract the keyboard
-    // again. If overlay mode is active, the reported top is the actual edge.
-    return kb > 0 && (vk.overlaysContent || bottom >= baseline - 80)
-      ? Math.min(bottom, kb) : bottom;
+    const layout = document.documentElement.clientHeight || window.innerHeight;
+    let rectTop = 0, rectHeight = 0;
+    try { const r = vk?.boundingRect; if (r && r.height > 0 && r.top > 0) { rectTop = r.top; rectHeight = r.height; } } catch (_) {}
+    const inset = insetProbe.getBoundingClientRect();
+    const insetHeight = inset.height > 0 ? Math.max(0, fixed - inset.top) : 0;
+    let bottom = Math.min(fixed, visual, window.innerHeight, layout);
+    // The keyboard rect is a layout-viewport coordinate, not a delta.
+    // CSS env is a second independent signal, used if the rect is unavailable.
+    if (overlayEnabled) {
+      if (rectTop > 0) bottom = Math.min(bottom, rectTop);
+      else if (insetHeight > 0) bottom = Math.min(bottom, fixed - insetHeight);
+    }
+    return {fixed,visual,layout,rectTop,rectHeight,insetHeight,bottom,offset:Math.max(0,fixed-bottom)};
   }
   function watchGeometry() {
     if (bar.hidden || !editor || !editor.isConnected) { hide(); return; }
-    const b = viewportBottom(), k = keyboardTop();
-    // Some Brave/PWA builds accept overlay mode but never report a keyboard
-    // rectangle. Return to native resizing rather than leave the bar covered.
-    if (vk && vk.overlaysContent && !fallbackTried && Date.now() - openedAt > 650 &&
-        !k && b >= baseline - 80) {
+    let g = geometry();
+    // If overlay is accepted but returns no usable geometry, fall back once
+    // to the native resizes-content mode rather than guessing a keyboard size.
+    if (overlayEnabled && !fallbackTried && Date.now() - openedAt > 900 &&
+        !g.rectTop && !g.insetHeight && g.bottom >= baseline - 60) {
       fallbackTried = true;
-      try { vk.overlaysContent = false; } catch (_) {}
+      try { vk.overlaysContent = false; overlayEnabled = vk.overlaysContent; } catch (_) {}
+      g = geometry();
     }
-    const key = [b, k, vv?.offsetTop || 0, window.innerWidth, visibleBottom()].map(n => Math.round(n)).join(':');
+    const key = [g.fixed,g.visual,g.layout,g.rectTop,g.insetHeight,g.bottom,vv?.offsetTop||0].map(n=>Math.round(n)).join(':');
     if (key !== lastGeometry) { lastGeometry = key; schedule(true); }
+    if (debugBox) debugBox.textContent = 'Keyboard docking v6\nmode: '+(overlayEnabled?'overlay':'resize')+'\nfixed: '+Math.round(g.fixed)+' visual: '+Math.round(g.visual)+' layout: '+Math.round(g.layout)+'\nkeyboard top: '+Math.round(g.rectTop)+' height: '+Math.round(g.rectHeight)+'\nCSS inset: '+Math.round(g.insetHeight)+' bottom: '+Math.round(g.bottom)+' offset: '+Math.round(g.offset)+'\nbar bottom: '+Math.round(bar.getBoundingClientRect().bottom);
   }
-  
   function place(reveal) {
     if (bar.hidden || !editor || !editor.isConnected) return;
-    const bottom = visibleBottom();
-    // Use the working top-anchor approach. Never apply a negative bottom
-    // inset (some Android tabs report a larger visual than fixed viewport).
-    bar.style.bottom = 'auto';
-    const top = Math.max(0, bottom - bar.offsetHeight);
-    bar.style.top = top + 'px';
-    const error = bottom - bar.getBoundingClientRect().bottom;
-    if (Math.abs(error) > 1) bar.style.top = Math.max(0, top + error) + 'px';
+    const g = geometry(), bottom = g.bottom;
+    // Anchor to the actual CSS fixed viewport edge, not an assumed top
+    // coordinate. Clamp the offset to avoid placing the bar below the screen.
+    bar.style.top = 'auto';
+    bar.style.bottom = g.offset + 'px';
     const barTop = bar.getBoundingClientRect().top;
     const viewTop = vv ? vv.offsetTop : 0;
     const covered = Math.max(0, window.innerHeight - bottom);
@@ -119,16 +128,8 @@
     if (bar.hidden) {
       savedMaxHeight = roster ? roster.style.maxHeight : '';
       savedPadding = document.body.style.paddingBottom;
-      baseline = viewportBottom();
+      baseline = geometry().bottom;
       openedAt = Date.now(); lastGeometry = ''; fallbackTried = false;
-      if (vk) {
-        try {
-          previousOverlay = vk.overlaysContent;
-          // Do not override the page's resizes-content behavior in Brave tabs.
-          // Installed apps retain the previously working overlay fallback.
-          vk.overlaysContent = standalone;
-        } catch (_) { previousOverlay = null; }
-      }
       clearInterval(geometryTimer);
       geometryTimer = setInterval(watchGeometry, 120);
     }
@@ -147,10 +148,7 @@
     clearInterval(geometryTimer); geometryTimer = 0; lastGeometry = '';
     if (roster) roster.style.maxHeight = savedMaxHeight;
     document.body.style.paddingBottom = savedPadding;
-    if (vk && previousOverlay !== null) {
-      try { vk.overlaysContent = previousOverlay; } catch (_) {}
-      previousOverlay = null;
-    }
+    if (debugBox) debugBox.textContent = 'Keyboard docking v6 · tap an editable cell';
   }
 
   document.addEventListener('focusin', e => { if (isCellEditor(e.target)) show(e.target); });
@@ -164,7 +162,7 @@
     vv.addEventListener('resize', () => schedule(true));
     vv.addEventListener('scroll', () => schedule());
   }
-  if (vk) vk.addEventListener('geometrychange', () => schedule(true));
+  if (vk) vk.addEventListener('geometrychange', () => { watchGeometry(); schedule(true); });
 
   // 按鈕不能搶走焦點（不然鍵盤會收起來）
   bar.addEventListener('mousedown', e => e.preventDefault());
