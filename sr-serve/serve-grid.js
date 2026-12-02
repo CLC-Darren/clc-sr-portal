@@ -252,6 +252,7 @@
             selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
             updateSelectionVisuals();
           }
+          if (window.ServeCellEditor?.isActive()) window.ServeCellEditor.finish();
           openCellContextMenu(touchStartX, touchStartY, td);
         }, LONG_PRESS_MS);
 
@@ -308,6 +309,7 @@
           extraRanges = [];
           selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
           updateSelectionVisuals();
+          if (window.ServeCellEditor?.isActive()) window.ServeCellEditor.finish();
           openCellContextMenu(touchStartX, touchStartY, td);
           return;
         }
@@ -323,7 +325,7 @@
             updateSelectionVisuals();
             if (isEditableName) startTouchEdit(td);
             else { window.ServeCellEditor?.finish(); requestServeCellEdit(td); }
-          }
+          } else if (window.ServeCellEditor?.isActive()) window.ServeCellEditor.finish();
           return;
         }
 
