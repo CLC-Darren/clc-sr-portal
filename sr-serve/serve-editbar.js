@@ -54,7 +54,11 @@
     // Table taps are completed by the existing grid handlers. Scrolling a
     // table is not an outside tap and must not dismiss the native input.
     if(active && e.target.closest('#roster-scroll'))return;
-    if(inline && (inline.contains(e.target)||e.target.closest('#serve-date-pop')))return;
+    if(inline) {
+      if(inline.contains(e.target)||e.target.closest('#serve-date-pop,#roster-scroll'))return;
+      finish(false); // let the original field's native blur handler own the save
+      return;
+    }
     finish();
   },true);
   document.addEventListener('click',e=>{
