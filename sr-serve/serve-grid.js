@@ -186,10 +186,15 @@
     ['mousedown', 'mouseup', 'click', 'dblclick'].forEach(type =>
       document.addEventListener(type, suppressGridTouchMouse, true));
     function startTouchEdit(td) {
-      const target = td.querySelector('.roster-name-editor');
-      if (!target || target.contentEditable !== 'true') return;
+      const target = td.querySelector('.roster-name-editor[contenteditable="true"], input[data-song-row]:not([readonly]):not([disabled])');
+      if (!target) return;
+      if (target.matches('input[data-song-row]') && !canEditCol('worship')) return;
       if (window.ServeCellEditor?.open(td, target)) return;
       target.focus();
+      if (target.matches('input[data-song-row]')) {
+        target.setSelectionRange(target.value.length, target.value.length);
+        return;
+      }
       const sel = window.getSelection(), range = document.createRange();
       range.selectNodeContents(target); range.collapse(false);
       if (sel) { sel.removeAllRanges(); sel.addRange(range); }
@@ -437,7 +442,12 @@
       });
 
       td.addEventListener('dblclick', (e) => {
-        if (nativeCellGesture(td) || e.shiftKey || e.ctrlKey || e.metaKey || isEditableName) return;
+        if (nativeCellGesture(td) || e.shiftKey || e.ctrlKey || e.metaKey) return;
+        if (isEditableName) {
+          const song = td.querySelector('input[data-song-row]');
+          if (song && !isEditingCell(td)) startTouchEdit(td);
+          return;
+        }
         requestServeCellEdit(td);
       });
 

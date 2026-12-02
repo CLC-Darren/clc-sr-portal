@@ -210,7 +210,7 @@
       if (open) {
         window.ServeCellEditor?.finish();
         const editor = document.activeElement;
-        if (editor?.isContentEditable && editor.closest('#roster-tbody,#mobile-cards-list')) editor.blur();
+        if (editor?.closest('#roster-tbody,#mobile-cards-list') && (editor.isContentEditable || editor.matches('input[data-song-row]'))) editor.blur();
       } else cancelRosterVoice();
       searchPanel.hidden = !open;
       document.getElementById('roster-search-toggle').setAttribute('aria-expanded',String(open));

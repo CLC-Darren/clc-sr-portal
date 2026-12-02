@@ -19,10 +19,11 @@
     active=target;
     td.classList.add('gs-mobile-editing');
     function cleanup(){td.classList.remove('gs-mobile-editing');active=null;}
+    const preview=value=>{if(binding.preview)binding.preview(value);else target.textContent=value;};
     ui.open({label:binding.label,value:initial,
-      onPreview:value=>{if(binding.valid())target.textContent=value;},
+      onPreview:value=>{if(binding.valid())preview(value);},
       onCommit:value=>{cleanup();binding.commit(value,initial);},
-      onCancel:()=>{cleanup();target.textContent=binding.read();},
+      onCancel:()=>{cleanup();preview(binding.read());},
       onBoundary:name=>{if(canEditRoster())window.ServeUndo?.[name]();}
     });
     return true;
@@ -33,6 +34,10 @@
     const el=e.target;
     if(ui.contains(el))return;
     if(active){finish();}
+    if(el.matches?.('#roster-tbody input[data-song-row]:not([readonly]):not([disabled])')) {
+      setRosterSearchOpen(false);
+      return;
+    }
     if(!el.isContentEditable || !el.closest('#roster-tbody,#mobile-cards-list'))return;
     setRosterSearchOpen(false);
     if(!mobile.matches)return;

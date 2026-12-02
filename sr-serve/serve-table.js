@@ -217,7 +217,7 @@
             tdSongRow.dataset.gridColStart = 0;
             tdSongRow.dataset.gridColEnd = 3;
             tdSongRow.className = 'bg-[#F4F9F4] px-1.5 h-[31px] leading-[31px] align-middle';
-            attachGridCellEvents(tdSongRow, globalRow, 0, false);
+            attachGridCellEvents(tdSongRow, globalRow, 0, canEditCol('worship'));
             tdSongRow.innerHTML = `
               <div class="flex items-center gap-1 h-full">
                 <span class="inline-flex items-center justify-center text-[11px] font-black px-1.5 py-0.5 rounded border shrink-0 leading-none ${cfg.badgeCls}">
@@ -233,6 +233,7 @@
               </div>
             `;
             const songInput = tdSongRow.querySelector('input');
+            bindServeSongEditor(songInput, week.id, currentQuarterKey, cfg);
             songInput.addEventListener('keydown', (e) => {
               if (e.isComposing || e.key !== 'Enter') return;
               if (e.shiftKey) return;
@@ -425,6 +426,35 @@
         focusEditableCell(nextTd);
       }
       return nextTd;
+    }
+
+    // Songs share the phone formula bar, while keeping their native desktop
+    // input and the existing worship-column permissions and save pipeline.
+    function bindServeSongEditor(input, weekId, editQuarter, cfg) {
+      const liveWeek = () => currentQuarterKey === editQuarter ? quarter().weeks.find(w => w.id === weekId) : null;
+      const valid = () => input.isConnected && !input.readOnly && !input.disabled && canEditCol('worship') && !!liveWeek()?.songs;
+      const read = () => liveWeek()?.songs?.[cfg.key] || '';
+      input._serveMobileEdit = {
+        label: cfg.label,
+        valid,
+        read,
+        preview: value => { input.value = value; },
+        commit: (value, initial) => {
+          if (!valid()) { input.value = read(); return; }
+          const previous = read();
+          const cleaned = String(value).trim();
+          if (cleaned === initial || (previous !== initial && previous !== cleaned)) {
+            input.value = previous;
+            if (cleaned !== initial && previous !== cleaned) showToast('此格已被其他人修改，本次未覆蓋');
+            return;
+          }
+          input.value = cleaned;
+          if (previous === cleaned) return;
+          liveWeek().songs[cfg.key] = cleaned;
+          saveRosterDraft();
+          renderMobileCards();
+        }
+      };
     }
 
     function createNameCell(weekIdx, colKey, rowIdx, value, globalRow, gridCol) {

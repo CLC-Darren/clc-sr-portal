@@ -128,7 +128,7 @@
         selectionRange = {startR:r,startC:c,endR:r,endC:c};
         updateSelectionVisuals();
       }
-      if (target.matches('.roster-name-editor')) startTouchEdit(td);
+      if (target.matches('.roster-name-editor, input[data-song-row]')) startTouchEdit(td);
       else { target.focus(); if (target.isContentEditable) { const range = document.createRange(); range.selectNodeContents(target); range.collapse(false); const sel = window.getSelection(); if (sel) { sel.removeAllRanges(); sel.addRange(range); } } }
       return true;
     }
