@@ -188,6 +188,7 @@
     function startTouchEdit(td) {
       const target = td.querySelector('.roster-name-editor');
       if (!target || target.contentEditable !== 'true') return;
+      if (window.ServeCellEditor?.open(td, target)) return;
       target.focus();
       const sel = window.getSelection(), range = document.createRange();
       range.selectNodeContents(target); range.collapse(false);
@@ -321,7 +322,7 @@
             selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
             updateSelectionVisuals();
             if (isEditableName) startTouchEdit(td);
-            else requestServeCellEdit(td);
+            else { window.ServeCellEditor?.finish(); requestServeCellEdit(td); }
           }
           return;
         }
@@ -336,7 +337,7 @@
         selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
         updateSelectionVisuals();
         if (isEditableName) startTouchEdit(td); // 點一下就編輯、跳鍵盤
-        else requestServeCellEdit(td);
+        else { window.ServeCellEditor?.finish(); requestServeCellEdit(td); }
       }, { passive: false });
 
       // Suppress native browser contextmenu on mobile long-press / desktop right-click and show custom menu
