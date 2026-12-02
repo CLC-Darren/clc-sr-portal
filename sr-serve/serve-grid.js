@@ -195,6 +195,19 @@
     }
     const isEditingCell = td => { const a = document.activeElement; return !!(a && td.contains(a) && (a.isContentEditable || (/^(INPUT|TEXTAREA)$/.test(a.tagName) && !a.readOnly && !a.disabled))); };
     function attachGridCellEvents(td, globalRow, gridCol, isEditableName) {
+      // Right mouse down can focus a contenteditable before contextmenu fires.
+      // Capture the previous mode, and cancel that default focus in grid mode.
+      let rightGesture = null;
+      function rememberRightGesture(e) {
+        if (e.button !== 2 || e.pointerType === 'touch' ||
+            e.sourceCapabilities?.firesTouchEvents === true) return;
+        if (e.type === 'pointerdown' || !rightGesture || Date.now() - rightGesture.time > 1500) {
+          rightGesture = { native: nativeCellGesture(td) || isEditingCell(td), time: Date.now() };
+        }
+        if (!rightGesture.native && e.cancelable) e.preventDefault();
+      }
+      td.addEventListener('pointerdown', rememberRightGesture, true);
+      td.addEventListener('mousedown', rememberRightGesture, true);
       td.addEventListener('touchstart', (e) => {
         isTouchInteraction = true;
         clearGridTouchCell();
@@ -328,14 +341,16 @@
 
       // Suppress native browser contextmenu on mobile long-press / desktop right-click and show custom menu
       td.addEventListener('contextmenu', (e) => {
-        const fromTouch = gridTouchCell === td ||
+        const right = rightGesture && Date.now() - rightGesture.time <= 1500 ? rightGesture : null;
+        rightGesture = null;
+        const fromTouch = !right && (gridTouchCell === td ||
           (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) ||
-          (consumedTouchCell === td && Date.now() <= consumedTouchUntil);
-        // Like Sheets: right-click a selected cell for grid actions; after
-        // entering its text editor, use the system menu even without a selection.
-        const native = nativeCellGesture(td) ||
-          (fromTouch && gridTouchCell === td ? gridTouchNative : isEditingCell(td));
-        if (native && !(consumedTouchCell === td && Date.now() <= consumedTouchUntil)) {
+          (consumedTouchCell === td && Date.now() <= consumedTouchUntil));
+        // Decide from the state before the right click, never from focus
+        // acquired by that same click. Keep existing touch semantics intact.
+        const native = right ? right.native : (nativeCellGesture(td) ||
+          (fromTouch && gridTouchCell === td ? gridTouchNative : isEditingCell(td)));
+        if (native && (right || !(consumedTouchCell === td && Date.now() <= consumedTouchUntil))) {
           clearLongPressTimer(); longPressTriggered = false; isTouchExtendingRange = false;
           closeCellContextMenu(); e.stopPropagation(); return;
         }
@@ -363,10 +378,8 @@
       });
 
       td.addEventListener('mousedown', (e) => {
+        if (e.button === 2) return; // already handled in capture phase
         if (nativeCellGesture(td) || isEditingCell(td)) return;
-        if (e.button === 2) {
-          return;
-        }
         if (e.button !== 0) return;
         // 已在編輯這一格：交給瀏覽器，點哪裡游標就停哪裡
         if (isEditableName && !e.shiftKey && !e.ctrlKey && !e.metaKey && document.activeElement && td.contains(document.activeElement) && document.activeElement.isContentEditable) {
