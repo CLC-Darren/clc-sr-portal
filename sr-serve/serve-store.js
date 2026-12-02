@@ -194,7 +194,7 @@
           if (validRosterWeeks(data.weeks)) {
             // Avoid overwriting cell currently being typed into
             const activeEl = document.activeElement;
-            const isEditing = activeEl && (activeEl.isContentEditable || activeEl.tagName === 'INPUT');
+            const isEditing = (activeEl && (activeEl.isContentEditable || activeEl.tagName === 'INPUT')) || window.ServeCellEditor?.isActive();
             isApplyingRemoteSnapshot = true;
             ensureQuarterExists(qKey).weeks = data.weeks;
             if (Array.isArray(data.calendar) && data.calendar.every(entry => entry && typeof entry.date === 'string' && typeof entry.label === 'string' && Object.hasOwn(CALENDAR_LABELS, entry.type))) {
