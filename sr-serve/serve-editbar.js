@@ -2,7 +2,7 @@
    只在手機／平板（觸控）正在格子裡打字時出現，貼在鍵盤正上方：復原／重做／完成。不打字時完全看不到、不佔版面。
    復原：格子裡有打字就先復原字；沒有就復原上一個動作（ServeUndo）。編輯的格子會自動捲到鍵盤上方。 */
 (function () {
-  if (!window.matchMedia || !matchMedia('(pointer: coarse)').matches) return;
+  if (!window.matchMedia || !(matchMedia('(pointer: coarse)').matches || matchMedia('(any-pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent))) return;
   const vv = window.visualViewport;
   const bar = document.createElement('div');
   bar.id = 'serve-edit-bar';
@@ -12,21 +12,54 @@
   let editor = null, startText = '';
   const roster = document.getElementById('roster-scroll');
   const vk = navigator.virtualKeyboard;
+  const standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+  let geometryTimer = 0, lastGeometry = '', openedAt = 0, fallbackTried = false;
+  let baseline = 0;
+  const probe = document.createElement('div');
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.cssText = 'position:fixed;bottom:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;';
+  document.body.append(probe);
   let previousOverlay = null, savedMaxHeight = '', savedPadding = '';
   let frame = 0, needsReveal = false, focusVersion = 0;
 
   const isCellEditor = el => el && el.isContentEditable && el.closest && el.closest('#roster-tbody, #mobile-cards-list, #desktop-table-section');
 
-  // Keep the known-working keyboard geometry path in both tabs and PWAs.
-  // Reject zero/invalid geometry and clamp to the visible layout.
-  function visibleBottom() {
-    const layoutBottom = Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight);
-    const visualBottom = vv && vv.height > 0 ? vv.offsetTop + vv.height : layoutBottom;
-    const rect = vk && vk.overlaysContent && vk.boundingRect;
-    if (rect && rect.height > 0 && rect.top > 0) return Math.min(layoutBottom, visualBottom, rect.top);
-    return Math.min(layoutBottom, visualBottom);
+  // Native resizes-content is preferred in browser tabs. In a standalone
+  // Android app, preserve VirtualKeyboard geometry as an alternative.
+  function viewportBottom() {
+    const layout = document.documentElement.clientHeight || window.innerHeight;
+    const fixedBottom = probe.getBoundingClientRect().bottom;
+    const visual = vv && vv.height > 0 ? vv.offsetTop + vv.height : window.innerHeight;
+    return Math.min(layout, window.innerHeight, visual, fixedBottom > 0 ? fixedBottom : Infinity);
   }
-
+  function keyboardTop() {
+    try {
+      const r = vk && vk.boundingRect;
+      return r && r.height > 0 && r.top > 0 ? r.top : 0;
+    } catch (_) { return 0; }
+  }
+  function visibleBottom() {
+    const bottom = viewportBottom();
+    const kb = keyboardTop();
+    // If the native viewport already shrank, don't subtract the keyboard
+    // again. If overlay mode is active, the reported top is the actual edge.
+    return kb > 0 && (vk.overlaysContent || bottom >= baseline - 80)
+      ? Math.min(bottom, kb) : bottom;
+  }
+  function watchGeometry() {
+    if (bar.hidden || !editor || !editor.isConnected) { hide(); return; }
+    const b = viewportBottom(), k = keyboardTop();
+    // Some Brave/PWA builds accept overlay mode but never report a keyboard
+    // rectangle. Return to native resizing rather than leave the bar covered.
+    if (vk && vk.overlaysContent && !fallbackTried && Date.now() - openedAt > 650 &&
+        !k && b >= baseline - 80) {
+      fallbackTried = true;
+      try { vk.overlaysContent = false; } catch (_) {}
+    }
+    const key = [b, k, vv?.offsetTop || 0, window.innerWidth, visibleBottom()].map(n => Math.round(n)).join(':');
+    if (key !== lastGeometry) { lastGeometry = key; schedule(true); }
+  }
+  
   function place(reveal) {
     if (bar.hidden || !editor || !editor.isConnected) return;
     const bottom = visibleBottom();
@@ -86,26 +119,32 @@
     if (bar.hidden) {
       savedMaxHeight = roster ? roster.style.maxHeight : '';
       savedPadding = document.body.style.paddingBottom;
-      // The overlay geometry is also necessary in affected Android tabs.
+      baseline = viewportBottom();
+      openedAt = Date.now(); lastGeometry = ''; fallbackTried = false;
       if (vk) {
         try {
           previousOverlay = vk.overlaysContent;
-          vk.overlaysContent = true;
+          // Do not override the page's resizes-content behavior in Brave tabs.
+          // Installed apps retain the previously working overlay fallback.
+          vk.overlaysContent = standalone;
         } catch (_) { previousOverlay = null; }
       }
+      clearInterval(geometryTimer);
+      geometryTimer = setInterval(watchGeometry, 120);
     }
     editor = el; startText = el.innerText;
     bar.hidden = false;
     const version = ++focusVersion;
     schedule(true);
     // Some Android keyboards report their geometry after the opening animation.
-    [80, 250, 500, 850].forEach(ms => setTimeout(() => {
+    [0, 80, 180, 350, 500, 850, 1200].forEach(ms => setTimeout(() => {
       if (version === focusVersion && editor === el) schedule(true);
     }, ms));
   }
   function hide() {
     if (bar.hidden) return;
     editor = null; bar.hidden = true; ++focusVersion;
+    clearInterval(geometryTimer); geometryTimer = 0; lastGeometry = '';
     if (roster) roster.style.maxHeight = savedMaxHeight;
     document.body.style.paddingBottom = savedPadding;
     if (vk && previousOverlay !== null) {
@@ -138,7 +177,7 @@
     if (Date.now() - lastAct < 300) return; // touchend + click 只算一次
     lastAct = Date.now();
     const el = editor;
-    if (a === 'done') { if (el) el.blur(); return; }
+    if (a === 'done') { if (el) el.blur(); hide(); return; }
     const typed = el && el.innerText !== startText;
     if (typed) { document.execCommand(a); return; }
     if (el) el.blur();
