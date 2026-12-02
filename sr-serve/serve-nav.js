@@ -20,8 +20,7 @@
     }
 
     function switchYear(yearVal) {
-      const qCode = currentQuarterKey.split('-')[1] || 'Q1';
-      switchQuarter(`${yearVal}-${qCode}`);
+      switchQuarter(`${yearVal}-Q1`);
     }
 
     function switchQuarter(qKey, syncUrl = true) {

@@ -12,13 +12,10 @@
   let editor = null, startText = '';
   const roster = document.getElementById('roster-scroll');
   const vk = navigator.virtualKeyboard;
-  // Configure the keyboard mode BEFORE any editor receives focus. Chromium
-  // can ignore a mode change made after the IME has already begun opening.
+  // Use the native visual-viewport resize policy for all touch browsers.
+  // Do not let a successful but non-reporting overlay API suppress resizing.
   const android = /Android/i.test(navigator.userAgent);
-  let overlayEnabled = false;
-  if (android && vk) {
-    try { vk.overlaysContent = true; overlayEnabled = vk.overlaysContent; } catch (_) {}
-  }
+  if (vk) { try { vk.overlaysContent = false; } catch (_) {} }
   const probe = document.createElement('div');
   probe.setAttribute('aria-hidden', 'true');
   probe.style.cssText = 'position:fixed;bottom:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;';
@@ -28,57 +25,55 @@
   document.body.append(probe,insetProbe);
   let savedMaxHeight = '', savedPadding = '';
   let frame = 0, needsReveal = false, focusVersion = 0;
-  let geometryTimer = 0, lastGeometry = '', openedAt = 0, fallbackTried = false;
-  let baseline = 0;
+  let geometryTimer = 0, lastGeometry = '';
   const debug = new URLSearchParams(location.search).get('kbdebug') === '1';
   let debugBox = null;
   if (debug) {
     debugBox = document.createElement('pre');
     debugBox.style.cssText = 'position:fixed;top:5px;left:5px;max-width:95vw;z-index:99999;background:#123321;color:#fff;font:11px/1.3 monospace;padding:7px;border-radius:6px;pointer-events:none;white-space:pre-wrap;';
     document.body.append(debugBox);
-    debugBox.textContent = 'Keyboard docking v6 · tap an editable cell';
+    debugBox.textContent = 'Keyboard docking v7 · tap an editable cell';
   }
 
   const isCellEditor = el => el && el.isContentEditable && el.closest && el.closest('#roster-tbody, #mobile-cards-list, #desktop-table-section');
   function geometry() {
     const fixed = probe.getBoundingClientRect().bottom || window.innerHeight;
-    const visual = vv && vv.height > 0 ? vv.offsetTop + vv.height : window.innerHeight;
     const layout = document.documentElement.clientHeight || window.innerHeight;
+    const viewTop = vv && Number.isFinite(vv.offsetTop) ? vv.offsetTop : 0;
+    const viewHeight = vv && vv.height > 0 ? vv.height : window.innerHeight;
+    const visual = viewTop + viewHeight;
     let rectTop = 0, rectHeight = 0;
     try { const r = vk?.boundingRect; if (r && r.height > 0 && r.top > 0) { rectTop = r.top; rectHeight = r.height; } } catch (_) {}
     const inset = insetProbe.getBoundingClientRect();
-    const insetHeight = inset.height > 0 ? Math.max(0, fixed - inset.top) : 0;
-    let bottom = Math.min(fixed, visual, window.innerHeight, layout);
-    // The keyboard rect is a layout-viewport coordinate, not a delta.
-    // CSS env is a second independent signal, used if the rect is unavailable.
-    if (overlayEnabled) {
-      if (rectTop > 0) bottom = Math.min(bottom, rectTop);
-      else if (insetHeight > 0) bottom = Math.min(bottom, fixed - insetHeight);
-    }
-    return {fixed,visual,layout,rectTop,rectHeight,insetHeight,bottom,offset:Math.max(0,fixed-bottom)};
+    const insetHeight = inset.height > 0 ? Math.max(0,fixed-inset.top) : 0;
+    // Height loss is independent of caret position. offsetTop accounts for
+    // any automatic pan only when the browser actually pans the viewport.
+    let bottom = Math.min(fixed,visual,layout,window.innerHeight);
+    if (rectTop > 0) bottom = Math.min(bottom,rectTop);
+    if (insetHeight > 0) bottom = Math.min(bottom,fixed-insetHeight);
+    return {fixed,visual,layout,viewTop,viewHeight,rectTop,rectHeight,insetHeight,bottom,offset:Math.max(0,fixed-bottom)};
   }
   function watchGeometry() {
     if (bar.hidden || !editor || !editor.isConnected) { hide(); return; }
-    let g = geometry();
-    // If overlay is accepted but returns no usable geometry, fall back once
-    // to the native resizes-content mode rather than guessing a keyboard size.
-    if (overlayEnabled && !fallbackTried && Date.now() - openedAt > 900 &&
-        !g.rectTop && !g.insetHeight && g.bottom >= baseline - 60) {
-      fallbackTried = true;
-      try { vk.overlaysContent = false; overlayEnabled = vk.overlaysContent; } catch (_) {}
-      g = geometry();
+    const g = geometry();
+    const key = [g.fixed,g.visual,g.layout,g.viewTop,g.viewHeight,g.rectTop,g.insetHeight,g.bottom].map(n=>Math.round(n)).join(':');
+    if (key !== lastGeometry || Math.abs(bar.getBoundingClientRect().bottom-g.bottom)>2) {
+      const changed = key !== lastGeometry;
+      lastGeometry = key;
+      schedule(changed);
     }
-    const key = [g.fixed,g.visual,g.layout,g.rectTop,g.insetHeight,g.bottom,vv?.offsetTop||0].map(n=>Math.round(n)).join(':');
-    if (key !== lastGeometry) { lastGeometry = key; schedule(true); }
-    if (debugBox) debugBox.textContent = 'Keyboard docking v6\nmode: '+(overlayEnabled?'overlay':'resize')+'\nfixed: '+Math.round(g.fixed)+' visual: '+Math.round(g.visual)+' layout: '+Math.round(g.layout)+'\nkeyboard top: '+Math.round(g.rectTop)+' height: '+Math.round(g.rectHeight)+'\nCSS inset: '+Math.round(g.insetHeight)+' bottom: '+Math.round(g.bottom)+' offset: '+Math.round(g.offset)+'\nbar bottom: '+Math.round(bar.getBoundingClientRect().bottom);
+    if (debugBox) debugBox.textContent = 'Keyboard docking v7\nmode: native visual resize\nfixed: '+Math.round(g.fixed)+' visual: '+Math.round(g.visual)+' layout: '+Math.round(g.layout)+'\nvisual height: '+Math.round(g.viewHeight)+' offsetTop: '+Math.round(g.viewTop)+'\nkeyboard top: '+Math.round(g.rectTop)+' height: '+Math.round(g.rectHeight)+'\nCSS inset: '+Math.round(g.insetHeight)+' bottom: '+Math.round(g.bottom)+' offset: '+Math.round(g.offset)+'\nbar bottom: '+Math.round(bar.getBoundingClientRect().bottom);
   }
   function place(reveal) {
     if (bar.hidden || !editor || !editor.isConnected) return;
     const g = geometry(), bottom = g.bottom;
-    // Anchor to the actual CSS fixed viewport edge, not an assumed top
-    // coordinate. Clamp the offset to avoid placing the bar below the screen.
-    bar.style.top = 'auto';
-    bar.style.bottom = g.offset + 'px';
+    // Position by visible viewport coordinates, not by editor location.
+    // Correct the actual measured bar edge for Chromium fixed-layer quirks.
+    bar.style.bottom = 'auto';
+    const targetTop = Math.max(g.viewTop, bottom - bar.offsetHeight);
+    bar.style.top = targetTop + 'px';
+    const error = bottom - bar.getBoundingClientRect().bottom;
+    if (Math.abs(error) > 1) bar.style.top = (targetTop + error) + 'px';
     const barTop = bar.getBoundingClientRect().top;
     const viewTop = vv ? vv.offsetTop : 0;
     const covered = Math.max(0, window.innerHeight - bottom);
@@ -128,8 +123,7 @@
     if (bar.hidden) {
       savedMaxHeight = roster ? roster.style.maxHeight : '';
       savedPadding = document.body.style.paddingBottom;
-      baseline = geometry().bottom;
-      openedAt = Date.now(); lastGeometry = ''; fallbackTried = false;
+      lastGeometry = '';
       clearInterval(geometryTimer);
       geometryTimer = setInterval(watchGeometry, 120);
     }
@@ -148,7 +142,7 @@
     clearInterval(geometryTimer); geometryTimer = 0; lastGeometry = '';
     if (roster) roster.style.maxHeight = savedMaxHeight;
     document.body.style.paddingBottom = savedPadding;
-    if (debugBox) debugBox.textContent = 'Keyboard docking v6 · tap an editable cell';
+    if (debugBox) debugBox.textContent = 'Keyboard docking v7 · tap an editable cell';
   }
 
   document.addEventListener('focusin', e => { if (isCellEditor(e.target)) show(e.target); });
@@ -160,7 +154,7 @@
   window.addEventListener('orientationchange', () => schedule(true));
   if (vv) {
     vv.addEventListener('resize', () => schedule(true));
-    vv.addEventListener('scroll', () => schedule());
+    vv.addEventListener('scroll', () => schedule(true));
   }
   if (vk) vk.addEventListener('geometrychange', () => { watchGeometry(); schedule(true); });
 
