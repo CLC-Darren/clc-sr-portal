@@ -12,29 +12,34 @@
   let editor = null, startText = '';
   const roster = document.getElementById('roster-scroll');
   const vk = navigator.virtualKeyboard;
+  const standalone = matchMedia('(display-mode: standalone)').matches ||
+    matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
   let previousOverlay = null, savedMaxHeight = '', savedPadding = '';
   let frame = 0, needsReveal = false, focusVersion = 0;
 
   const isCellEditor = el => el && el.isContentEditable && el.closest && el.closest('#roster-tbody, #mobile-cards-list, #desktop-table-section');
 
-  // Layout viewport, visual viewport and Android VirtualKeyboard geometry can
-  // differ between a browser tab and a standalone PWA. Use the nearest edge.
+  // In browser tabs (including Brave Private), let resizes-content handle
+  // the keyboard. Overlay geometry can include browser chrome in its offset.
+  // Only use the overlay API in installed apps, where it was needed.
   function visibleBottom() {
-    let bottom = Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight);
-    if (vv) bottom = Math.min(bottom, vv.offsetTop + vv.height);
-    const rect = vk && vk.boundingRect;
-    if (rect && rect.height > 0) bottom = Math.min(bottom, rect.top);
-    return bottom;
+    const layoutBottom = document.documentElement.clientHeight || window.innerHeight;
+    const visualBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    const rect = standalone && vk && vk.overlaysContent && vk.boundingRect;
+    if (rect && rect.height > 0) return Math.min(layoutBottom, visualBottom, rect.top);
+    return visualBottom;
   }
 
   function place(reveal) {
     if (bar.hidden || !editor || !editor.isConnected) return;
     const bottom = visibleBottom();
-    const top = Math.max(0, bottom - bar.offsetHeight);
-    bar.style.top = top + 'px';
-    // Correct for browsers that move fixed elements with the visual viewport.
-    const error = bottom - bar.getBoundingClientRect().bottom;
-    if (Math.abs(error) > 0.5) bar.style.top = (top + error) + 'px';
+    // Start at the actual fixed viewport edge. If the layout itself was
+    // resized, bottom:0 is already flush; otherwise compensate only once
+    // for the measured difference to the visible edge.
+    bar.style.top = 'auto';
+    bar.style.bottom = '0px';
+    const inset = bar.getBoundingClientRect().bottom - bottom;
+    if (Math.abs(inset) > 1) bar.style.bottom = inset + 'px';
     const barTop = bar.getBoundingClientRect().top;
     const viewTop = vv ? vv.offsetTop : 0;
     const covered = Math.max(0, window.innerHeight - bottom);
@@ -84,8 +89,9 @@
     if (bar.hidden) {
       savedMaxHeight = roster ? roster.style.maxHeight : '';
       savedPadding = document.body.style.paddingBottom;
-      // Opt in only during cell editing; other inputs retain normal resizing.
-      if (vk) {
+      // Browser tabs use native resizing, avoiding conflicting keyboard modes.
+      // Keep the overlay fallback for standalone apps.
+      if (standalone && vk) {
         try {
           previousOverlay = vk.overlaysContent;
           vk.overlaysContent = true;
