@@ -17,7 +17,7 @@
     };
   </script>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;900&amp;family=Quicksand:wght@600;700&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="serve.css?v=8">
+  <link rel="stylesheet" href="serve.css?v=9">
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -92,6 +92,10 @@
         <div id="quarter-folder-tabs" class="quarter-folder-tabs shrink-0" role="tablist" aria-label="季度分頁">
           <!-- Rendered dynamically -->
         </div>
+        <nav id="quarter-step-nav" aria-label="相鄰季度">
+          <button type="button" id="quarter-prev" onclick="stepRosterQuarter(-1)">‹ 上一季</button>
+          <button type="button" id="quarter-next" onclick="stepRosterQuarter(1)">下一季 ›</button>
+        </nav>
         <span id="week-count-badge" class="text-xs font-bold text-[#6C8570] whitespace-nowrap shrink-0"></span>
       </div>
 
@@ -292,15 +296,15 @@
   <script src="serve-seed.js?v=1"></script>
   <script src="serve-state.js?v=1"></script>
   <script src="serve-store.js?v=11"></script>
-  <script src="serve-calendar.js?v=12"></script>
+  <script src="serve-calendar.js?v=13"></script>
   <script src="https://clc-dx04.pages.dev/shared/search/voice-input.v1.js?v=1"></script>
   <script src="serve-search.js?v=5"></script>
-  <script src="serve-nav.js?v=1"></script>
+  <script src="serve-nav.js?v=2"></script>
   <script src="serve-table.js?v=9"></script>
   <script src="serve-grid.js?v=6"></script>
   <script src="serve-admin.js?v=3"></script>
   <script src="serve-mobile.js?v=7"></script>
-  <script src="serve-main.js?v=11"></script>
+  <script src="serve-main.js?v=12"></script>
   <script src="serve-print.js?v=2"></script>
   <script src="serve-undo.js?v=1"></script>
   <script src="serve-namefix.js?v=1"></script>

@@ -694,3 +694,21 @@
     #serve-edit-bar[hidden] { display: none; }
     #serve-edit-bar button { flex: 1; height: 38px; border-radius: 10px; border: 1px solid #C5DEC8; background: #fff; color: #2C5E34; font-weight: 900; font-size: 15px; }
     #serve-edit-bar button.is-done { background: #3D7A47; border-color: #3D7A47; color: #fff; }
+
+/* Compact admin mode segmented switch; no icon or redundant role label. */
+.serve-mode-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; border-top:1px solid #E3EDE4; font-size:12px; color:#6C8570; white-space:nowrap; }
+.serve-mode-toggle { position:relative; display:inline-flex; isolation:isolate; align-items:center; padding:2px; border:1px solid #C5DEC8; border-radius:999px; background:#EEF6EE; flex-shrink:0; }
+.serve-mode-toggle .serve-mode-thumb { position:absolute; inset:2px auto 2px 2px; width:calc((100% - 4px)/2); background:#3D7A47; border-radius:999px; z-index:-1; }
+.serve-mode-toggle.is-editing .serve-mode-thumb { transform:translateX(100%); }
+.serve-mode-toggle button { background:transparent; border:0; border-radius:999px; color:#2C5E34; font-size:12px; line-height:20px; padding:2px 9px; font-weight:800; white-space:nowrap; }
+.serve-mode-toggle button[aria-pressed="true"] { color:#fff; }
+.serve-mode-toggle button:focus-visible { outline:2px solid #2C5E34; outline-offset:2px; }
+/* Adjacent quarter text navigation: desktop only. */
+#quarter-step-nav { display:none; }
+@media (min-width:900px) and (pointer:fine) {
+  #quarter-step-nav { display:inline-flex; align-items:center; flex-shrink:0; gap:12px; padding-left:10px; margin-left:2px; border-left:1px solid #D4E4D6; white-space:nowrap; }
+  #quarter-step-nav button { color:#3D7A47; font-size:12px; font-weight:700; line-height:26px; padding:0 2px; background:transparent; border:0; }
+  #quarter-step-nav button:not(:disabled):hover { text-decoration:underline; color:#2C5E34; }
+  #quarter-step-nav button:disabled { color:#A4B5A6; cursor:default; }
+}
+@media (max-width:1024px) and (orientation:portrait) { #quarter-step-nav { display:none; } }

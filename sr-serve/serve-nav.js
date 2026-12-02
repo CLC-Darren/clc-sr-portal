@@ -45,6 +45,28 @@
       showToast(`已切換至 ${q.year} 年 ${q.title}`);
     }
 
+    // Derive valid navigation from the existing supported year/quarter controls.
+    function adjacentRosterQuarter(delta) {
+      const [year, code] = currentQuarterKey.split('-');
+      const serial = Number(year) * 4 + Number(code.slice(1)) - 1 + delta;
+      const nextYear = String(Math.floor(serial / 4));
+      const years = [...document.getElementById('year-selector').options].map(o => o.value);
+      return years.includes(nextYear) ? nextYear + '-Q' + (serial % 4 + 1) : null;
+    }
+    function stepRosterQuarter(delta) {
+      const qKey = adjacentRosterQuarter(delta);
+      if (qKey) switchQuarter(qKey);
+    }
+    function updateQuarterStepNav() {
+      for (const [id,delta] of [['quarter-prev',-1],['quarter-next',1]]) {
+        const btn = document.getElementById(id);
+        const qKey = adjacentRosterQuarter(delta);
+        if (!btn) continue;
+        btn.disabled = !qKey;
+        btn.title = qKey ? qKey.replace('-', ' ') : (delta < 0 ? '已是最早季度' : '已是最後季度');
+      }
+    }
+
     function renderQuarterFolderTabs() {
       const container = document.getElementById('quarter-folder-tabs');
       if (!container) return;
@@ -157,6 +179,7 @@
       document.getElementById('header-title-display').textContent = q.title;
       document.title = `${q.year} ${q.title}`;
       renderQuarterFolderTabs();
+      updateQuarterStepNav();
 
       const activeWeeks = rosterSchedule().filter(item => !item.announcement);
       const weekCountText = `共 ${activeWeeks.length} 週聚會`;

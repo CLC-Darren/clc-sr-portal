@@ -114,9 +114,9 @@
       menu.innerHTML =
         '<button type="button" data-m="settings" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#EEF6EE]">⚙️ 後台管理</button>' +
         (window.isSuperuser === true ? '' : '<button type="button" data-m="logout" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#EEF6EE]">✓ 結束編輯</button>') +
-        '<div class="px-3 pt-2 pb-1 text-xs text-gray-500">這一季（只給 Admin、Superuser）</div>' +
-        '<div class="flex gap-1 px-2 pb-2"><button type="button" data-m="view" class="flex-1 px-2 py-1.5 rounded-lg border ' + (editing ? 'border-[#C5DEC8]' : 'bg-[#3D7A47] text-white border-[#3D7A47]') + '">👀 查看</button>' +
-        '<button type="button" data-m="edit" class="flex-1 px-2 py-1.5 rounded-lg border ' + (editing ? 'bg-[#3D7A47] text-white border-[#3D7A47]' : 'border-[#C5DEC8]') + '">✏️ 編輯</button></div>';
+        '<div class="serve-mode-row"><span>本季模式</span><div class="serve-mode-toggle' + (editing ? ' is-editing' : '') + '" role="group" aria-label="本季模式">' +
+        '<span class="serve-mode-thumb" aria-hidden="true"></span><button type="button" data-m="view" aria-pressed="' + !editing + '">查看</button>' +
+        '<button type="button" data-m="edit" aria-pressed="' + editing + '">編輯</button></div></div>';
       document.body.append(menu);
       const close = () => { menu.remove(); document.removeEventListener('click', close); };
       setTimeout(() => document.addEventListener('click', close), 0);

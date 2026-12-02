@@ -138,11 +138,7 @@
       pendingServeCell = null;
       if (ref.q !== currentQuarterKey) return;
       if (focusRequestedServeCell(ref)) return;
-      if (serveIsAdmin() && !adminEditing()) {
-        showServeEditDialog('目前為查看模式', '如需編輯這一季，請由右上角齒輪選單明確切換為「編輯」。');
-      } else {
-        showServeEditDialog('目前無法編輯', '此欄位或季度不在你的可編輯範圍，或尚未到開放時間。');
-      }
+      if (!serveIsAdmin() && !canEditCol(ref.col)) showServeReadOnlyNotice();
     }
     function startServeCellLogin() {
       if (servePopupInFlight) return;
@@ -181,15 +177,19 @@
         }, failed);
       } catch (error) { failed(error); }
     }
+    function showServeReadOnlyNotice() {
+      showServeEditDialog('目前為查看模式', '請於開放編輯區間編輯，或洽Admin開放修改。');
+    }
     function requestServeCellEdit(td) {
       const ref = describeServeCell(td);
       if (!ref || servePopupInFlight || !rosterLoaded || canEditCol(ref.col)) return;
-      if (serveEmail() && serveIsAdmin() && !adminEditing()) {
-        showServeEditDialog('目前為查看模式', '如需編輯這一季，請由右上角齒輪選單明確切換為「編輯」。');
+      // Admins know the gear override; stay quietly read-only in view mode.
+      if (serveEmail() && serveIsAdmin() && !adminEditing()) return;
+      // The message is informational only: never grant or extend permissions.
+      if (serveEmail() && !serveIsAdmin() && !leaderHere().includes(ref.col)) {
+        showServeReadOnlyNotice();
         return;
       }
-      // Known users outside their assigned period/column remain read-only.
-      if (serveEmail() && !serveIsAdmin() && !leaderHere().includes(ref.col)) return;
       if (servePassOk()) return;
       if (!serveEmail() && typeof triggerAdminLogin !== 'function') return;
       const signedIn = !!serveEmail();
