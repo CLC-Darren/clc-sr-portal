@@ -3,8 +3,7 @@
  * Header、登入與權限的程式在 DX 共用檔 shared/header/site-header.v1.js（YA、SR 共用，頁面緊接在本檔後面載入）。
  * 這裡只放 SR 自己的設定：Firebase、頁面類型、頁面齒輪選單。
  */
-// Temporary SR-only mitigation: use the existing Firebase Google popup until
-// the OAuth client's authorized JavaScript origins have been verified.
+// 2026-12-03 平台決策：Google 登入統一交由 Firebase popup（共用 Header），不使用 One Tap。
 window.CLC_HEADER = { site: 'sr', label: 'CLC SR' };
 
 window.firebaseConfig = {
