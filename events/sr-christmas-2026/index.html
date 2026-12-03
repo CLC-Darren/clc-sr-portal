@@ -259,7 +259,8 @@
     .rt-add{border:1.5px dashed #CDBFA9;background:transparent;color:var(--ink-2);border-radius:10px;padding:8px 12px;font:inherit;font-size:.82rem;font-weight:800;cursor:pointer;margin-top:10px}
     .ed-row{align-items:center;gap:10px;margin-top:12px;font-size:.85rem;font-weight:800;color:var(--ink-2)}
     .ed-row input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:#fff}
-    @media print{.xm-tabbar,.xm-side,#clc-header,.edit-bar{display:none!important}.view{display:block!important}body{background:#fff}}
+    [hidden]{display:none!important}
+    @media print{.xm-tabbar,.xm-side,#clc-header,.edit-bar{display:none!important}.view{display:block!important}.event-visitor .view:not(#v-program):not(#v-venue){display:none!important}body{background:#fff}}
   </style>
 </head>
 <body>
@@ -280,7 +281,7 @@
       <div class="xm-side-title"><small data-k="t.sideKicker">CHRISTMAS 2026</small><b data-k="t.sideTitle" style="white-space:pre-line">江翠加樂
 聖誕感恩餐會</b></div>
       <nav id="sideNav"></nav>
-      <div class="xm-side-foot">🔒 目前只有 SR Superuser 看得到這一頁。<br><span data-k="t.sideFoot">資料來源：彭園菜單（11/14）、場地圖、2025 餐會流程表。</span></div>
+      <div class="xm-side-foot" id="accessNote">🔒 總覽、菜單、籌備及報名限 SR Superuser。<br><span data-k="t.sideFoot">資料來源：彭園菜單（11/14）、場地圖、2025 餐會流程表。</span></div>
     </aside>
 
     <main class="xm-main">
@@ -527,6 +528,7 @@
     const DEFAULTS = {
       menuVersion: '20261117',
       staffingVersion: '20261203',
+      programVersion: '20261203-songs',
       hero: { year: '2026', title: '加樂聖誕餐會', top: 'MERRY', script: 'Christmas', bottom: 'HAPPY NEW YEAR' },
       start: '2026-12-10T12:00',
       t: {},
@@ -766,6 +768,21 @@ Dear 【行政同工】：
           add(show, 'desc', '11:30 就定位；主持：夢凌；小幫手：Elaine（與原名單明玉是否同一人待確認）');
         }
       }
+      if (!remote || remote.programVersion !== DEFAULTS.programVersion) {
+        d.programVersion = DEFAULTS.programVersion;
+        for (const phase of d.program) for (const item of phase.items || []) {
+          if ((item.ttl || '').includes('江翠大明星')) {
+            item.desc = '歌曲：1. 巧合（鳳飛飛） 2. 小城故事（鄧麗君）｜安可曲：3. 愛的路上我和你（歐陽菲菲）';
+            item.links = (item.links || []).filter(([label]) => !/一翦梅|流水年華/.test(label));
+          }
+          if ((item.ttl || '').includes('雪人')) {
+            item.ttl = '第三階段抽獎';
+            item.who = '夢凌主持';
+            item.desc = (item.desc || '').replace(/、和雪人拍照|，和雪人拍照|和雪人拍照|雪人出場/g, '');
+          }
+        }
+        d.todo = d.todo.map(row => row[1] === '新朋友小禮物、雪人裝' ? [row[0], '新朋友小禮物', row[2]] : row);
+      }
       return d;
     };
     DATA = merge(null);
@@ -783,19 +800,27 @@ Dear 【行政同工】：
     const VIEWS = [
       { id: 'overview', ico: '🎄', label: '總覽' },
       { id: 'program', ico: '⏱️', label: '流程' },
-      { id: 'menu', ico: '🍽️', label: '菜單' },
       { id: 'venue', ico: '📍', label: '場地' },
+      { id: 'menu', ico: '🍽️', label: '菜單' },
       { id: 'prep', ico: '📋', label: '籌備' },
       { id: 'registration', ico: '📝', label: '報名 ↗', href: REG_URL }
     ];
-    const navHtml = cls => VIEWS.map(v => v.href
+    let adminAccess = false;
+    const publicViews = new Set(['program', 'venue']);
+    const navHtml = cls => VIEWS.filter(v => adminAccess || publicViews.has(v.id)).map(v => v.href
       ? `<a class="${cls}" href="${v.href}" target="_blank" rel="noopener noreferrer"><span class="ico" aria-hidden="true">${v.ico}</span><span>${v.label}</span></a>`
       : `<button type="button" class="${cls}" data-view="${v.id}"><span class="ico" aria-hidden="true">${v.ico}</span><span>${v.label}</span></button>`
-    ).join('');
-    $('sideNav').innerHTML = navHtml('xm-nav-btn');
-    $('tabbar').innerHTML = navHtml('xm-tab');
+    ).join('') + (adminAccess ? '' : `<button type="button" class="${cls}" data-event-login><span class="ico" aria-hidden="true">🔒</span><span>管理登入</span></button>`);
+    function renderNav() {
+      $('sideNav').innerHTML = navHtml('xm-nav-btn');
+      $('tabbar').innerHTML = navHtml('xm-tab');
+      $('tabbar').style.gridTemplateColumns = 'repeat(' + (adminAccess ? 6 : 3) + ',minmax(0,1fr))';
+      document.body.classList.toggle('event-visitor', !adminAccess);
+    }
+    renderNav();
+    document.addEventListener('click', e => { if (e.target.closest('[data-event-login]')) triggerAdminLogin(); });
     function show(id, push) {
-      if (!VIEWS.some(v => !v.href && v.id === id)) id = 'overview';
+      if (!VIEWS.some(v => !v.href && v.id === id) || (!adminAccess && !publicViews.has(id))) id = adminAccess ? 'overview' : 'program';
       document.querySelectorAll('.view').forEach(el => el.classList.toggle('on', el.id === 'v-' + id));
       document.querySelectorAll('[data-view]').forEach(b => { if (b.dataset.view === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
       if (push) { history.replaceState(null, '', '#' + id); window.scrollTo(0, 0); }
@@ -890,6 +915,7 @@ Dear 【行政同工】：
     }
     function renderAll() {
       renderStatic(); renderOverview(); renderProgram(); renderMenu(); renderFloor(); renderPrep();
+      if (!adminAccess) { $('venueNotes').closest('.card').hidden = true; } else { $('venueNotes').closest('.card').hidden = false; }
       applyEditable();
     }
 
@@ -930,11 +956,12 @@ Dear 【行政同工】：
       wrap.innerHTML = svg; wrap.scrollLeft = sl;
       requestAnimationFrame(centerFloor);
       const total = tbls.reduce((a, t) => a + seated(t), 0), cap = tbls.reduce((a, t) => a + (+t.seats || 0), 0);
-      $('fpCount').textContent = `${tbls.length} 桌・已排 ${total}／${cap} 位`;
-      $('fpHint').textContent = editing ? '拖曳桌子移動位置；點桌子修改桌號、座位數與名單。' : '點桌子看這一桌的名單；綠色是已坐滿。';
+      $('fpCount').textContent = adminAccess ? `${tbls.length} 桌・已排 ${total}／${cap} 位` : '場地示意';
+      $('fpHint').textContent = !adminAccess ? '場地示意圖；實際桌次及名單請向同工確認。' : editing ? '拖曳桌子移動位置；點桌子修改桌號、座位數與名單。' : '點桌子看這一桌的名單；綠色是已坐滿。';
       if (!mapOnly) renderTablePanel();
     }
     function renderTablePanel() {
+      if (!adminAccess) { $('tablePanel').innerHTML = '<div class="h2">🪑 桌次</div><p class="muted">實際桌次及名單請向同工確認。</p>'; return; }
       const t = DATA.floor.tables.find(x => x.id === selTable);
       if (!t) {
         $('tablePanel').innerHTML = `<div class="h2">🪑 桌次</div>
@@ -1115,7 +1142,7 @@ Dear 【行政同工】：
     function flushSave() { if (saveTimer) { clearTimeout(saveTimer); save(); } }
     async function save() {
       saveTimer = null;
-      if (!canSave) return;
+      if (!adminAccess || !canSave) return;
       try {
         await DOC().set({ json: JSON.stringify(DATA), updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: window.currentAdminEmail || '' });
       } catch (err) { console.error(err); toast('儲存失敗（' + (err.code || err.message) + '）'); }
@@ -1132,7 +1159,7 @@ Dear 【行政同工】：
     function startSync() {
       if (unsub || !window.db) return;
       unsub = DOC().onSnapshot({ includeMetadataChanges: true }, snap => {
-        if (snap.metadata.hasPendingWrites) return;
+        if (!adminAccess || snap.metadata.hasPendingWrites) return;
         try {
           if (snap.exists) { pendingRemote = JSON.parse(snap.data().json || '{}'); applyRemote(); }
           if (!snap.metadata.fromCache) { canSave = true; }
@@ -1148,14 +1175,19 @@ Dear 【行政同工】：
     renderAll();
     function gate(a) {
       const ok = !!window.isSuperuser;
-      $('app').hidden = !ok; $('tabbar').hidden = !ok; $('gate').hidden = ok; $('editBar').hidden = !ok;
-      if (ok) { show(location.hash.slice(1)); startSync(); return; }
-      if (editing) $('editToggle').click();
-      const loggedIn = a && a.canView;
-      $('gateTitle').textContent = loggedIn ? '這一頁目前只開放給 Superuser' : '請先登入';
-      $('gateText').textContent = loggedIn ? '2026 加樂聖誕感恩餐會專案頁還在籌備中，開放後會再通知。' : '這是 2026 加樂聖誕感恩餐會的籌備頁，目前只有 SR Superuser 可以檢視。';
-      $('gateLogin').style.display = loggedIn ? 'none' : '';
+      adminAccess = ok;
+      $('app').hidden = false; $('tabbar').hidden = false; $('gate').hidden = true; $('editBar').hidden = !ok;
+      if (!ok) {
+        if (unsub) { unsub(); unsub = null; }
+        canSave = false; clearTimeout(saveTimer); saveTimer = null; pendingRemote = null;
+        editing = false; document.body.classList.remove('editing');
+        $('editToggle').textContent = '✏️ 編輯內容';
+        DATA = merge(null); selTable = null; renderAll();
+      }
+      renderNav(); show(location.hash.slice(1));
+      if (ok) startSync();
     }
+    gate(null);
     if (window.SR && window.SR.onAccess) window.SR.onAccess(gate);
     else window.addEventListener('clc-admin-changed', () => gate({ canView: !!window.canViewAdmin }));
   })();
