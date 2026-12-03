@@ -293,6 +293,12 @@
               <h1 class="h1" id="t-overview" data-k="t.ovTitle">加樂聖誕感恩餐會</h1>
               <p class="sub" data-k="t.ovSub">江子翠行道會・加樂團契｜與長輩一同歡慶救主降生 🎁</p>
             </div>
+            <section class="card" aria-labelledby="next-year-title" style="border:2px solid var(--gold);border-left:6px solid var(--red)">
+              <div class="kicker">2027 REVIEW · 重要待討論</div>
+              <h2 class="h2" id="next-year-title">明年餐會籌備檢討</h2>
+              <p style="margin:8px 0;line-height:1.6">今年同工報名人數過多，明年起需規劃各組服事同工名額上限及邀請資格，研議是否以核心同工為優先邀請對象，建立更完善的報名與邀請機制。</p>
+              <p style="margin:8px 0 0;line-height:1.6">另須一併討論講員等人員是否邀請、邀請對象與原則。以上為待討論事項，尚未定案。</p>
+            </section>
             <section class="card" aria-labelledby="raffle-title">
               <h2 class="h2" id="raffle-title">今年的摸彩獎券</h2>
               <p style="margin:8px 0 0">金方區長提供 <strong>6,000 元</strong>。</p>
@@ -520,6 +526,7 @@
     /* ================= 預設內容（Firestore 還沒存過時使用；Superuser 修改後以 Firestore 為準） ================= */
     const DEFAULTS = {
       menuVersion: '20261117',
+      staffingVersion: '20261203',
       hero: { year: '2026', title: '加樂聖誕餐會', top: 'MERRY', script: 'Christmas', bottom: 'HAPPY NEW YEAR' },
       start: '2026-12-10T12:00',
       t: {},
@@ -734,8 +741,34 @@ Dear 【行政同工】：
         const cash = d.templates.find(t => t.id === 'cash');
         if (cash) cash.text = cash.text.replace('8,000＋10% 服務費', '8,500 元，已含 10% 服務費');
       }
+      if (!remote || remote.staffingVersion !== DEFAULTS.staffingVersion) {
+        d.staffingVersion = DEFAULTS.staffingVersion;
+        const prep = d.program.find(p => p.key === 'prep');
+        const items = prep && Array.isArray(prep.items) ? prep.items : [];
+        const find = name => items.find(i => i.ttl === name);
+        const add = (i, field, value) => {
+          if (i && !(i[field] || '').includes(value)) i[field] = [i[field], value].filter(Boolean).join('｜');
+        };
+        const gathering = find('彭園集合');
+        if (gathering) {
+          if (!(gathering.who || '').includes('靖珍')) gathering.who = (gathering.who || '') + '、靖珍';
+          gathering.desc = (gathering.desc || '').replace(/宗豫攝影。?/g, '').trim();
+          add(gathering, 'desc', '攝影：Ben（待確認）');
+          add(gathering, 'desc', '11:30 全體集合於彭園的同工就定位');
+        }
+        const shuttle = find('接駁車出發');
+        if (shuttle) add(shuttle, 'who', 'Edison 負責安排');
+        const route = find('路隊出發');
+        if (route) route.who = (route.who || '').replace(/、漢威傳道/g, '').replace(/、漢威(?=｜|$)/g, '');
+        const show = find('節目組、音控就位');
+        if (show) {
+          show.ttl = '節目組、音控集合';
+          add(show, 'desc', '11:30 就定位；主持：夢凌；小幫手：Elaine（與原名單明玉是否同一人待確認）');
+        }
+      }
       return d;
     };
+    DATA = merge(null);
     const getPath = p => p.split('.').reduce((o, k) => o == null ? o : o[k], DATA);
     function setPath(p, v) {
       const ks = p.split('.'); const last = ks.pop();
