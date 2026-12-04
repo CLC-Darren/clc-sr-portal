@@ -194,6 +194,22 @@
     .fp-tbl:hover circle.t{fill:#FBEDEE}
     .fp-tbl.sel circle.t{fill:#9E2A31;stroke:#741E24}
     .fp-tbl.sel text.l{fill:#fff}
+    .fp-tbl.seat-match circle.t{stroke:#A9864A;stroke-width:4}
+    .fp-tbl.seat-match.seat-vacant circle.t{fill:#FFF0BD;stroke:#A66B08}
+    .seat-review-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+    .seat-review-tools select{max-width:100%;min-width:110px;padding:8px;font:inherit;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+    .seat-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+    .seat-card{border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+    .seat-card.vacant{border:2px solid #C28C2C;background:#FFFAEA}
+    .seat-card h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;gap:6px}
+    .seat-card ul{list-style:none;padding:0;margin:0}
+    .seat-card li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;padding:4px 0;border-bottom:1px solid var(--line);font-size:.83rem}
+    .seat-card li:last-child{border-bottom:0}
+    .seat-card li span:first-child{color:var(--ink-2);font-size:.75rem}
+    .seat-card .seat-jump{border:0;background:none;color:inherit;font:inherit;font-weight:900;cursor:pointer;padding:0}
+    .seat-card .seat-jump:hover{text-decoration:underline}
+    .seat-pending{margin-top:14px}
+    .seat-pending summary{cursor:pointer;font-weight:800}
     .fp-tbl text.l{font:800 11px Arial,"Microsoft JhengHei",sans-serif;fill:#713A2D;text-anchor:middle;dominant-baseline:central;pointer-events:none}
     .fp-tbl .bd circle{fill:#4F6B48}.fp-tbl .bd text{font:800 8px Arial;fill:#fff;text-anchor:middle;dominant-baseline:central}
     .fp-static text{font:700 10px Arial,"Microsoft JhengHei",sans-serif;fill:#6E625C;text-anchor:middle;dominant-baseline:central}
@@ -302,7 +318,7 @@
             </section>
             <section class="card" aria-labelledby="raffle-title">
               <h2 class="h2" id="raffle-title">今年的摸彩獎券</h2>
-              <p style="margin:8px 0 0">金方區長提供 <strong>6,000 元</strong>。</p>
+              
             </section>
             <div class="hero" id="hero"><img src="images/hero-2026.jpg" alt="加樂聖誕餐會主視覺：酒紅底、松枝、拐杖糖與冬青圍繞的白色圓框" fetchpriority="high">
               <div class="hx hx-year"><span data-k="hero.year"></span></div>
@@ -409,6 +425,7 @@
             </div>
             <div class="card fp-panel" id="tablePanel"></div>
           </div>
+          <div class="card" id="seatReview" hidden></div>
           <!-- 最下方三個區塊 -->
           <div class="grid3">
             <div class="card">
@@ -480,7 +497,7 @@
           <div data-prep="prize" class="stack" hidden>
             <div class="card">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-                <div class="h2" data-k="t.przTitle">🎁 抽獎獎項（2025）</div><span class="pill pill-gold" id="prizeSum"></span>
+                <div class="h2" data-k="t.przTitle">🎁 抽獎獎項（2026）</div><span class="pill pill-gold" id="prizeSum"></span>
               </div>
               <div class="scroll-x"><table class="xt" style="margin-top:8px">
                 <thead><tr><th>獎項</th><th>內容</th><th class="r">名額</th><th class="r">小計</th><th>階段</th></tr></thead>
@@ -529,6 +546,7 @@
       menuVersion: '20261117',
       staffingVersion: '20261203',
       programVersion: '20261203-songs',
+      seatingVersion: '20261204-round1',
       hero: { year: '2026', title: '加樂聖誕餐會', top: 'MERRY', script: 'Christmas', bottom: 'HAPPY NEW YEAR' },
       start: '2026-12-10T12:00',
       t: {},
@@ -783,6 +801,25 @@ Dear 【行政同工】：
         }
         d.todo = d.todo.map(row => row[1] === '新朋友小禮物、雪人裝' ? [row[0], '新朋友小禮物', row[2]] : row);
       }
+      if (!remote || remote.seatingVersion !== DEFAULTS.seatingVersion) {
+        d.seatingVersion = DEFAULTS.seatingVersion;
+        d.confirm = d.confirm.filter(c => !['日期','桌數'].includes(c[0]));
+        if (!d.confirm.some(c => /輪椅/.test(c.join(' ')))) d.confirm.push(['瑞君小組輪椅座位','確認輪椅通道、座位及福音車接送；活動前再次提醒。']);
+        d.prizes = d.prizes.filter(p => !/^(一獎|二獎|三獎|[金][芳方]區長)/.test(p[0]));
+        for (const phase of d.program) for (const item of phase.items || []) {
+          if (Array.isArray(item.prizes)) item.prizes = item.prizes.filter(p => !/^(一獎|二獎|三獎|金[芳方]區長)/.test(p));
+        }
+        d.t.przTitle = '🎁 抽獎獎項（2026）';
+        // Only remap the empty original map. Existing edited positions/rosters are preserved.
+        if (d.floor.tables.length === 30 && d.floor.tables.every(t => !(t.people || []).length)) {
+          const order = [2,1,3,11,10,16,7,13,18,6,12,17,5,9,15,4,8,14,19,22,25,28,20,23,27,21,24,26,29];
+          const positions = DEFAULTS.floor.tables;
+          d.floor.tables.forEach(t => {
+            const i = Number(t.label);
+            if (i >= 1 && i <= 29) { const p = positions.find(x => x.id === 't'+order[i-1]); if(p){t.x=p.x;t.y=p.y;} }
+          });
+        }
+      }
       return d;
     };
     DATA = merge(null);
@@ -945,11 +982,69 @@ Dear 【行政同工】：
     // 手機上場地圖可左右滑：第一次看到時先捲到桌子所在的中間區域
     function centerFloor() { const w = $('fpWrap'); if (!w._c && w.clientWidth && w.scrollWidth > w.clientWidth) { w.scrollLeft = w.scrollWidth * 0.29; w._c = 1; } }
     const seated = t => (t.people || []).filter(x => String(x).trim()).length;
+    const seatRegions = {'翊婕牧區':['翊婕小組','春梅小組','文寶小組'],'金芳牧區':['家玲小組','惠玲小組','美燕小組','淑美小組','美鈴小組','文菽小組','月嬌小組'],'菡翎牧區':['菡翎小組','瑞君小組','曉艾小組','夢凌小組'],'培榮／文泉／健誠（暫分區）':['培榮小組','文泉小組','健誠小組']};
+    const seatFilters = {region:'',group:'',service:''};
+    const seatGroup = p => String(p).split(/[｜|]/).slice(1).join('｜').trim();
+    const seatName = p => String(p).split(/[｜|]/)[0].trim();
+    const hasSeatFilter = () => Object.values(seatFilters).some(Boolean);
+    const seatMatchPerson = p => {
+      const g=seatGroup(p);
+      return (!seatFilters.region || (seatRegions[seatFilters.region]||[]).includes(g)) &&
+        (!seatFilters.group || seatFilters.group===g) && (!seatFilters.service || seatFilters.service===g);
+    };
+    const seatMatch = t => (t.people||[]).some(seatMatchPerson);
+    const seatRoom = t => Math.max(0,Number(t.seats||10)-seated(t));
+    function renderSeatReview(){
+      const el=$('seatReview');
+      el.hidden=!adminAccess;
+      if(!adminAccess){el.replaceChildren();return;}
+      const ts=DATA.floor.tables;
+      const pending=Array.isArray(DATA.floor.unassigned)?DATA.floor.unassigned:[];
+      const groups=[...new Set([...ts.flatMap(t=>t.people||[]),...pending].map(seatGroup).filter(Boolean))];
+      const opts=(arr,value,label)=>'<option value="">'+esc(label)+'</option>'+arr.map(v=>'<option value="'+esc(v)+'"'+(v===value?' selected':'')+'>'+esc(v)+'</option>').join('');
+      const selected=ts.filter(t=>!hasSeatFilter()||seatMatch(t));
+      const n=ts.reduce((a,t)=>a+seated(t),0);
+      const all=[...ts.flatMap(t=>t.people||[]),...pending];
+      const duplicates=all.filter((p,i)=>all.indexOf(p)!==i);
+      const people=p=>'<li><span>'+esc(seatGroup(p)||'未分類')+'</span><strong>'+esc(seatName(p))+'</strong></li>';
+      el.innerHTML='<div class="h2">桌次總覽・第一輪</div><p class="muted">已排 '+n+' 位・未排 '+pending.length+' 位・合計 '+(n+pending.length)+' 位'+(DATA.floor.rosterTotal?'／原始 '+esc(DATA.floor.rosterTotal)+' 位':'')+'。'+(duplicates.length?' 注意：有重複紀錄！':'')+'</p>'+
+        '<div class="seat-review-tools"><select aria-label="牧區" data-seat-filter="region">'+opts(Object.keys(seatRegions),seatFilters.region,'所有牧區')+'</select><select aria-label="小組" data-seat-filter="group">'+opts(groups.filter(g=>g.endsWith('小組')).sort(),seatFilters.group,'所有小組')+'</select><select aria-label="服事" data-seat-filter="service">'+opts(groups.filter(g=>!g.endsWith('小組')).sort(),seatFilters.service,'所有服事')+'</select><button type="button" class="btn btn-soft" id="seatReset">清除篩選</button></div>'+
+        '<p class="muted">符合 '+selected.length+' 桌・剩餘 '+selected.reduce((a,t)=>a+seatRoom(t),0)+' 席。金色框表示有空位；點桌號可查看原有編輯卡。</p>'+
+        '<div class="seat-cards">'+selected.map(t=>'<section class="seat-card'+(seatRoom(t)>0?' vacant':'')+'"><h3><button type="button" class="seat-jump" data-tsel="'+esc(t.id)+'">'+esc(t.main?'主桌':t.label+' 桌')+(t.label==='16'?' · 音控':'')+'</button><span class="pill '+(seatRoom(t)>0?'pill-gold':'pill-pine')+'">'+seated(t)+'／'+esc(t.seats)+' '+(seatRoom(t)>0?'空 '+seatRoom(t):'滿')+'</span></h3><ul>'+(t.people||[]).map(people).join('')+'</ul></section>').join('')+'</div>'+
+        '<details class="seat-pending" open><summary>未分桌名單（'+pending.length+' 位）</summary><div class="seat-cards"><section class="seat-card"><ul>'+pending.filter(p=>!hasSeatFilter()||seatMatchPerson(p)).map(people).join('')+'</ul></section></div></details>'+
+        '<div class="seat-review-tools"><button type="button" class="btn btn-soft" id="seatImport" '+(!canSave?'disabled':'')+'>匯入第一輪桌次 JSON</button><input type="file" id="seatFile" accept=".json,application/json" hidden><span class="muted">限 Superuser；名單儲存在原有雲端資料，不放進公開原始碼。</span></div>';
+    }
+    $('seatReview').addEventListener('change',e=>{
+      if(e.target.dataset.seatFilter){const k=e.target.dataset.seatFilter;Object.keys(seatFilters).forEach(x=>{seatFilters[x]=x===k?e.target.value:'';});selTable=null;renderFloor();}
+      if(e.target.id==='seatFile'){
+        const f=e.target.files[0];if(!f||!adminAccess||!canSave)return;
+        f.text().then(raw=>{
+          if(!adminAccess||!canSave)throw Error('登入狀態已變更');
+          const v=JSON.parse(raw), ts=DATA.floor.tables;
+          if(!v.tables||!Array.isArray(v.unassigned)||!Number.isInteger(v.total))throw Error('格式不正確');
+          const keys=Object.keys(v.tables);
+          if(keys.length!==ts.length||new Set(ts.map(t=>t.label)).size!==ts.length||ts.some(t=>!Array.isArray(v.tables[t.label])||v.tables[t.label].length>Number(t.seats||10)))throw Error('桌號或容量不符');
+          const all=[...keys.flatMap(k=>v.tables[k]),...v.unassigned];
+          if(all.length!==v.total||all.some(p=>typeof p!=='string'||!seatName(p)||!seatGroup(p))||new Set(all).size!==all.length)throw Error('總數或重複資料不符');
+          if(!confirm('將以 '+v.total+' 位名單取代目前桌次與未分桌名單，確定匯入？'))return;
+          ts.forEach(t=>{t.people=v.tables[t.label].slice();});
+          DATA.floor.unassigned=v.unassigned.slice();DATA.floor.rosterTotal=v.total;
+          const note=DATA.confirm.find(c=>/輪椅/.test(c.join(' ')));
+          if(note){note[0]='林黃盆（姓名待核）輪椅安排';note[1]='瑞君小組，確認輪椅座位、通道及接送；最後提醒。';}
+          selTable=null;renderAll();queueSave();toast('已匯入，正在依原有機制儲存');
+        }).catch(err=>toast('匯入失敗：'+err.message));
+      }
+    });
+    $('seatReview').addEventListener('click',e=>{
+      if(e.target.id==='seatReset'){Object.keys(seatFilters).forEach(k=>seatFilters[k]='');selTable=null;renderFloor();}
+      if(e.target.id==='seatImport'&&adminAccess&&canSave)$('seatFile').click();
+      if(e.target.closest('[data-tsel]'))requestAnimationFrame(()=>$('tablePanel').scrollIntoView({block:'nearest',behavior:'smooth'}));
+    });
     function renderFloor(mapOnly) {
       const tbls = DATA.floor.tables;
       const svg = `<svg viewBox="0 160 900 370" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="彭園場地圖與桌次">${FP_STATIC}<g id="fpTables">${tbls.map(t => {
-        const n = seated(t), r = t.main ? 20 : 14;
-        return `<g class="fp-tbl${t.main ? ' main' : ''}${n >= (+t.seats || 10) ? ' full' : ''}${t.id === selTable ? ' sel' : ''}" data-tid="${esc(t.id)}" transform="translate(${t.x} ${t.y})" tabindex="0" role="button" aria-label="${esc(t.label)} 桌，${n} 人">
+        const n = adminAccess ? seated(t) : 0, r = t.main ? 20 : 14;
+        return `<g class="fp-tbl${t.main ? ' main' : ''}${n >= (+t.seats || 10) ? ' full' : ''}${t.id === selTable ? ' sel' : ''}${adminAccess && hasSeatFilter() && seatMatch(t) ? ' seat-match'+(seatRoom(t)>0?' seat-vacant':'') : ''}" data-tid="${esc(t.id)}" transform="translate(${t.x} ${t.y})" tabindex="0" role="button" aria-label="${esc(t.label)} 桌，${n} 人">
           <circle class="t" r="${r}"/><text class="l" y="0">${esc(t.label)}</text>
           ${n ? `<g class="bd" transform="translate(${r * .75} ${-r * .75})"><circle r="7"/><text>${n}</text></g>` : ''}</g>`; }).join('')}</g></svg>`;
       const wrap = $('fpWrap'), sl = wrap.scrollLeft;
@@ -958,7 +1053,7 @@ Dear 【行政同工】：
       const total = tbls.reduce((a, t) => a + seated(t), 0), cap = tbls.reduce((a, t) => a + (+t.seats || 0), 0);
       $('fpCount').textContent = adminAccess ? `${tbls.length} 桌・已排 ${total}／${cap} 位` : '場地示意';
       $('fpHint').textContent = !adminAccess ? '場地示意圖；實際桌次及名單請向同工確認。' : editing ? '拖曳桌子移動位置；點桌子修改桌號、座位數與名單。' : '點桌子看這一桌的名單；綠色是已坐滿。';
-      if (!mapOnly) renderTablePanel();
+      if (!mapOnly) { renderTablePanel(); renderSeatReview(); }
     }
     function renderTablePanel() {
       if (!adminAccess) { $('tablePanel').innerHTML = '<div class="h2">🪑 桌次</div><p class="muted">實際桌次及名單請向同工確認。</p>'; return; }
@@ -1162,7 +1257,7 @@ Dear 【行政同工】：
         if (!adminAccess || snap.metadata.hasPendingWrites) return;
         try {
           if (snap.exists) { pendingRemote = JSON.parse(snap.data().json || '{}'); applyRemote(); }
-          if (!snap.metadata.fromCache) { canSave = true; }
+          if (!snap.metadata.fromCache) { const wasReady=canSave; canSave = true; if(!wasReady) renderSeatReview(); }
         } catch (e) { canSave = false; console.warn('讀取聖誕頁內容失敗', e); toast('雲端資料格式錯誤，已停用儲存'); }
       }, err => {
         console.warn('讀取聖誕頁內容失敗', err);
@@ -1182,7 +1277,7 @@ Dear 【行政同工】：
         canSave = false; clearTimeout(saveTimer); saveTimer = null; pendingRemote = null;
         editing = false; document.body.classList.remove('editing');
         $('editToggle').textContent = '✏️ 編輯內容';
-        DATA = merge(null); selTable = null; renderAll();
+        DATA = merge(null); selTable = null; Object.keys(seatFilters).forEach(k=>seatFilters[k]=''); renderAll();
       }
       renderNav(); show(location.hash.slice(1));
       if (ok) startSync();
