@@ -1063,16 +1063,36 @@ Dear 【行政同工】：
         '<p class="muted">符合 '+selected.length+' 桌・剩餘 '+selected.reduce((a,t)=>a+seatRoom(t),0)+' 席。金色框表示有空位；姓名藍色為弟兄、粉色為姊妹，原色為待確認。</p>'+
         '<div class="seat-cards">'+selected.map(t=>'<section class="seat-card'+(seatRoom(t)>0?' vacant':'')+'">'+seatCardBody(t)+'</section>').join('')+'</div>'+
         '<details class="seat-pending" open><summary>未分桌名單（'+pending.length+' 位）</summary><div class="seat-cards"><section class="seat-card"><ul>'+pending.filter(p=>!hasSeatFilter()||seatMatchPerson(p)).map(people).join('')+'</ul></section></div></details>'+
-        '<div class="seat-review-tools"><label for="seatFile" style="font-weight:700">更新名單／姓名分類（JSON）</label><input type="file" id="seatFile" accept=".json,application/json" '+(!canSave?'disabled':'')+' style="max-width:100%">'+(!canSave?'<span class="muted">尚未連接雲端，暫時無法更新</span>':'')+'</div>';
+        '<div class="seat-review-tools"><label for="seatFile" style="font-weight:700">更新名單／姓名分類（JSON・v2）</label><input type="file" id="seatFile" accept=".json,application/json" '+(!canSave?'disabled':'')+' style="max-width:100%">'+(!canSave?'<span class="muted">尚未連接雲端，暫時無法更新</span>':'')+'</div>';
     }
     $('seatReview').addEventListener('change',e=>{
       if(e.target.dataset.seatFilter){const k=e.target.dataset.seatFilter;Object.keys(seatFilters).forEach(x=>{seatFilters[x]=x===k?e.target.value:'';});selTable=null;renderFloor();}
       if(e.target.id==='seatFile'){
-        const f=e.target.files[0];if(!f||!adminAccess||!canSave)return;
+        const f=e.target.files[0];e.target.value='';if(!f||!adminAccess||!canSave)return;
         f.text().then(raw=>{
           if(!adminAccess||!canSave)throw Error('登入狀態已變更');
           const v=JSON.parse(raw), ts=DATA.floor.tables;
-          if(v.genderByName&&!v.tables){const names=new Set([...ts.flatMap(t=>t.people||[]),...(DATA.floor.unassigned||[])].map(seatName));const entries=Object.entries(v.genderByName);if(!entries.length||entries.some(([k,g])=>!['brother','sister','unknown'].includes(g)))throw Error('分類格式不正確');const matched=entries.filter(([k])=>names.has(k));if(!matched.length)throw Error('目前名單沒有相符姓名');if(!confirm('更新 '+matched.length+' 位姓名顏色？不變更座位。'))return;DATA.floor.genderByName=Object.assign(Object.create(null),DATA.floor.genderByName||{},Object.fromEntries(matched));renderAll();queueSave();toast('已更新姓名分類');return;}
+          if(v.genderByName&&!v.tables){
+            const entries=Object.entries(v.genderByName);
+            if(!entries.length||entries.some(([k,g])=>!k.trim()||!['brother','sister','unknown'].includes(g)))throw Error('姓名分類格式不正確');
+            const corrections=v.corrections||[];
+            if(!Array.isArray(corrections)||corrections.some(c=>!c||typeof c.table!=='string'||typeof c.from!=='string'||typeof c.to!=='string'||!c.from.trim()||!c.to.trim()||/[｜|]/.test(c.to)))throw Error('姓名修正格式不正確');
+            const changes=[];
+            for(const c of corrections){
+              const t=ts.find(t=>String(t.label)===c.table);if(!t)throw Error('找不到指定桌號 '+c.table);
+              const i=(t.people||[]).findIndex(p=>seatName(p)===c.from);
+              if(i<0){if((t.people||[]).some(p=>seatName(p)===c.to))continue;throw Error('指定桌未找到待修正姓名：'+c.from);}
+              if(ts.some(x=>(x.people||[]).some(p=>seatName(p)===c.to))||(DATA.floor.unassigned||[]).some(p=>seatName(p)===c.to))throw Error('修正姓名已存在：'+c.to);
+              changes.push({t,i,value:c.to+'｜'+seatGroup(t.people[i])});
+            }
+            const names=new Set([...ts.flatMap(t=>(t.people||[]).map((p,i)=>changes.find(c=>c.t===t&&c.i===i)?.value||p)),...(DATA.floor.unassigned||[])].map(seatName));
+            const matched=entries.filter(([k])=>names.has(k));
+            if(!matched.length)throw Error('目前名單沒有相符姓名');
+            if(!confirm('更新 '+matched.length+' 位姓名顏色及 '+changes.length+' 筆姓名修正？不變更座位。'))return;
+            changes.forEach(c=>{c.t.people[c.i]=c.value;});
+            DATA.floor.genderByName=Object.assign(Object.create(null),DATA.floor.genderByName||{},Object.fromEntries(matched));
+            renderAll();queueSave();toast('已更新姓名與分類');return;
+          }
           if(!v.tables||!Array.isArray(v.unassigned)||!Number.isInteger(v.total))throw Error('格式不正確');
           const keys=Object.keys(v.tables);
           if(keys.length!==ts.length||new Set(ts.map(t=>t.label)).size!==ts.length||ts.some(t=>!Array.isArray(v.tables[t.label])||v.tables[t.label].length>Number(t.seats||10)))throw Error('桌號或容量不符');
