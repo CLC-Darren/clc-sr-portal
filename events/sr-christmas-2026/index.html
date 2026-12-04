@@ -209,6 +209,10 @@
     .seat-card .seat-jump{border:0;background:none;color:inherit;font:inherit;font-weight:900;cursor:pointer;padding:0}
     .seat-card .seat-jump:hover{text-decoration:underline}
     .seat-card .seat-title{font-size:.84rem;color:var(--ink);font-weight:700;margin:4px 0 8px;overflow-wrap:anywhere}
+    .seat-card .seat-brother{color:#315F9A}
+    .seat-card .seat-sister{color:#A33D70}
+    .seat-card .seat-unknown{color:inherit}
+    .seat-card .seat-gender-picker{font:inherit;font-size:.72rem;max-width:100%;margin-top:3px;display:block}
     .seat-card [contenteditable]{outline:1px dashed var(--gold-d);border-radius:3px;min-width:0;overflow-wrap:anywhere}
     .seat-card.seat-selected{outline:2px solid var(--gold-d);background:#FFF0BD}
     #tablePanel[hidden]{display:none!important}
@@ -1018,7 +1022,10 @@ Dear 【行政同工】：
     }
     let seatView='overview';
     let popupTable=null;
-    function seatCardBody(t){const edit=adminAccess&&editing&&canSave;return '<h3><strong>'+esc(t.main?'主桌':t.label+'桌')+'</strong><span class="pill '+(seatRoom(t)>0?'pill-gold':'pill-pine')+'">'+seated(t)+'/'+esc(t.seats)+(seatRoom(t)>0?' 空'+seatRoom(t):'滿')+'</span></h3>'+(!t.main?'<div class="seat-title">'+esc(tableName(t)||'尚未安排')+'</div>':'')+'<ul>'+(t.people||[]).map((p,i)=>'<li><span'+(edit?' contenteditable="plaintext-only" data-seat-id="'+esc(t.id)+'" data-seat-index="'+i+'" data-seat-field="group"':'')+'>'+esc(seatGroup(p))+'</span><strong'+(edit?' contenteditable="plaintext-only" data-seat-id="'+esc(t.id)+'" data-seat-index="'+i+'" data-seat-field="name"':'')+'>'+esc(seatName(p))+'</strong></li>').join('')+'</ul>'+(edit?'<div style="margin-top:8px"><button class="btn btn-soft" type="button" data-seat-add="'+esc(t.id)+'">＋ 新增名單</button></div>':'');}
+    function seatGender(p){const name=seatName(p), saved=DATA.floor.genderByName||{};if(Object.prototype.hasOwnProperty.call(saved,name))return saved[name];if(/師母|媽媽|母親|姊$|姊妹$/.test(name))return 'sister';if(/父親|弟兄$/.test(name))return 'brother';return 'unknown';}
+    function seatGenderPicker(p){if(!adminAccess||!editing||!canSave)return '';const g=seatGender(p);return '<select class="seat-gender-picker" aria-label="弟兄姊妹分類" data-seat-gender="'+esc(seatName(p))+'">'+[['unknown','待確認'],['brother','弟兄'],['sister','姊妹']].map(([v,l])=>'<option value="'+v+'"'+(g===v?' selected':'')+'>'+l+'</option>').join('')+'</select>';}
+    document.addEventListener('change',e=>{const el=e.target.closest('[data-seat-gender]');if(!el||!adminAccess||!editing||!canSave)return;const name=el.dataset.seatGender;if(!['brother','sister','unknown'].includes(el.value))return;DATA.floor.genderByName=Object.assign(Object.create(null),DATA.floor.genderByName||{});DATA.floor.genderByName[name]=el.value;queueSave();renderSeatReview();if(popupTable)renderSeatPopup();});
+    function seatCardBody(t){const edit=adminAccess&&editing&&canSave;return '<h3><strong>'+esc(t.main?'主桌':t.label+'桌')+'</strong><span class="pill '+(seatRoom(t)>0?'pill-gold':'pill-pine')+'">'+seated(t)+'/'+esc(t.seats)+(seatRoom(t)>0?' 空'+seatRoom(t):'滿')+'</span></h3>'+(!t.main?'<div class="seat-title">'+esc(tableName(t)||'尚未安排')+'</div>':'')+'<ul>'+(t.people||[]).map((p,i)=>'<li><span'+(edit?' contenteditable="plaintext-only" data-seat-id="'+esc(t.id)+'" data-seat-index="'+i+'" data-seat-field="group"':'')+'>'+esc(seatGroup(p))+'</span><strong class="seat-'+seatGender(p)+'"'+(edit?' contenteditable="plaintext-only" data-seat-id="'+esc(t.id)+'" data-seat-index="'+i+'" data-seat-field="name"':'')+'>'+esc(seatName(p))+'</strong>'+ (edit?'<span></span><span>'+seatGenderPicker(p)+'</span>':'')+'</li>').join('')+'</ul>'+(edit?'<div style="margin-top:8px"><button class="btn btn-soft" type="button" data-seat-add="'+esc(t.id)+'">＋ 新增名單</button></div>':'');}
     function positionSeatPopup(){const p=$('seatPopupPanel');p.style.position='';p.style.left='';p.style.top='';if(window.innerWidth<768)return;const g=[...$('fpWrap').querySelectorAll('[data-tid]')].find(x=>x.dataset.tid===popupTable);if(!g)return;const b=g.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight;let x=b.right+12;if(x+w>innerWidth-12)x=b.left-w-12;p.style.position='fixed';p.style.left=Math.max(12,Math.min(x,innerWidth-w-12))+'px';p.style.top=Math.max(12,Math.min(b.top,innerHeight-h-12))+'px';}
     window.addEventListener('resize',()=>{if(popupTable)positionSeatPopup();});
     function closeSeatPopup(){popupTable=null;$('seatPopup').hidden=true;$('seatPopupPanel').replaceChildren();}
@@ -1043,7 +1050,7 @@ Dear 【行政同工】：
       const n=ts.reduce((a,t)=>a+seated(t),0);
       const all=[...ts.flatMap(t=>t.people||[]),...pending];
       const duplicates=all.filter((p,i)=>all.indexOf(p)!==i);
-      const people=p=>'<li><span>'+esc(seatGroup(p)||'未分類')+'</span><strong>'+esc(seatName(p))+'</strong></li>';
+      const people=p=>'<li><span>'+esc(seatGroup(p)||'未分類')+'</span><strong class="seat-'+seatGender(p)+'">'+esc(seatName(p))+'</strong>'+(editing&&canSave?'<span></span><span>'+seatGenderPicker(p)+'</span>':'')+'</li>';
       const tabs='<div class="seat-review-tools" role="tablist"><button type="button" class="btn btn-soft" data-seat-view="overview" role="tab" aria-selected="'+(seatView==='overview')+'">桌次總覽</button><button type="button" class="btn btn-soft" data-seat-view="stats" role="tab" aria-selected="'+(seatView==='stats')+'">人數統計</button></div>';
       const counts=Object.create(null); all.forEach(p=>{const g=seatGroup(p)||'未分類';counts[g]=(counts[g]||0)+1;});
       const groupKeys=Object.keys(counts).filter(g=>g.endsWith('小組')), serviceKeys=Object.keys(counts).filter(g=>!g.endsWith('小組')&&g!=='主桌');
@@ -1053,7 +1060,7 @@ Dear 【行政同工】：
 
       el.innerHTML=tabs+'<div class="h2">桌次總覽</div><p class="muted">已排 '+n+' 位・未排 '+pending.length+' 位・合計 '+(n+pending.length)+' 位'+(DATA.floor.rosterTotal?'／原始 '+esc(DATA.floor.rosterTotal)+' 位':'')+'。'+(duplicates.length?' 注意：有重複紀錄！':'')+'</p>'+
         '<div class="seat-review-tools"><select aria-label="牧區" data-seat-filter="region">'+opts(Object.keys(seatRegions),seatFilters.region,'所有牧區')+'</select><select aria-label="小組" data-seat-filter="group">'+opts(groups.filter(g=>g.endsWith('小組')).sort(),seatFilters.group,'所有小組')+'</select><select aria-label="服事" data-seat-filter="service">'+opts(groups.filter(g=>!g.endsWith('小組')).sort(),seatFilters.service,'所有服事')+'</select><button type="button" class="btn btn-soft" id="seatReset">清除篩選</button></div>'+
-        '<p class="muted">符合 '+selected.length+' 桌・剩餘 '+selected.reduce((a,t)=>a+seatRoom(t),0)+' 席。金色框表示有空位；點桌次可查看完整名單。</p>'+
+        '<p class="muted">符合 '+selected.length+' 桌・剩餘 '+selected.reduce((a,t)=>a+seatRoom(t),0)+' 席。金色框表示有空位；姓名藍色為弟兄、粉色為姊妹，原色為待確認。</p>'+
         '<div class="seat-cards">'+selected.map(t=>'<section class="seat-card'+(seatRoom(t)>0?' vacant':'')+'">'+seatCardBody(t)+'</section>').join('')+'</div>'+
         '<details class="seat-pending" open><summary>未分桌名單（'+pending.length+' 位）</summary><div class="seat-cards"><section class="seat-card"><ul>'+pending.filter(p=>!hasSeatFilter()||seatMatchPerson(p)).map(people).join('')+'</ul></section></div></details>'+
         '<div class="seat-review-tools"><label for="seatFile" style="font-weight:700">更新名單（JSON）</label><input type="file" id="seatFile" accept=".json,application/json" '+(!canSave?'disabled':'')+' style="max-width:100%">'+(!canSave?'<span class="muted">尚未連接雲端，暫時無法更新</span>':'')+'</div>';
