@@ -994,6 +994,17 @@ Dear 【行政同工】：
     };
     const seatMatch = t => (t.people||[]).some(seatMatchPerson);
     const seatRoom = t => Math.max(0,Number(t.seats||10)-seated(t));
+    function tableName(t){
+      if(t.main)return '主桌';
+      const counts=new Map();
+      for(const p of t.people||[]){const g=seatGroup(p);if(g)counts.set(g,(counts.get(g)||0)+1);}
+      const ordered=[...counts.keys()].sort((a,b)=>counts.get(b)-counts.get(a));
+      return ordered.map((g,i)=>{
+        const next=ordered[i+1];
+        if(g.endsWith('小組'))return next&&next.endsWith('小組')?g.slice(0,-2):g;
+        return g.endsWith('同工')?g:g+'同工';
+      }).join('+');
+    }
     let seatView='overview';
     function renderSeatReview(){
       const el=$('seatReview');
@@ -1014,11 +1025,11 @@ Dear 【行政同工】：
       const sum=ks=>ks.reduce((a,k)=>a+counts[k],0);
       const bars=(ks,color)=>ks.map(k=>'<div style="display:grid;grid-template-columns:minmax(65px,auto) 1fr 32px;align-items:center;gap:8px;margin:8px 0"><span>'+esc(k.replace(/小組$/,''))+'</span><div style="background:#8882;border-radius:8px;overflow:hidden;height:12px"><div style="height:100%;background:'+color+';width:'+(100*counts[k]/Math.max(1,...ks.map(x=>counts[x])))+'%"></div></div><strong>'+counts[k]+'</strong></div>').join('');
       if(seatView==='stats'){el.innerHTML=tabs+'<div class="h2">最新總人數統計</div><div style="font-size:2.5rem;font-weight:800">'+all.length+' 位</div><p>已排 '+n+' 位・未排 '+pending.length+' 位・剩餘 '+ts.reduce((a,t)=>a+seatRoom(t),0)+' 席</p><div style="display:flex;height:12px;border-radius:8px;overflow:hidden">'+[[sum(groupKeys),'#438e7d'],[sum(serviceKeys),'#6298d5'],[counts['主桌']||0,'#daa74e']].map(([v,c])=>'<div style="background:'+c+';flex:'+v+'"></div>').join('')+'</div><p>'+groupKeys.length+' 個小組：'+sum(groupKeys)+' 位　同工及同行親友：'+sum(serviceKeys)+' 位　主桌：'+(counts['主桌']||0)+' 位</p><div class="seat-cards"><section><h3>各小組統計</h3>'+bars(groupKeys,'#438e7d')+'<strong>小計 '+sum(groupKeys)+' 位</strong></section><section><h3>各同工組統計</h3>'+bars(serviceKeys,'#6298d5')+'<strong>小計 '+sum(serviceKeys)+' 位</strong></section></div>';return;}
-      const tableName=t=>{const c=Object.create(null);(t.people||[]).forEach(p=>{const g=seatGroup(p);const k=g.endsWith('小組')?g:'同工';c[k]=(c[k]||0)+1;});return Object.keys(c).sort((a,b)=>c[b]-c[a]).join('＋');};
+
       el.innerHTML=tabs+'<div class="h2">桌次總覽</div><p class="muted">已排 '+n+' 位・未排 '+pending.length+' 位・合計 '+(n+pending.length)+' 位'+(DATA.floor.rosterTotal?'／原始 '+esc(DATA.floor.rosterTotal)+' 位':'')+'。'+(duplicates.length?' 注意：有重複紀錄！':'')+'</p>'+
         '<div class="seat-review-tools"><select aria-label="牧區" data-seat-filter="region">'+opts(Object.keys(seatRegions),seatFilters.region,'所有牧區')+'</select><select aria-label="小組" data-seat-filter="group">'+opts(groups.filter(g=>g.endsWith('小組')).sort(),seatFilters.group,'所有小組')+'</select><select aria-label="服事" data-seat-filter="service">'+opts(groups.filter(g=>!g.endsWith('小組')).sort(),seatFilters.service,'所有服事')+'</select><button type="button" class="btn btn-soft" id="seatReset">清除篩選</button></div>'+
         '<p class="muted">符合 '+selected.length+' 桌・剩餘 '+selected.reduce((a,t)=>a+seatRoom(t),0)+' 席。金色框表示有空位；點桌號可查看原有編輯卡。</p>'+
-        '<div class="seat-cards">'+selected.map(t=>'<section class="seat-card'+(seatRoom(t)>0?' vacant':'')+'"><h3><button type="button" class="seat-jump" data-tsel="'+esc(t.id)+'">'+esc(t.main?'主桌':t.label+' 桌')+(t.main?'': ' · '+esc(t.label==='16'?'同工':tableName(t)))+'</button><span class="pill '+(seatRoom(t)>0?'pill-gold':'pill-pine')+'">'+seated(t)+'／'+esc(t.seats)+' '+(seatRoom(t)>0?'空 '+seatRoom(t):'滿')+'</span></h3><ul>'+(t.people||[]).map(people).join('')+'</ul></section>').join('')+'</div>'+
+        '<div class="seat-cards">'+selected.map(t=>'<section class="seat-card'+(seatRoom(t)>0?' vacant':'')+'"><h3><button type="button" class="seat-jump" data-tsel="'+esc(t.id)+'">'+esc(t.main?'主桌':t.label+' 桌')+(!t.main&&tableName(t)?' '+esc(tableName(t)):'')+'</button><span class="pill '+(seatRoom(t)>0?'pill-gold':'pill-pine')+'">'+seated(t)+'／'+esc(t.seats)+' '+(seatRoom(t)>0?'空 '+seatRoom(t):'滿')+'</span></h3><ul>'+(t.people||[]).map(people).join('')+'</ul></section>').join('')+'</div>'+
         '<details class="seat-pending" open><summary>未分桌名單（'+pending.length+' 位）</summary><div class="seat-cards"><section class="seat-card"><ul>'+pending.filter(p=>!hasSeatFilter()||seatMatchPerson(p)).map(people).join('')+'</ul></section></div></details>'+
         (editing?'<div class="seat-review-tools"><button type="button" class="btn btn-soft" id="seatImport" '+(!canSave?'disabled':'')+'>更新名單</button><input type="file" id="seatFile" accept=".json,application/json" hidden></div>':'');
     }
@@ -1086,7 +1097,7 @@ Dear 【行政同工】：
         <button type="button" class="btn btn-soft" style="margin-top:10px;color:var(--red-d);width:100%" id="tDel">刪除這一桌</button>`
       : `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-          <div><div class="kicker">TABLE</div><div class="h2">${t.main ? '' : '第 '}${esc(t.label)}${t.main ? '' : ' 桌'}</div></div>
+          <div><div class="kicker">TABLE</div><div class="h2">${t.main ? '' : '第 '}${esc(t.label)}${t.main ? '' : ' 桌'}${!t.main&&tableName(t)?' '+esc(tableName(t)):''}</div></div>
           <div style="display:flex;gap:6px;align-items:center"><span class="pill ${n >= (+t.seats || 10) ? 'pill-pine' : 'pill-gold'}">${n}／${esc(t.seats)} 位</span><button type="button" class="btn btn-soft" style="min-height:34px;padding:0 12px" data-tsel="">全部</button></div>
         </div>
         ${n ? `<ul class="people">${t.people.filter(x => String(x).trim()).map(x => { const [nm, g] = String(x).split(/[｜|]/); return `<li>${esc(nm.trim())}${g ? `<small class="muted" style="font-weight:600;font-size:.75rem;margin-left:6px">${esc(g.trim())}</small>` : ''}</li>`; }).join('')}</ul>`
