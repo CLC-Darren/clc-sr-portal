@@ -208,6 +208,14 @@
     .seat-card li span:first-child{color:var(--ink-2);font-size:.75rem}
     .seat-card .seat-jump{border:0;background:none;color:inherit;font:inherit;font-weight:900;cursor:pointer;padding:0}
     .seat-card .seat-jump:hover{text-decoration:underline}
+    .seat-card .seat-title{font-size:.84rem;color:var(--panel-ink-2);font-weight:700;margin:4px 0 8px;overflow-wrap:anywhere}
+    .seat-card[data-tsel]{cursor:pointer}
+    .seat-popup{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.38);display:flex;justify-content:flex-end;align-items:stretch}
+    .seat-popup[hidden]{display:none!important}
+    .seat-popup-panel{width:min(100%,420px);background:var(--panel);color:var(--panel-ink);padding:22px;overflow:auto;box-shadow:-8px 0 30px #0003;overscroll-behavior:contain}
+    .seat-popup-panel h2{margin:0;font-size:1.35rem;font-weight:800}
+    .seat-popup-panel .people{margin-top:18px}
+    .seat-popup-panel .people li{padding:9px 0;border-bottom:1px solid var(--panel-line)}
     .seat-pending{margin-top:14px}
     .seat-pending summary{cursor:pointer;font-weight:800}
     .fp-tbl text.l{font:800 11px Arial,"Microsoft JhengHei",sans-serif;fill:#713A2D;text-anchor:middle;dominant-baseline:central;pointer-events:none}
@@ -426,6 +434,7 @@
             <div class="card fp-panel" id="tablePanel"></div>
           </div>
           <div class="card" id="seatReview" hidden></div>
+          <div id="seatPopup" class="seat-popup" hidden><section id="seatPopupPanel" class="seat-popup-panel" role="dialog" aria-modal="true" aria-label="桌次名單"></section></div>
           <!-- 最下方三個區塊 -->
           <div class="grid3">
             <div class="card">
@@ -1006,10 +1015,21 @@ Dear 【行政同工】：
       }).join('+');
     }
     let seatView='overview';
+    let popupTable=null;
+    function closeSeatPopup(){popupTable=null;$('seatPopup').hidden=true;$('seatPopupPanel').replaceChildren();}
+    function renderSeatPopup(){
+      const t=adminAccess&&!editing&&DATA.floor.tables.find(x=>x.id===popupTable);
+      if(!t){closeSeatPopup();return;}
+      const n=seated(t), full=seatRoom(t)===0;
+      $('seatPopupPanel').innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>'+esc(t.main?'主桌':t.label+'桌')+'</h2><span class="pill '+(full?'pill-pine':'pill-gold')+'">'+n+'/'+esc(t.seats)+(full?'滿':' 空'+seatRoom(t))+'</span><button type="button" class="btn btn-soft" id="seatPopupClose" aria-label="關閉">×</button></div>'+(!t.main?'<p class="muted" style="margin-top:8px;font-weight:700">'+esc(tableName(t))+'</p>':'')+'<ul class="people">'+(t.people||[]).map(p=>'<li>'+esc(seatName(p))+' <small class="muted">'+esc(seatGroup(p))+'</small></li>').join('')+'</ul>';
+      $('seatPopup').hidden=false;
+    }
+    $('seatPopup').addEventListener('click',e=>{if(e.target===$('seatPopup')||e.target.closest('#seatPopupClose'))closeSeatPopup();});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSeatPopup();});
     function renderSeatReview(){
       const el=$('seatReview');
       el.hidden=!adminAccess;
-      if(!adminAccess){el.replaceChildren();return;}
+      if(!adminAccess){el.replaceChildren();closeSeatPopup();return;}
       const ts=DATA.floor.tables;
       const pending=Array.isArray(DATA.floor.unassigned)?DATA.floor.unassigned:[];
       const groups=[...new Set([...ts.flatMap(t=>t.people||[]),...pending].map(seatGroup).filter(Boolean))];
@@ -1028,8 +1048,8 @@ Dear 【行政同工】：
 
       el.innerHTML=tabs+'<div class="h2">桌次總覽</div><p class="muted">已排 '+n+' 位・未排 '+pending.length+' 位・合計 '+(n+pending.length)+' 位'+(DATA.floor.rosterTotal?'／原始 '+esc(DATA.floor.rosterTotal)+' 位':'')+'。'+(duplicates.length?' 注意：有重複紀錄！':'')+'</p>'+
         '<div class="seat-review-tools"><select aria-label="牧區" data-seat-filter="region">'+opts(Object.keys(seatRegions),seatFilters.region,'所有牧區')+'</select><select aria-label="小組" data-seat-filter="group">'+opts(groups.filter(g=>g.endsWith('小組')).sort(),seatFilters.group,'所有小組')+'</select><select aria-label="服事" data-seat-filter="service">'+opts(groups.filter(g=>!g.endsWith('小組')).sort(),seatFilters.service,'所有服事')+'</select><button type="button" class="btn btn-soft" id="seatReset">清除篩選</button></div>'+
-        '<p class="muted">符合 '+selected.length+' 桌・剩餘 '+selected.reduce((a,t)=>a+seatRoom(t),0)+' 席。金色框表示有空位；點桌號可查看原有編輯卡。</p>'+
-        '<div class="seat-cards">'+selected.map(t=>'<section class="seat-card'+(seatRoom(t)>0?' vacant':'')+'"><h3><button type="button" class="seat-jump" data-tsel="'+esc(t.id)+'">'+esc(t.main?'主桌':t.label+' 桌')+(!t.main&&tableName(t)?' '+esc(tableName(t)):'')+'</button><span class="pill '+(seatRoom(t)>0?'pill-gold':'pill-pine')+'">'+seated(t)+'／'+esc(t.seats)+' '+(seatRoom(t)>0?'空 '+seatRoom(t):'滿')+'</span></h3><ul>'+(t.people||[]).map(people).join('')+'</ul></section>').join('')+'</div>'+
+        '<p class="muted">符合 '+selected.length+' 桌・剩餘 '+selected.reduce((a,t)=>a+seatRoom(t),0)+' 席。金色框表示有空位；點桌次可查看完整名單。</p>'+
+        '<div class="seat-cards">'+selected.map(t=>'<section class="seat-card'+(seatRoom(t)>0?' vacant':'')+'" data-tsel="'+esc(t.id)+'"><h3><button type="button" class="seat-jump" data-tsel="'+esc(t.id)+'">'+esc(t.main?'主桌':t.label+'桌')+'</button><span class="pill '+(seatRoom(t)>0?'pill-gold':'pill-pine')+'">'+seated(t)+'/'+esc(t.seats)+(seatRoom(t)>0?' 空'+seatRoom(t):'滿')+'</span></h3>'+(!t.main?'<div class="seat-title">'+esc(tableName(t)||'尚未安排')+'</div>':'')+'</section>').join('')+'</div>'+
         '<details class="seat-pending" open><summary>未分桌名單（'+pending.length+' 位）</summary><div class="seat-cards"><section class="seat-card"><ul>'+pending.filter(p=>!hasSeatFilter()||seatMatchPerson(p)).map(people).join('')+'</ul></section></div></details>'+
         (editing?'<div class="seat-review-tools"><button type="button" class="btn btn-soft" id="seatImport" '+(!canSave?'disabled':'')+'>更新名單</button><input type="file" id="seatFile" accept=".json,application/json" hidden></div>':'');
     }
@@ -1058,7 +1078,7 @@ Dear 【行政同工】：
       if(e.target.dataset.seatView&&adminAccess){seatView=e.target.dataset.seatView;renderSeatReview();return;}
       if(e.target.id==='seatReset'){Object.keys(seatFilters).forEach(k=>seatFilters[k]='');selTable=null;renderFloor();}
       if(e.target.id==='seatImport'&&adminAccess&&canSave)$('seatFile').click();
-      if(e.target.closest('[data-tsel]'))requestAnimationFrame(()=>$('tablePanel').scrollIntoView({block:'nearest',behavior:'smooth'}));
+      if(e.target.closest('[data-tsel]')&&editing)requestAnimationFrame(()=>$('tablePanel').scrollIntoView({block:'nearest',behavior:'smooth'}));
     });
     function renderFloor(mapOnly) {
       const tbls = DATA.floor.tables;
@@ -1073,7 +1093,7 @@ Dear 【行政同工】：
       const total = tbls.reduce((a, t) => a + seated(t), 0), cap = tbls.reduce((a, t) => a + (+t.seats || 0), 0);
       $('fpCount').textContent = adminAccess ? `${tbls.length} 桌・已排 ${total}／${cap} 位` : '場地示意';
       $('fpHint').textContent = !adminAccess ? '場地示意圖；實際桌次及名單請向同工確認。' : editing ? '拖曳桌子移動位置；點桌子修改桌號、座位數與名單。' : '點桌子看這一桌的名單；綠色是已坐滿。';
-      if (!mapOnly) { renderTablePanel(); renderSeatReview(); }
+      if (!mapOnly) { renderTablePanel(); renderSeatReview(); renderSeatPopup(); } else { renderSeatReview(); }
     }
     function renderTablePanel() {
       if (!adminAccess) { $('tablePanel').innerHTML = '<div class="h2">🪑 桌次</div><p class="muted">實際桌次及名單請向同工確認。</p>'; return; }
@@ -1106,7 +1126,7 @@ Dear 【行政同工】：
     // 選桌子
     document.addEventListener('click', e => {
       const c = e.target.closest('[data-tsel]');
-      if (c) { selTable = c.dataset.tsel || null; renderFloor(); }
+      if (c && adminAccess) { selTable = c.dataset.tsel || null; popupTable=editing?null:selTable; renderFloor(); }
     });
     // 桌子：點選／拖曳（編輯模式才可拖）
     let drag = null;
@@ -1114,7 +1134,7 @@ Dear 【行政同工】：
     $('fpWrap').addEventListener('pointerdown', e => {
       const g = e.target.closest('.fp-tbl'); if (!g) return;
       const t = DATA.floor.tables.find(x => x.id === g.dataset.tid); if (!t) return;
-      if (!editing) { selTable = t.id; renderFloor(); return; }
+      if (!editing) { if(adminAccess){selTable = t.id;popupTable=t.id;renderFloor();} return; }
       const svg = g.ownerSVGElement, p = svgPt(svg, e);
       drag = { t, g, svg, dx: p.x - t.x, dy: p.y - t.y, moved: false };
       g.classList.add('drag'); g.setPointerCapture(e.pointerId); e.preventDefault();
@@ -1134,7 +1154,7 @@ Dear 【行政同工】：
     };
     $('fpWrap').addEventListener('pointerup', endDrag);
     $('fpWrap').addEventListener('pointercancel', endDrag);
-    $('fpWrap').addEventListener('keydown', e => { const g = e.target.closest('.fp-tbl'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selTable = g.dataset.tid; renderFloor(); } });
+    $('fpWrap').addEventListener('keydown', e => { const g = e.target.closest('.fp-tbl'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if(adminAccess){selTable = g.dataset.tid;popupTable=editing?null:selTable;renderFloor();} } });
     // 編輯桌子欄位
     $('tablePanel').addEventListener('input', e => {
       const t = DATA.floor.tables.find(x => x.id === selTable); if (!t || !editing) return;
