@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark sr-compact">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+  <title>CLC SR | 點名系統</title>
+  <meta name="theme-color" content="#007E8A">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/attendance.svg" type="image/svg+xml">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{sans:['"CLC Arial"','Arial','"Microsoft JhengHei"','sans-serif']}}}};</script>
+  <link rel="stylesheet" href="css/sr-ui.css?v=20261111c">
+  <style>
+    [hidden]{display:none!important}
+    .at-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:#1c1e25;border-radius:12px}
+    .at-tabs button{min-height:44px;padding:8px 4px;border-radius:8px;color:#aeb6c4;font-weight:700;font-size:14px;white-space:nowrap}
+    .at-tabs button[aria-selected="true"]{background:#007e8a;color:white}
+    .at-tabs button:focus-visible{outline:2px solid #76d7d2;outline-offset:2px}
+    .at-panel{display:grid;gap:12px}
+    .at-scan{min-height:190px;display:grid;place-content:center;justify-items:center;gap:12px;background:#11131b;border:1px solid #30343f;border-radius:14px;padding:24px;text-align:center}
+    .at-scan svg{width:92px;height:92px;color:#6f8790}
+    .at-disabled{opacity:.5;cursor:not-allowed}
+    .at-option{display:flex;align-items:center;gap:10px;min-height:44px}
+    .at-option input{accent-color:#007e8a}
+    .at-note{font-size:13px;color:#aeb6c4;line-height:1.6}
+  </style>
+</head>
+<body class="min-h-screen bg-[#090A0F] text-slate-100">
+  <header id="clc-header"></header>
+  <main class="max-w-4xl mx-auto px-4 sm:px-6 clc-pad py-5">
+    <div class="flex items-center justify-between gap-2 mb-4">
+      <h1 class="text-xl font-extrabold">點名系統</h1>
+      <a href="members.html" class="text-sm text-teal-300 font-bold whitespace-nowrap">組員通訊錄</a>
+    </div>
+    <section id="gateChecking" class="sr-card p-6 text-center" role="status">正在確認登入身分…</section>
+    <section id="gateLogin" class="sr-card p-6 text-center space-y-3" hidden>
+      <p class="font-bold">請先使用已授權的 Google 帳號登入。</p>
+      <button class="sr-btn sr-btn-primary" type="button" onclick="triggerAdminLogin()">用 Google 帳號登入</button>
+    </section>
+    <section id="app" class="space-y-4" hidden>
+      <div role="tablist" aria-label="點名系統功能" class="at-tabs">
+        <button id="tab-scan" type="button" role="tab" aria-selected="true" aria-controls="panel-scan" data-tab="scan">點名</button>
+        <button id="tab-history" type="button" role="tab" aria-selected="false" aria-controls="panel-history" data-tab="history" tabindex="-1">出席紀錄</button>
+        <button id="tab-labels" type="button" role="tab" aria-selected="false" aria-controls="panel-labels" data-tab="labels" tabindex="-1">名牌製作</button>
+      </div>
+      <p class="at-note" role="status">目前為介面預覽，尚未啟用掃碼、出席寫入及貼紙產生。</p>
+      <section id="panel-scan" role="tabpanel" aria-labelledby="tab-scan" class="at-panel">
+        <div class="sr-card p-4 space-y-2">
+          <label for="meeting-date" class="font-bold">聚會日期</label>
+          <input type="date" id="meeting-date" class="sr-field">
+          <div class="grid grid-cols-2 gap-3 pt-2">
+            <div><p class="at-note">已出席</p><p class="text-2xl font-bold">—</p></div>
+            <div><p class="at-note">尚未點名</p><p class="text-2xl font-bold">—</p></div>
+          </div>
+        </div>
+        <div class="at-scan">
+          <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M8 30V8h22M70 8h22v22M92 70v22H70M30 92H8V70"/><path d="M14 50h72" stroke="#007e8a"/></svg>
+          <p class="font-bold">掃描名牌背面的 QR Code</p>
+          <button type="button" class="sr-btn sr-btn-primary at-disabled" disabled>開始掃碼</button>
+        </div>
+        <div class="sr-card p-4 space-y-2">
+          <label for="manual-name" class="font-bold">手動點名</label>
+          <input id="manual-name" type="search" class="sr-field" placeholder="搜尋組員姓名（尚未開放）" disabled>
+          <p class="at-note">未帶名牌的組員，可於正式版以姓名補登。</p>
+        </div>
+      </section>
+      <section id="panel-history" role="tabpanel" aria-labelledby="tab-history" class="at-panel" hidden>
+        <div class="sr-card p-4 space-y-3">
+          <h2 class="font-bold">出席查詢</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="at-note">開始日期<input type="date" id="history-from" class="sr-field mt-1"></label>
+            <label class="at-note">結束日期<input type="date" id="history-to" class="sr-field mt-1"></label>
+          </div>
+          <label class="at-note">查詢方式<select class="sr-field mt-1"><option>依聚會日期</option><option>依個人</option><option>依小組</option></select></label>
+          <button type="button" class="sr-btn sr-btn-primary at-disabled" disabled>查詢出席紀錄</button>
+        </div>
+        <div class="sr-card p-8 text-center at-note">尚未串接出席資料</div>
+      </section>
+      <section id="panel-labels" role="tabpanel" aria-labelledby="tab-labels" class="at-panel" hidden>
+        <div class="sr-card p-4 space-y-3">
+          <h2 class="font-bold">製作範圍</h2>
+          <fieldset class="space-y-1">
+            <legend class="sr-only">選擇製作範圍</legend>
+            <label class="at-option"><input type="radio" name="scope" value="all" checked>全團契</label>
+            <label class="at-option"><input type="radio" name="scope" value="group">指定小組</label>
+            <label class="at-option"><input type="radio" name="scope" value="person">指定組員</label>
+          </fieldset>
+          <p class="at-note">正式版將使用既有組員通訊錄，不另外建立名單。</p>
+        </div>
+        <div class="sr-card p-4 space-y-3">
+          <h2 class="font-bold">貼紙類型</h2>
+          <fieldset class="space-y-1">
+            <legend class="sr-only">選擇貼紙類型</legend>
+            <label class="at-option"><input type="radio" name="label" value="both" checked>姓名貼紙＋QR Code 貼紙</label>
+            <label class="at-option"><input type="radio" name="label" value="name">個人姓名貼紙</label>
+            <label class="at-option"><input type="radio" name="label" value="qr">背面 QR Code 貼紙</label>
+          </fieldset>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="border border-dashed border-slate-600 rounded-lg min-h-24 grid place-items-center text-sm text-slate-400 p-2 text-center">姓名貼紙<br>尺寸待確認</div>
+            <div class="border border-dashed border-slate-600 rounded-lg min-h-24 grid place-items-center text-sm text-slate-400 p-2 text-center">QR Code 貼紙<br>尺寸待確認</div>
+          </div>
+          <p class="at-note">等待實體名牌與貼紙規格後再製作版型、QR Code 與 PDF。</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="sr-btn sr-btn-primary at-disabled" disabled>批次產生</button>
+            <button type="button" class="sr-btn sr-btn-ghost at-disabled" disabled>列印／下載 PDF</button>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+  <script src="header.js?v=20261203-popup"></script><script src="https://clc-dx04.pages.dev/shared/header/site-header.v1.js?v=7"></script>
+  <script src="js/sr-data.js?v=20261112-leaders"></script>
+  <script src="js/attendance-shell.js?v=1"></script>
+</body>
+</html>
