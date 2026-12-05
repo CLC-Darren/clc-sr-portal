@@ -1,0 +1,32 @@
+name: Testing Engine v1
+on:
+  pull_request:
+    paths: ['testing-engine/**', '.github/workflows/testing-engine.yml']
+  push:
+    branches: [main]
+    paths: ['testing-engine/**', '.github/workflows/testing-engine.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testing-engine-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node testing-engine/runner.mjs unit L3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: testing-engine-unit
+          path: testing-engine/report-unit.json
+          if-no-files-found: warn
+          retention-days: 14
