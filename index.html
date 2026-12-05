@@ -119,13 +119,17 @@
       id: 'sr-serve', name: '加樂服事表', url: 'sr-serve/',
       icon: new URL('sr-serve/sr-serve-apple-touch-icon.png', document.baseURI).href
     };
+    // 既有自訂桌面也補上點名 App；保留服事表原本的追加紀錄。
+    window.CLC_HOME_APPS_ADDITIONS = [
+      { id: 'attendance', name: '點名系統', icon: new URL('icons/attendance.svg?v=2', document.baseURI).href, url: 'attendance.html' }
+    ];
     window.CLC_HOME_APPS_SOON = ['members', 'groups']; // 訪客看得到、點了顯示「尚未開放」
     window.CLC_HOME_APPS_DEFAULT = [
       { id: 'hymns', name: '詩歌歌詞下載', icon: '🎵', url: 'hymn-lyrics.html' },
       { id: 'join', name: '新朋友留名單', icon: '🌱', url: 'join.html' },
       { id: 'members', name: '組員通訊錄', icon: '📖', url: 'members.html' },
       { id: 'groups', name: '牧區與小組', icon: '👥', url: 'groups.html' },
-      { id: 'attendance', name: '點名系統', icon: new URL('icons/attendance.svg', document.baseURI).href, url: 'attendance.html' }
+      { id: 'attendance', name: '點名系統', icon: new URL('icons/attendance.svg?v=2', document.baseURI).href, url: 'attendance.html' }
     ];
   </script>
   <link rel="stylesheet" href="https://clc-dx04.pages.dev/shared/desktop/desktop.v1.css?v=20">
@@ -133,7 +137,7 @@
   <script src="https://clc-dx04.pages.dev/shared/home/clc-slot-grid.v1.js?v=1"></script>
   <script>window.CLC_ICON_UPLOAD = { radius: '26% / 22%', squircle: true, appAccent: '#06C755' };</script><script src="https://clc-dx04.pages.dev/shared/upload/clc-icon-upload.v1.js?v=1"></script>
   <script src="https://clc-dx04.pages.dev/verse-wait.js?v=2"></script>
-  <script src="https://clc-dx04.pages.dev/shared/home/home-apps.v1.js?v=1"></script>
+  <script src="https://clc-dx04.pages.dev/shared/home/home-apps.v1.js?v=2"></script>
   <script src="https://clc-dx04.pages.dev/shared/platform/platform-ui.v1.js?v=1" data-platform-site="sr"></script>
 </body>
 </html>

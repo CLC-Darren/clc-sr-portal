@@ -1,1 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect x="2" y="2" width="124" height="124" rx="28" fill="#007e8a"/><g stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M26 48V26h22m32 0h22v22m0 32v22H80m-32 0H26V80"/><rect x="39" y="39" width="20" height="20" rx="2"/><rect x="69" y="39" width="20" height="20" rx="2"/><rect x="39" y="69" width="20" height="20" rx="2"/><path d="M70 72l7 7 13-14"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="點名系統">
+  <rect width="192" height="192" fill="#018293"/>
+  <g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M38 64V38h26m64 0h26v26m0 64v26h-26m-64 0H38v-26"/>
+  </g>
+  <g fill="#fff">
+    <path fill-rule="evenodd" d="M58 58h32v32H58zm7 7v18h18V65z"/>
+    <path fill-rule="evenodd" d="M102 58h32v32h-32zm7 7v18h18V65z"/>
+    <path fill-rule="evenodd" d="M58 102h32v32H58zm7 7v18h18v-18z"/>
+    <rect x="70" y="70" width="8" height="8" rx="1"/>
+    <rect x="114" y="70" width="8" height="8" rx="1"/>
+    <rect x="70" y="114" width="8" height="8" rx="1"/>
+  </g>
+  <path d="m103 119 10 10 21-25" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
