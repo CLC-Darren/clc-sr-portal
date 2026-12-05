@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "repo": "CLC-Darren/clc-sr-portal",
+  "suites": [
+    {
+      "id": "attendance-and-serve",
+      "path": "testing-engine/sr-shell.test.mjs",
+      "kind": "node-test",
+      "profile": "unit",
+      "level": "L2",
+      "timeoutSeconds": 60
+    }
+  ]
+}
