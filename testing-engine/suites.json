@@ -9,6 +9,14 @@
       "profile": "unit",
       "level": "L2",
       "timeoutSeconds": 60
+    },
+    {
+      "id": "attendance-browser",
+      "path": "testing-engine/sr-browser.test.mjs",
+      "kind": "script",
+      "profile": "browser",
+      "level": "L3",
+      "timeoutSeconds": 120
     }
   ]
 }
