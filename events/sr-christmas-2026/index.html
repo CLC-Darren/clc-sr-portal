@@ -873,11 +873,25 @@ Dear 【行政同工】：
     }
     renderNav();
     document.addEventListener('click', e => { if (e.target.closest('[data-event-login]')) triggerAdminLogin(); });
+    // Keep the requested tab across refresh, including while Firebase access is pending.
+    const eventTabKey='sr-christmas-2026:active-tab:'+location.pathname;
+    const validEventTab=id=>VIEWS.some(v=>!v.href&&v.id===id);
+    function requestedEventTab(){
+      const hash=location.hash.slice(1);
+      if(validEventTab(hash))return hash;
+      try{const saved=sessionStorage.getItem(eventTabKey);if(validEventTab(saved))return saved;}catch(_){}
+      return adminAccess?'overview':'program';
+    }
     function show(id, push) {
-      if (!VIEWS.some(v => !v.href && v.id === id) || (!adminAccess && !publicViews.has(id))) id = adminAccess ? 'overview' : 'program';
+      if (!validEventTab(id)) id=requestedEventTab();
+      if (!adminAccess && !publicViews.has(id)) id='program';
       document.querySelectorAll('.view').forEach(el => el.classList.toggle('on', el.id === 'v-' + id));
       document.querySelectorAll('[data-view]').forEach(b => { if (b.dataset.view === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-      if (push) { history.replaceState(null, '', '#' + id); window.scrollTo(0, 0); }
+      if (push) {
+        try{sessionStorage.setItem(eventTabKey,id);}catch(_){}
+        history.replaceState(history.state, '', '#' + id);
+        window.scrollTo(0, 0);
+      }
       if (id === 'venue') requestAnimationFrame(centerFloor);
     }
     document.addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) show(b.dataset.view, true); });
@@ -1616,7 +1630,7 @@ Dear 【行政同工】：
         $('editToggle').textContent = '✏️ 編輯內容';
         DATA = merge(null); selTable = null; Object.keys(seatFilters).forEach(k=>seatFilters[k]=''); renderAll();
       }
-      renderNav(); show(location.hash.slice(1));
+      renderNav(); show(requestedEventTab());
       if (ok) startSync();
     }
     gate(null);
