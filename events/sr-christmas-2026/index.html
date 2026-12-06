@@ -315,7 +315,7 @@
       <div class="xm-side-foot" id="accessNote">🔒 總覽、菜單、籌備及報名限 SR Superuser。<br><span data-k="t.sideFoot">資料來源：彭園菜單（11/14）、場地圖、2025 餐會流程表。</span></div>
     </aside>
 
-    <main class="xm-main">
+    <main class="xm-main"><div id="seatShareTools" hidden style="display:flex;justify-content:flex-end;position:relative;margin-bottom:10px"><button type="button" class="btn btn-pine" style="min-height:34px;padding:0 12px;font-size:.9rem" id="seatViewer" hidden>檢視模式</button><div id="seatShareMenu" hidden style="position:absolute;right:0;top:100%;z-index:50;background:var(--snow);border:1px solid var(--line);border-radius:8px;padding:5px"><button type="button" class="btn btn-soft" id="seatCopyLink">複製連結</button></div></div>
       <!-- ① 總覽 -->
       <section class="view" id="v-overview" aria-labelledby="t-overview">
         <div class="ov-grid ov-home">
@@ -427,7 +427,7 @@
                 <div class="h2" data-k="t.fpTitle">🗺️ 場地圖・桌次</div>
                 <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
                   <span class="pill pill-gold" id="fpCount"></span>
-                  <button type="button" class="btn btn-pine" style="min-height:34px;padding:0 12px;font-size:.9rem" id="seatViewer" hidden>檢視模式</button><button type="button" class="btn btn-soft" style="min-height:34px;padding:0 12px;font-size:.8rem" id="fpOrig">原始場地圖</button>
+                  <button type="button" class="btn btn-soft" style="min-height:34px;padding:0 12px;font-size:.8rem" id="fpOrig">原始場地圖</button>
                 </div>
               </div>
               <p class="muted" style="font-size:.82rem;margin:4px 0 10px"><span id="fpHint">點桌子看這一桌的名單。</span></p>
@@ -1399,24 +1399,46 @@ Dear 【行政同工】：
       DATA.floor.genderByName=Object.assign(Object.create(null),DATA.floor.genderByName||{});DATA.floor.genderByName[name]=g;
       queueSave();renderFloor();toast('已貼上整列');
     });
-    $('seatViewer').addEventListener('click',async()=>{
-      if(!adminAccess||!canSave||!window.isSuperuser){toast('請先完成管理者登入及雲端同步');return;}
-      if(!confirm('產生可分享的唯讀名單連結？連結持有人可查看目前已排桌姓名、小組及座位；之後的修改不會自動更新此連結。請只分享給本次活動相關人員。'))return;
-      const target=window.open('about:blank','_blank');
-      if(target)target.opener=null;
+    let seatShareHold=null,seatShareLong=false;
+    const seatButton=$('seatViewer'),seatMenu=$('seatShareMenu');
+    function openShareMenu(){seatMenu.hidden=false;}
+    function stopShareHold(){clearTimeout(seatShareHold);seatShareHold=null;}
+    seatButton.style.touchAction='manipulation';seatButton.style.userSelect='none';seatButton.style.webkitTouchCallout='none';
+    seatButton.addEventListener('contextmenu',e=>{e.preventDefault();stopShareHold();seatShareLong=true;openShareMenu();});
+    seatButton.addEventListener('pointerdown',e=>{seatShareLong=false;if(e.pointerType==='touch'){stopShareHold();seatShareHold=setTimeout(()=>{seatShareLong=true;openShareMenu();},550);}});
+    for(const event of ['pointerup','pointercancel','pointerleave','pointermove'])seatButton.addEventListener(event,stopShareHold);
+    document.addEventListener('click',e=>{if(!e.target.closest('#seatShareTools'))seatMenu.hidden=true;});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')seatMenu.hidden=true;if(e.target===seatButton&&(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))){e.preventDefault();openShareMenu();}});
+    async function seatShortUrl(){
+      if(!adminAccess||!canSave||!window.isSuperuser)throw Error('請先完成管理者登入及雲端同步');
+      document.activeElement?.blur();
+      if(saveTimer||activeSave||saveFailed){const ok=await (saveFailed&&!saveTimer&&!activeSave?save():flushSave());if(!ok)throw Error('請先確認儲存成功');}
+      const user=firebase.auth().currentUser;if(!user||!window.isSuperuser)throw Error('登入狀態已變更');
+      const token=await user.getIdToken();
+      const res=await fetch(new URL('api/share',location.href),{method:'POST',headers:{Authorization:'Bearer '+token},cache:'no-store'});
+      const v=await res.json();if(!res.ok)throw Error(v.error||'短連結建立失敗');
+      if(!/^\/events\/sr-christmas-2026\/s\/[a-f0-9]{32}\?openExternalBrowser=1$/.test(v.path))throw Error('短連結格式不正確');
+      return new URL(v.path,location.origin).href;
+    }
+    async function previewSeatShare(){
+      if(!adminAccess||!canSave||!window.isSuperuser)throw Error('請先完成管理者登入及雲端同步');
+      const tables=DATA.floor.tables.map(t=>({id:String(t.id),label:String(t.label),x:Number(t.x),y:Number(t.y),seats:Number(t.seats||10),main:!!t.main,people:[...(t.people||[])]}));
+      if(!tables.some(t=>t.people.length))throw Error('目前沒有已排桌名單');
+      const genderByName=Object.fromEntries(tables.flatMap(t=>t.people.map(p=>[seatName(p),seatGender(p)])));
+      const packed=new Uint8Array(await new Response(new Blob([JSON.stringify({createdAt:new Date().toISOString(),tables,genderByName})]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+      const url=new URL('view/',location.href);url.search='?openExternalBrowser=1';url.hash='s1.'+btoa(Array.from(packed,b=>String.fromCharCode(b)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');return url.href;
+    }
+    seatButton.addEventListener('click',async()=>{if(seatShareLong){seatShareLong=false;return;}seatMenu.hidden=true;const target=window.open('about:blank','_blank');if(target)target.opener=null;try{const url=await previewSeatShare();if(target)target.location.replace(url);else location.assign(url);}catch(e){target?.close();toast(e.message);}});
+    $('seatCopyLink').addEventListener('click',async()=>{
+      if(!confirm('建立有效期七天的唯讀分享短網址？連結持有人可查看目前已儲存的座位名單，請限活動相關人員使用。'))return;
+      seatMenu.hidden=true;
       try{
-        if(document.activeElement)document.activeElement.blur();
-        if(saveTimer||activeSave||saveFailed){const ok=await (saveFailed&&!saveTimer&&!activeSave?save():flushSave());if(!ok)throw Error('請先確認儲存成功');}
-        if(!adminAccess||!canSave||!window.isSuperuser)throw Error('登入狀態已變更');
-        const tables=DATA.floor.tables.map(t=>({id:String(t.id),label:String(t.label),x:Number(t.x),y:Number(t.y),seats:Number(t.seats||10),main:!!t.main,people:[...(t.people||[])]}));
-        if(!tables.some(t=>t.people.length))throw Error('目前沒有已排桌名單');
-        const genderByName=Object.fromEntries(tables.flatMap(t=>t.people.map(p=>[seatName(p),seatGender(p)])));
-        const json=JSON.stringify({createdAt:new Date().toISOString(),tables,genderByName});
-        const packed=new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
-        const hash=btoa(Array.from(packed,b=>String.fromCharCode(b)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-        const url=new URL('view/',location.href);url.search='';url.hash='s1.'+hash;
-        if(target)target.location.replace(url.href);else location.assign(url.href);
-      }catch(e){if(target)target.close();toast('檢視模式無法開啟：'+e.message);}
+        // Safari clipboard requires initiating the write during the user gesture.
+        let urlPromise=seatShortUrl();
+        if(navigator.clipboard&&window.ClipboardItem){try{await navigator.clipboard.write([new ClipboardItem({'text/plain':urlPromise.then(url=>new Blob([url],{type:'text/plain'}))})]);toast('已複製短連結');return;}catch(_){}}
+        const url=await urlPromise;
+        try{await navigator.clipboard.writeText(url);toast('已複製短連結');}catch(_){prompt('請複製此短連結',url);}
+      }catch(e){toast('無法建立短連結：'+e.message);}
     });
     function queueSave() { if (!canSave) return; clearTimeout(saveTimer); saveTimer = setTimeout(save, 700); }
     function flushSave() { if (saveTimer) { clearTimeout(saveTimer); return save(); } return activeSave||Promise.resolve(true); }
@@ -1461,7 +1483,7 @@ Dear 【行政同工】：
     function gate(a) {
       const ok = !!window.isSuperuser;
       adminAccess = ok;
-      $('seatViewer').hidden=!ok;
+      $('seatViewer').hidden=!ok;$('seatShareTools').hidden=!ok;
       $('app').hidden = false; $('tabbar').hidden = false; $('gate').hidden = true; $('editBar').hidden = !ok;
       if (!ok) {
         if (unsub) { unsub(); unsub = null; }
