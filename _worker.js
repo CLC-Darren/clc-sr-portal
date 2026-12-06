@@ -254,6 +254,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    if(url.pathname==='/seats'||url.pathname==='/seats/')return Response.redirect(new URL(SEAT_BASE+'view/?openExternalBrowser=1',url.origin).href,302);
+
     if(url.pathname.startsWith(SEAT_BASE)){try{const result=await seatShareRoute(request,env,url);if(result)return result;}catch(e){return response({error:'分享服務暫時無法使用'},503);}}
 
     if (url.pathname === '/api/home-video-upload') {
