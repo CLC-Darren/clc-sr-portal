@@ -216,9 +216,46 @@ async function uploadHomeVideo(request, env) {
   }
 }
 
+
+const SEAT_BASE='/events/sr-christmas-2026/';
+const SEAT_TTL=7*24*60*60;
+async function createSeatShare(request,env){
+  if(!env.SEAT_SHARES)return response({error:'尚未綁定 SEAT_SHARES KV'},503);
+  if(request.headers.get('origin')!==new URL(request.url).origin)return response({error:'來源不符'},403);
+  const m=/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(request.headers.get('authorization')||'');
+  if(!m)return response({error:'請登入 Superuser'},401);
+  // Firestore 原有 events 規則會驗證 ID token 及 Superuser 權限，不信任未驗證的 JWT claims。
+  const project=env.FIREBASE_PROJECT_ID||FS_DEFAULT_PROJECT,key=env.FIREBASE_API_KEY||FS_DEFAULT_KEY;
+  const upstream=await fetch('https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(project)+'/databases/(default)/documents/events/christmas2026?key='+encodeURIComponent(key),{headers:{authorization:'Bearer '+m[1],referer:new URL(request.url).origin+'/'},signal:AbortSignal.timeout(10000)});
+  if(!upstream.ok)return response({error:'無法讀取已儲存的餐會名單'},upstream.status===401||upstream.status===403?403:502);
+  const doc=await upstream.json(),data=JSON.parse(doc.fields.json.stringValue),floor=data.floor;
+  if(!floor||!Array.isArray(floor.tables)||!floor.tables.some(t=>t.people?.length))return response({error:'沒有已排桌名單'},409);
+  const tables=floor.tables.map(t=>({id:String(t.id),label:String(t.label),x:Number(t.x),y:Number(t.y),seats:Number(t.seats||10),main:!!t.main,people:(t.people||[]).map(String)}));
+  const genders=floor.genderByName||{},genderByName=Object.fromEntries(tables.flatMap(t=>t.people.map(p=>{const name=p.split(/[｜|]/)[0].trim();return [name,['brother','sister','unknown'].includes(genders[name])?genders[name]:'unknown'];})));
+  const snapshot=JSON.stringify({createdAt:new Date().toISOString(),tables,genderByName});
+  if(snapshot.length>200000)return response({error:'名單過大'},413);
+  const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+  await env.SEAT_SHARES.put('christmas2026:'+id,snapshot,{expirationTtl:SEAT_TTL});
+  return response({path:SEAT_BASE+'s/'+id+'?openExternalBrowser=1'});
+}
+async function seatShareRoute(request,env,url){
+  if(url.pathname===SEAT_BASE+'api/share'&&request.method==='POST')return createSeatShare(request,env);
+  const match=/^\/events\/sr-christmas-2026\/(s|api\/share)\/([a-f0-9]{32})\/?$/.exec(url.pathname);
+  if(!match)return null;
+  if(request.method!=='GET'&&request.method!=='HEAD')return response({error:'唯讀連結'},405);
+  if(match[1]==='s'){
+    return new Response(null,{status:302,headers:{location:SEAT_BASE+'view/?s='+match[2]+'&openExternalBrowser=1','cache-control':'no-store','referrer-policy':'no-referrer','x-robots-tag':'noindex, nofollow, noarchive'}});
+  }
+  if(!env.SEAT_SHARES)return response({error:'分享儲存尚未設定'},503);
+  const data=await env.SEAT_SHARES.get('christmas2026:'+match[2]);
+  return data?new Response(data,{headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-robots-tag':'noindex, nofollow, noarchive'}}):response({error:'連結已失效或不存在'},404);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    if(url.pathname.startsWith(SEAT_BASE)){try{const result=await seatShareRoute(request,env,url);if(result)return result;}catch(e){return response({error:'分享服務暫時無法使用'},503);}}
 
     if (url.pathname === '/api/home-video-upload') {
       return uploadHomeVideo(request, env);
