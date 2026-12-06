@@ -427,7 +427,7 @@
                 <div class="h2" data-k="t.fpTitle">🗺️ 場地圖・桌次</div>
                 <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
                   <span class="pill pill-gold" id="fpCount"></span>
-                  <button type="button" class="btn btn-soft" style="min-height:34px;padding:0 12px;font-size:.8rem" id="fpOrig">原始場地圖</button>
+                  <button type="button" class="btn btn-pine" style="min-height:34px;padding:0 12px;font-size:.9rem" id="seatViewer" hidden>檢視模式</button><button type="button" class="btn btn-soft" style="min-height:34px;padding:0 12px;font-size:.8rem" id="fpOrig">原始場地圖</button>
                 </div>
               </div>
               <p class="muted" style="font-size:.82rem;margin:4px 0 10px"><span id="fpHint">點桌子看這一桌的名單。</span></p>
@@ -1399,6 +1399,25 @@ Dear 【行政同工】：
       DATA.floor.genderByName=Object.assign(Object.create(null),DATA.floor.genderByName||{});DATA.floor.genderByName[name]=g;
       queueSave();renderFloor();toast('已貼上整列');
     });
+    $('seatViewer').addEventListener('click',async()=>{
+      if(!adminAccess||!canSave||!window.isSuperuser){toast('請先完成管理者登入及雲端同步');return;}
+      if(!confirm('產生可分享的唯讀名單連結？連結持有人可查看目前已排桌姓名、小組及座位；之後的修改不會自動更新此連結。請只分享給本次活動相關人員。'))return;
+      const target=window.open('about:blank','_blank');
+      if(target)target.opener=null;
+      try{
+        if(document.activeElement)document.activeElement.blur();
+        if(saveTimer||activeSave||saveFailed){const ok=await (saveFailed&&!saveTimer&&!activeSave?save():flushSave());if(!ok)throw Error('請先確認儲存成功');}
+        if(!adminAccess||!canSave||!window.isSuperuser)throw Error('登入狀態已變更');
+        const tables=DATA.floor.tables.map(t=>({id:String(t.id),label:String(t.label),x:Number(t.x),y:Number(t.y),seats:Number(t.seats||10),main:!!t.main,people:[...(t.people||[])]}));
+        if(!tables.some(t=>t.people.length))throw Error('目前沒有已排桌名單');
+        const genderByName=Object.fromEntries(tables.flatMap(t=>t.people.map(p=>[seatName(p),seatGender(p)])));
+        const json=JSON.stringify({createdAt:new Date().toISOString(),tables,genderByName});
+        const packed=new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+        const hash=btoa(Array.from(packed,b=>String.fromCharCode(b)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+        const url=new URL('view/',location.href);url.search='';url.hash='s1.'+hash;
+        if(target)target.location.replace(url.href);else location.assign(url.href);
+      }catch(e){if(target)target.close();toast('檢視模式無法開啟：'+e.message);}
+    });
     function queueSave() { if (!canSave) return; clearTimeout(saveTimer); saveTimer = setTimeout(save, 700); }
     function flushSave() { if (saveTimer) { clearTimeout(saveTimer); return save(); } return activeSave||Promise.resolve(true); }
     let activeSave=null;
@@ -1442,6 +1461,7 @@ Dear 【行政同工】：
     function gate(a) {
       const ok = !!window.isSuperuser;
       adminAccess = ok;
+      $('seatViewer').hidden=!ok;
       $('app').hidden = false; $('tabbar').hidden = false; $('gate').hidden = true; $('editBar').hidden = !ok;
       if (!ok) {
         if (unsub) { unsub(); unsub = null; }
