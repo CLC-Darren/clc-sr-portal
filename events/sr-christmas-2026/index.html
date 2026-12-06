@@ -1434,12 +1434,15 @@ Dear 【行政同工】：
     seatButton.addEventListener('click',async()=>{if(seatShareLong){seatShareLong=false;return;}seatMenu.hidden=true;const target=window.open('about:blank','_blank');if(target)target.opener=null;try{const url=await seatShortUrl();if(target)target.location.replace(url);else location.assign(url);}catch(e){target?.close();toast('無法開啟名單：'+e.message);}});
     $('seatCopyLink').addEventListener('click',async()=>{
       seatMenu.hidden=true;
-      const ready=seatShortUrl();
-      try{
-        if(navigator.clipboard&&window.ClipboardItem){try{await navigator.clipboard.write([new ClipboardItem({'text/plain':ready.then(url=>new Blob([url],{type:'text/plain'}))})]);return;}catch(_){}}
-        const url=await ready;
-        try{await navigator.clipboard.writeText(url);}catch(_){const ta=document.createElement('textarea');ta.value=url;ta.style.cssText='position:fixed;top:-1000px;opacity:0';document.body.append(ta);ta.select();const ok=document.execCommand('copy');ta.remove();if(!ok)throw Error('無法複製，請重試');}
-      }catch(e){toast('無法複製連結：'+e.message);}
+      // Same direct clipboard behavior as the platform Header. Do not wait on network I/O.
+      let copied=false;
+      try{await navigator.clipboard.writeText(seatShareLink);copied=true;}catch(_){
+        const ta=document.createElement('textarea');ta.value=seatShareLink;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:-1000px;opacity:0';document.body.append(ta);
+        try{ta.select();ta.setSelectionRange(0,ta.value.length);copied=document.execCommand('copy');}catch(_){}finally{ta.remove();}
+      }
+      if(!copied){prompt('請複製網址',seatShareLink);return;}
+      // Publishing the authorized read-only roster is separate from clipboard success.
+      seatShortUrl().catch(e=>{console.error('公開名單同步失敗',e);toast('網址已複製，但公開名單同步失敗：'+e.message);});
     });
     const seatPaperCss=`
     @page{size:A3 portrait;margin:0}
