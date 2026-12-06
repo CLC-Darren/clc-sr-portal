@@ -218,7 +218,6 @@ async function uploadHomeVideo(request, env) {
 
 
 const SEAT_BASE='/events/sr-christmas-2026/';
-const SEAT_TTL=7*24*60*60;
 async function createSeatShare(request,env){
   if(!env.SEAT_SHARES)return response({error:'尚未綁定 SEAT_SHARES KV'},503);
   if(request.headers.get('origin')!==new URL(request.url).origin)return response({error:'來源不符'},403);
@@ -235,7 +234,7 @@ async function createSeatShare(request,env){
   const snapshot=JSON.stringify({createdAt:new Date().toISOString(),tables,genderByName});
   if(snapshot.length>200000)return response({error:'名單過大'},413);
   const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
-  await env.SEAT_SHARES.put('christmas2026:'+id,snapshot,{expirationTtl:SEAT_TTL});
+  await env.SEAT_SHARES.put('christmas2026:'+id,snapshot);
   return response({path:SEAT_BASE+'s/'+id+'?openExternalBrowser=1'});
 }
 async function seatShareRoute(request,env,url){
@@ -248,12 +247,14 @@ async function seatShareRoute(request,env,url){
   }
   if(!env.SEAT_SHARES)return response({error:'分享儲存尚未設定'},503);
   const data=await env.SEAT_SHARES.get('christmas2026:'+match[2]);
-  return data?new Response(data,{headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-robots-tag':'noindex, nofollow, noarchive'}}):response({error:'連結已失效或不存在'},404);
+  return data?new Response(data,{headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-robots-tag':'noindex, nofollow, noarchive'}}):response({error:'找不到分享連結'},404);
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    if(['/s','/s/','/seats','/seats/'].includes(url.pathname))return Response.redirect(new URL(SEAT_BASE+'view/?openExternalBrowser=1',url.origin).href,302);
 
     if(url.pathname.startsWith(SEAT_BASE)){try{const result=await seatShareRoute(request,env,url);if(result)return result;}catch(e){return response({error:'分享服務暫時無法使用'},503);}}
 

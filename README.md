@@ -123,3 +123,8 @@ DX 內的 SR 由同源 iframe 載入；iframe 自身 VisualViewport 不代表外
 ## 2026-12-02｜手機編輯列 v12（取代鍵盤底部 v10，待實機驗收）
 回到原始需求（手機編輯時需要復原／重做／完成），改為上方 Google Sheets 式 Cell Editor。SR 姓名格使用 LF shared/ui/cell-editor.v1.js/.css（?v=2）；原生 textarea 即時同步原格預覽，最多三行自動增高，超過內捲；完成、點其他格／離開提交至既有 saveRosterDraft，權限及週 ID／季度檢查、同格遠端衝突保護。手機仍沿用原單點進入、長按選單、選格及範圍操作；特殊日期、活動、標籤等保留原生編輯與上方按鈕。Windows 電腦原格操作不改。原固定列高不變，移除舊底部工具列與額外留白計算；LF Viewport Adapter 留存供其他功能。
 實測待辦：直接 SR、DX 內 SR、Android Chrome/Brave/PWA、iPhone；姓名格一至四行、複製貼上、中文候選字、Undo/Redo、點其他格與完成、原長按／範圍選取、桌面雙擊及權限。程式與 Chromium 元件測試通過，不宣稱正式部署或手機整合已驗收。
+
+## 站內原生短網址（2026-12-06）
+- 新增或修改分享入口時，先讀 [Core AI｜Native Short Share URLs](https://github.com/DX04L/core-AI/blob/main/KNOWLEDGE-GOVERNANCE.md#native-short-share-urls)。本站短路徑優先，直接複製，不另建短網址服務或改動既有權限。開發及驗收規則見本站開發指引。
+- 本站案例：`https://clc-sr-portal.pages.dev/s?openExternalBrowser=1` → `/events/sr-christmas-2026/view/`（原有 `/seats/` 保留）；Copy link 不經 94s、不依賴 SEAT_SHARES KV。公開座位投影與管理名單分離，僅發布必要桌次欄位，原管理資料權限不變。程式提交 `f34f12c`、`808c638`、`0e86c81`，正式站、剪貼簿、資料同步與 LINE 實機驗收待確認。
+
