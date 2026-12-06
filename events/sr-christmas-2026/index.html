@@ -292,6 +292,7 @@
     .ed-row input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:#fff}
     [hidden]{display:none!important}
     @media print{.xm-tabbar,.xm-side,#clc-header,.edit-bar{display:none!important}.view{display:block!important}.event-visitor .view:not(#v-program):not(#v-venue){display:none!important}body{background:#fff}}
+      .venue-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.venue-heading .h1{min-width:0;margin:0}.venue-heading #seatShareTools{flex-shrink:0}.seat-print-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:8px 0}
   </style>
 </head>
 <body>
@@ -315,7 +316,7 @@
       <div class="xm-side-foot" id="accessNote">🔒 總覽、菜單、籌備及報名限 SR Superuser。<br><span data-k="t.sideFoot">資料來源：彭園菜單（11/14）、場地圖、2025 餐會流程表。</span></div>
     </aside>
 
-    <main class="xm-main"><div id="seatShareTools" hidden style="display:flex;justify-content:flex-end;position:relative;margin-bottom:10px"><button type="button" class="btn btn-pine" style="min-height:34px;padding:0 12px;font-size:.9rem" id="seatViewer" hidden>檢視模式</button><div id="seatShareMenu" hidden style="position:absolute;right:0;top:100%;z-index:50;background:var(--snow);border:1px solid var(--line);border-radius:8px;padding:5px"><button type="button" class="btn btn-soft" id="seatCopyLink">複製連結</button></div></div>
+    <main class="xm-main">
       <!-- ① 總覽 -->
       <section class="view" id="v-overview" aria-labelledby="t-overview">
         <div class="ov-grid ov-home">
@@ -417,7 +418,7 @@
         <div class="stack">
           <div>
             <div class="kicker" style="color:var(--gold)">VENUE</div>
-            <h1 class="h1" id="t-venue" data-k="t.vnTitle">場地與交通</h1>
+            <div class="venue-heading"><h1 class="h1" id="t-venue" data-k="t.vnTitle">場地與交通</h1><div id="seatShareTools" hidden style="display:flex;justify-content:flex-end;position:relative;margin-bottom:0"><button type="button" class="btn btn-pine" style="min-height:34px;padding:0 12px;font-size:.9rem" id="seatViewer" hidden>檢視模式</button><div id="seatShareMenu" hidden style="position:absolute;right:0;top:100%;z-index:50;background:var(--snow);border:1px solid var(--line);border-radius:8px;padding:5px"><button type="button" class="btn btn-soft" id="seatCopyLink">複製連結</button></div></div></div>
             <p class="sub" data-k="t.vnSub">彭園會館 4 樓・捷運江子翠站 3 號出口</p>
           </div>
           <!-- 場地圖與下方桌次 -->
@@ -440,7 +441,7 @@
             </div>
             <div class="card fp-panel" id="tablePanel"></div>
           </div>
-          <div class="card" id="seatReview" hidden></div>
+          <div id="seatPrintActions" class="seat-print-actions" hidden><button class="btn btn-soft" id="seatPrint" type="button">列印 A3</button><button class="btn btn-pine" id="seatPdf" type="button">下載 PDF</button></div><div class="card" id="seatReview" hidden></div>
           <div id="seatPopup" class="seat-popup" hidden><section id="seatPopupPanel" class="seat-popup-panel seat-card" role="dialog" aria-modal="true" aria-label="桌次名單"></section></div>
           <!-- 最下方三個區塊 -->
           <div class="grid3">
@@ -1440,6 +1441,52 @@ Dear 【行政同工】：
         try{await navigator.clipboard.writeText(url);toast('已複製短連結');}catch(_){prompt('請複製此短連結',url);}
       }catch(e){toast('無法建立短連結：'+e.message);}
     });
+    const seatPaperCss='*{box-sizing:border-box}@page{size:A3 portrait;margin:0}.seat-paper{font-family:Arial,"Microsoft JhengHei","Noto Sans CJK TC",sans-serif;width:297mm;height:420mm;padding:9mm;background:#fff;color:#111;overflow:hidden;text-align:left}.seat-paper h1{font-size:22pt;line-height:1.15;margin:0 0 2mm}.seat-paper .meta{font-size:11pt;margin:0 0 4mm;border-bottom:1px solid #333;padding-bottom:2mm}.seat-paper .paper-columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4mm}.seat-paper .paper-column{min-width:0}.seat-paper h2{font-size:12pt;margin:2mm 0 1mm;border-bottom:1px solid #333}.seat-paper article{margin:0 0 2mm;padding:0 0 1mm;border-bottom:1px solid #ccc;break-inside:avoid}.seat-paper h3{font-size:12pt;margin:0 0 .5mm;line-height:1.2}.seat-paper p{font-size:10pt;line-height:1.3;margin:0;overflow-wrap:anywhere}.seat-paper .paper-group{font-size:9pt;font-weight:bold}.seat-paper .paper-count{font-size:9pt;font-weight:normal}';
+    function buildSeatPaper(){
+      if(!adminAccess||!canSave||!window.isSuperuser)throw Error('請先登入並等候雲端同步');
+      const ts=DATA.floor.tables.filter(t=>(t.people||[]).length);
+      if(!ts.length)throw Error('沒有已排桌名單');
+      const regionKeys=Object.keys(seatRegions),regionOf=g=>regionKeys.find(k=>seatRegions[k].includes(g));
+      const category=t=>{if(t.main)return '主桌';const counts=new Map();for(const p of t.people){const k=regionOf(seatGroup(p))||'同工及其他';counts.set(k,(counts.get(k)||0)+1);}return [...counts].sort((a,b)=>b[1]-a[1])[0]?.[0]||'同工及其他';};
+      const buckets=new Map(['主桌',...regionKeys,'同工及其他'].map(k=>[k,[]]));
+      for(const t of ts)buckets.get(category(t)).push(t);
+      const ordered=[];for(const [k,arr] of buckets){arr.sort((a,b)=>tableName(a).localeCompare(tableName(b),'zh-Hant')||Number(a.label)-Number(b.label));for(const t of arr)ordered.push({k,t});}
+      const paper=document.createElement('section');paper.className='seat-paper';
+      const total=ts.reduce((a,t)=>a+seated(t),0),pending=(DATA.floor.unassigned||[]).length;
+      paper.innerHTML='<h1>2026 加樂聖誕感恩餐會｜桌次名單</h1><div class="meta">12/10（四）・彭園會館 4 樓　｜　'+ts.length+' 桌・已排 '+total+' 位'+(pending?'・未排 '+pending+' 位':'')+'　｜　'+esc(new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}))+'</div><div class="paper-columns"></div>';
+      const grid=paper.querySelector('.paper-columns'),cols=Array.from({length:3},()=>{const c=document.createElement('div');c.className='paper-column';grid.append(c);return c;});
+      const per=Math.ceil(ordered.length/3);
+      for(let ci=0;ci<3;ci++){let last='';for(const {k,t} of ordered.slice(ci*per,(ci+1)*per)){
+        if(k!==last){const h=document.createElement('h2');h.textContent=k;cols[ci].append(h);last=k;}
+        const a=document.createElement('article'),groups=new Map();
+        for(const p of t.people){const g=seatGroup(p)||'未分類';if(!groups.has(g))groups.set(g,[]);groups.get(g).push(seatName(p));}
+        a.innerHTML='<h3>'+esc(t.main?'主桌':t.label+'桌')+' <span class="paper-count">'+seated(t)+'/'+esc(t.seats)+'</span></h3>'+[...groups].sort((a,b)=>b[1].length-a[1].length).map(([g,n])=>'<p><span class="paper-group">'+esc(g)+'：</span>'+esc(n.join('、'))+'</p>').join('');
+        cols[ci].append(a);
+      }}
+      return paper;
+    }
+    async function withSeatPaper(action){
+      const style=document.createElement('style');style.textContent=seatPaperCss;
+      const host=document.createElement('div');host.style.cssText='position:fixed;left:0;top:0;z-index:-1;pointer-events:none;width:297mm;';
+      const paper=buildSeatPaper();host.append(paper);document.head.append(style);document.body.append(host);
+      try{await document.fonts?.ready;const grid=paper.querySelector('.paper-columns');
+        let pt=10;while(grid.getBoundingClientRect().bottom>paper.getBoundingClientRect().bottom-9*96/25.4&&pt>7){pt-=.25;paper.querySelectorAll('p').forEach(x=>x.style.fontSize=pt+'pt');paper.querySelectorAll('.paper-group').forEach(x=>x.style.fontSize=(pt-.5)+'pt');paper.querySelectorAll('article').forEach(x=>x.style.marginBottom='1mm');}
+        if(grid.getBoundingClientRect().bottom>paper.getBoundingClientRect().bottom-8*96/25.4)throw Error('名單超出一張 A3，請先檢查資料');
+        await action(paper);
+      }finally{host.remove();style.remove();}
+    }
+    $('seatPrint').addEventListener('click',async()=>{try{await withSeatPaper(async paper=>{
+      const frame=document.createElement('iframe');frame.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.append(frame);
+      const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>加樂聖誕餐會桌次名單</title><style>html,body{margin:0;padding:0;background:#fff}'+seatPaperCss+'</style></head><body>'+paper.outerHTML+'</body></html>');doc.close();await doc.fonts?.ready;frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});frame.contentWindow.focus();frame.contentWindow.print();
+    });}catch(e){toast(e.message);}});
+    let seatPdfLoader=null;
+    function loadSeatPdf(){if(typeof html2pdf==='function')return Promise.resolve();if(!seatPdfLoader)seatPdfLoader=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';script.onload=resolve;script.onerror=()=>{seatPdfLoader=null;script.remove();reject(Error('PDF 套件載入失敗'));};document.head.append(script);});return seatPdfLoader;}
+    $('seatPdf').addEventListener('click',async()=>{const b=$('seatPdf');b.disabled=true;b.textContent='產生 PDF…';try{await loadSeatPdf();await withSeatPaper(async paper=>{
+      const canvas=await html2pdf().set({margin:0,html2canvas:{scale:2,useCORS:true,backgroundColor:'#fff',scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a3',orientation:'portrait'},pagebreak:{mode:[]}}).from(paper).toCanvas().get('canvas');
+      const pdf=await html2pdf().set({margin:0,jsPDF:{unit:'mm',format:'a3',orientation:'portrait'}}).from(canvas).toPdf().get('pdf');
+      pdf.addPage('a3','portrait');for(let i=pdf.getNumberOfPages()-1;i>=1;i--)pdf.deletePage(i);
+      pdf.addImage(canvas.toDataURL('image/jpeg',.98),'JPEG',0,0,297,420);pdf.save('2026加樂聖誕餐會_桌次名單_A3.pdf');
+    });}catch(e){toast('PDF 匯出失敗：'+e.message);}finally{b.disabled=false;b.textContent='下載 PDF';}});
     function queueSave() { if (!canSave) return; clearTimeout(saveTimer); saveTimer = setTimeout(save, 700); }
     function flushSave() { if (saveTimer) { clearTimeout(saveTimer); return save(); } return activeSave||Promise.resolve(true); }
     let activeSave=null;
@@ -1483,7 +1530,7 @@ Dear 【行政同工】：
     function gate(a) {
       const ok = !!window.isSuperuser;
       adminAccess = ok;
-      $('seatViewer').hidden=!ok;$('seatShareTools').hidden=!ok;
+      $('seatViewer').hidden=!ok;$('seatShareTools').hidden=!ok;$('seatPrintActions').hidden=!ok;
       $('app').hidden = false; $('tabbar').hidden = false; $('gate').hidden = true; $('editBar').hidden = !ok;
       if (!ok) {
         if (unsub) { unsub(); unsub = null; }
