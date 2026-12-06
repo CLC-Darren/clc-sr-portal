@@ -1432,7 +1432,6 @@ Dear 【行政同工】：
     }
     seatButton.addEventListener('click',async()=>{if(seatShareLong){seatShareLong=false;return;}seatMenu.hidden=true;const target=window.open('about:blank','_blank');if(target)target.opener=null;try{const url=await previewSeatShare();if(target)target.location.replace(url);else location.assign(url);}catch(e){target?.close();toast(e.message);}});
     $('seatCopyLink').addEventListener('click',async()=>{
-      if(!confirm('建立有效期七天的唯讀分享短網址？連結持有人可查看目前已儲存的座位名單，請限活動相關人員使用。'))return;
       seatMenu.hidden=true;
       try{
         // Safari clipboard requires initiating the write during the user gesture.
