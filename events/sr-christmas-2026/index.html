@@ -1412,7 +1412,7 @@ Dear 【行政同工】：
     document.addEventListener('click',e=>{if(!e.target.closest('#seatShareTools'))seatMenu.hidden=true;});
     document.addEventListener('keydown',e=>{if(e.key==='Escape')seatMenu.hidden=true;if(e.target===seatButton&&(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))){e.preventDefault();openShareMenu();}});
     const publicSeatDoc=()=>window.db.collection('system_config').doc('christmas2026_public_seats');
-    const seatShareLink='https://clc-sr-portal.pages.dev/s?openExternalBrowser=1';
+    const seatShareLink='https://clc-sr-portal.pages.dev/s';
     function publicSeatPayload(data){
       const floor=data.floor;
       const tables=floor.tables.map(t=>({id:String(t.id),label:String(t.label),x:Number(t.x),y:Number(t.y),seats:Number(t.seats||10),main:!!t.main,people:[...(t.people||[])]}));
