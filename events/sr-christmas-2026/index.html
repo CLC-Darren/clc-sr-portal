@@ -292,7 +292,7 @@
     .ed-row input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:#fff}
     [hidden]{display:none!important}
     @media print{.xm-tabbar,.xm-side,#clc-header,.edit-bar{display:none!important}.view{display:block!important}.event-visitor .view:not(#v-program):not(#v-venue){display:none!important}body{background:#fff}}
-      .venue-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.venue-heading .h1{min-width:0;margin:0}.venue-heading #seatShareTools{flex-shrink:0}.seat-print-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:8px 0}
+      .venue-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.venue-heading .h1{min-width:0;margin:0}.venue-heading #seatShareTools{flex-shrink:0}.seat-review-header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}.seat-review-header .seat-review-tools{margin:0;gap:5px;flex-wrap:nowrap;min-width:0}.seat-review-header .seat-review-tools .btn{white-space:nowrap;padding:8px 10px;font-size:clamp(.75rem,3.5vw,.95rem)}.seat-print-actions{display:flex;align-items:center;gap:5px;flex-shrink:0;margin:0}.seat-output-icon{display:grid;place-items:center;width:34px;height:34px;padding:7px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}.seat-output-icon svg{width:100%;height:100%}.seat-output-icon:hover{background:var(--snow)}.seat-output-icon:disabled{opacity:.45}
   </style>
 </head>
 <body>
@@ -441,7 +441,7 @@
             </div>
             <div class="card fp-panel" id="tablePanel"></div>
           </div>
-          <div id="seatPrintActions" class="seat-print-actions" hidden><button class="btn btn-soft" id="seatPrint" type="button">列印 A3</button><button class="btn btn-pine" id="seatPdf" type="button">下載 PDF</button></div><div class="card" id="seatReview" hidden></div>
+          <div class="card" id="seatReviewShell" hidden><div id="seatReviewHeader" class="seat-review-header"><div id="seatReviewTabs" class="seat-review-tools" role="tablist"></div><div id="seatPrintActions" class="seat-print-actions" hidden><button class="seat-output-icon" id="seatPrint" type="button" title="列印 A3" aria-label="列印 A3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM17 12h1"/></svg></button><button class="seat-output-icon" id="seatPdf" type="button" title="下載 PDF" aria-label="下載 PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 11v7m-3-3 3 3 3-3"/></svg></button></div></div><div id="seatReview" hidden></div></div>
           <div id="seatPopup" class="seat-popup" hidden><section id="seatPopupPanel" class="seat-popup-panel seat-card" role="dialog" aria-modal="true" aria-label="桌次名單"></section></div>
           <!-- 最下方三個區塊 -->
           <div class="grid3">
@@ -1045,7 +1045,7 @@ Dear 【行政同工】：
     document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSeatPopup();});
     function renderSeatReview(){
       const el=$('seatReview');
-      el.hidden=!adminAccess;
+      el.hidden=!adminAccess;$('seatReviewShell').hidden=!adminAccess;
       if(!adminAccess){el.replaceChildren();closeSeatPopup();return;}
       const ts=DATA.floor.tables;
       const pending=Array.isArray(DATA.floor.unassigned)?DATA.floor.unassigned:[];
@@ -1056,7 +1056,8 @@ Dear 【行政同工】：
       const all=[...ts.flatMap(t=>t.people||[]),...pending];
       const duplicates=all.filter((p,i)=>all.indexOf(p)!==i);
       const people=p=>'<li'+(editing&&canSave?' class="seat-edit-row"':'')+'><span>'+esc(seatGroup(p)||'未分類')+'</span><strong class="seat-'+seatGender(p)+'">'+esc(seatName(p))+'</strong>'+(editing&&canSave?'<span>'+seatGenderPicker(p)+'</span>':'')+'</li>';
-      const tabs='<div class="seat-review-tools" role="tablist"><button type="button" class="btn btn-soft" data-seat-view="overview" role="tab" aria-selected="'+(seatView==='overview')+'">桌次總覽</button><button type="button" class="btn btn-soft" data-seat-view="stats" role="tab" aria-selected="'+(seatView==='stats')+'">人數統計</button></div>';
+      $('seatReviewTabs').innerHTML='<button type="button" class="btn btn-soft" data-seat-view="overview" role="tab" aria-selected="'+(seatView==='overview')+'">桌次總覽</button><button type="button" class="btn btn-soft" data-seat-view="stats" role="tab" aria-selected="'+(seatView==='stats')+'">人數統計</button>'; 
+      const tabs='';
       const counts=Object.create(null); all.forEach(p=>{const g=seatGroup(p)||'未分類';counts[g]=(counts[g]||0)+1;});
       const groupKeys=Object.keys(counts).filter(g=>g.endsWith('小組')), serviceKeys=Object.keys(counts).filter(g=>!g.endsWith('小組')&&g!=='主桌');
       const sum=ks=>ks.reduce((a,k)=>a+counts[k],0);
@@ -1143,7 +1144,7 @@ Dear 【行政同工】：
         }).catch(err=>toast('匯入失敗：'+err.message));
       }
     });
-    $('seatReview').addEventListener('click',e=>{
+    $('seatReviewShell').addEventListener('click',e=>{
       if(e.target.dataset.seatView&&adminAccess){seatView=e.target.dataset.seatView;renderSeatReview();return;}
       if(e.target.id==='seatReset'){Object.keys(seatFilters).forEach(k=>seatFilters[k]='');selTable=null;renderFloor();}
       if(e.target.id==='seatImport'&&adminAccess&&canSave)$('seatFile').click();
@@ -1481,12 +1482,12 @@ Dear 【行政同工】：
     });}catch(e){toast(e.message);}});
     let seatPdfLoader=null;
     function loadSeatPdf(){if(typeof html2pdf==='function')return Promise.resolve();if(!seatPdfLoader)seatPdfLoader=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';script.onload=resolve;script.onerror=()=>{seatPdfLoader=null;script.remove();reject(Error('PDF 套件載入失敗'));};document.head.append(script);});return seatPdfLoader;}
-    $('seatPdf').addEventListener('click',async()=>{const b=$('seatPdf');b.disabled=true;b.textContent='產生 PDF…';try{await loadSeatPdf();await withSeatPaper(async paper=>{
+    $('seatPdf').addEventListener('click',async()=>{const b=$('seatPdf');b.disabled=true;b.setAttribute('aria-busy','true');b.title='產生 PDF…';try{await loadSeatPdf();await withSeatPaper(async paper=>{
       const canvas=await html2pdf().set({margin:0,html2canvas:{scale:2,useCORS:true,backgroundColor:'#fff',scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a3',orientation:'portrait'},pagebreak:{mode:[]}}).from(paper).toCanvas().get('canvas');
       const pdf=await html2pdf().set({margin:0,jsPDF:{unit:'mm',format:'a3',orientation:'portrait'}}).from(canvas).toPdf().get('pdf');
       pdf.addPage('a3','portrait');for(let i=pdf.getNumberOfPages()-1;i>=1;i--)pdf.deletePage(i);
       pdf.addImage(canvas.toDataURL('image/jpeg',.98),'JPEG',0,0,297,420);pdf.save('2026加樂聖誕餐會_桌次名單_A3.pdf');
-    });}catch(e){toast('PDF 匯出失敗：'+e.message);}finally{b.disabled=false;b.textContent='下載 PDF';}});
+    });}catch(e){toast('PDF 匯出失敗：'+e.message);}finally{b.disabled=false;b.removeAttribute('aria-busy');b.title='下載 PDF';}});
     function queueSave() { if (!canSave) return; clearTimeout(saveTimer); saveTimer = setTimeout(save, 700); }
     function flushSave() { if (saveTimer) { clearTimeout(saveTimer); return save(); } return activeSave||Promise.resolve(true); }
     let activeSave=null;
