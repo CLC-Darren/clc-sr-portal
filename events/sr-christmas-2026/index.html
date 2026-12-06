@@ -418,7 +418,7 @@
         <div class="stack">
           <div>
             <div class="kicker" style="color:var(--gold)">VENUE</div>
-            <div class="venue-heading"><h1 class="h1" id="t-venue" data-k="t.vnTitle">場地與交通</h1><div id="seatShareTools" hidden style="display:flex;justify-content:flex-end;position:relative;margin-bottom:0"><button type="button" class="btn btn-pine" style="min-height:34px;padding:0 12px;font-size:.9rem" id="seatViewer" hidden>檢視模式</button><div id="seatShareMenu" hidden style="position:absolute;right:0;top:100%;z-index:50;background:var(--snow);border:1px solid var(--line);border-radius:8px;padding:5px"><button type="button" class="btn btn-soft" id="seatCopyLink">複製連結</button></div></div></div>
+            <div class="venue-heading"><h1 class="h1" id="t-venue" data-k="t.vnTitle">場地與交通</h1><div id="seatShareTools" hidden style="display:flex;justify-content:flex-end;position:relative;margin-bottom:0"><button type="button" class="btn btn-pine" style="min-height:34px;padding:0 12px;font-size:.9rem" id="seatViewer" hidden>檢視模式</button><div id="seatShareMenu" hidden style="position:absolute;right:0;top:100%;z-index:50;width:280px;max-width:calc(100vw - 16px);background:#fff;color:#1a1a1a;border:1px solid rgba(0,0,0,.12);border-radius:8px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.18)"><button type="button" id="seatCopyLink" style="display:flex;align-items:center;gap:12px;width:100%;padding:6px 12px;border:0;border-radius:4px;background:transparent;color:inherit;font:14px/20px Arial,sans-serif;text-align:left"><span style="flex:none">Copy link</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;opacity:.55">clc-sr-portal.pages.dev/seats/</span></button></div></div></div>
             <p class="sub" data-k="t.vnSub">彭園會館 4 樓・捷運江子翠站 3 號出口</p>
           </div>
           <!-- 場地圖與下方桌次 -->
@@ -1411,35 +1411,35 @@ Dear 【行政同工】：
     for(const event of ['pointerup','pointercancel','pointerleave','pointermove'])seatButton.addEventListener(event,stopShareHold);
     document.addEventListener('click',e=>{if(!e.target.closest('#seatShareTools'))seatMenu.hidden=true;});
     document.addEventListener('keydown',e=>{if(e.key==='Escape')seatMenu.hidden=true;if(e.target===seatButton&&(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))){e.preventDefault();openShareMenu();}});
-    async function seatShortUrl(){
-      if(!adminAccess||!canSave||!window.isSuperuser)throw Error('請先完成管理者登入及雲端同步');
-      document.activeElement?.blur();
-      if(saveTimer||activeSave||saveFailed){const ok=await (saveFailed&&!saveTimer&&!activeSave?save():flushSave());if(!ok)throw Error('請先確認儲存成功');}
-      const user=firebase.auth().currentUser;if(!user||!window.isSuperuser)throw Error('登入狀態已變更');
-      const token=await user.getIdToken();
-      const res=await fetch(new URL('api/share',location.href),{method:'POST',headers:{Authorization:'Bearer '+token},cache:'no-store'});
-      const v=await res.json();if(!res.ok)throw Error(v.error||'短連結建立失敗');
-      if(!/^\/events\/sr-christmas-2026\/s\/[a-f0-9]{32}\?openExternalBrowser=1$/.test(v.path))throw Error('短連結格式不正確');
-      return new URL(v.path,location.origin).href;
-    }
-    async function previewSeatShare(){
-      if(!adminAccess||!canSave||!window.isSuperuser)throw Error('請先完成管理者登入及雲端同步');
-      const tables=DATA.floor.tables.map(t=>({id:String(t.id),label:String(t.label),x:Number(t.x),y:Number(t.y),seats:Number(t.seats||10),main:!!t.main,people:[...(t.people||[])]}));
+    const publicSeatDoc=()=>window.db.collection('system_config').doc('christmas2026_public_seats');
+    const seatShareLink='https://clc-sr-portal.pages.dev/seats/?openExternalBrowser=1';
+    function publicSeatPayload(data){
+      const floor=data.floor;
+      const tables=floor.tables.map(t=>({id:String(t.id),label:String(t.label),x:Number(t.x),y:Number(t.y),seats:Number(t.seats||10),main:!!t.main,people:[...(t.people||[])]}));
       if(!tables.some(t=>t.people.length))throw Error('目前沒有已排桌名單');
-      const genderByName=Object.fromEntries(tables.flatMap(t=>t.people.map(p=>[seatName(p),seatGender(p)])));
-      const packed=new Uint8Array(await new Response(new Blob([JSON.stringify({createdAt:new Date().toISOString(),tables,genderByName})]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
-      const url=new URL('view/',location.href);url.search='?openExternalBrowser=1';url.hash='s1.'+btoa(Array.from(packed,b=>String.fromCharCode(b)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');return url.href;
+      const genders=floor.genderByName||{};
+      const genderByName=Object.fromEntries(tables.flatMap(t=>t.people.map(p=>{const n=seatName(p);return [n,['brother','sister','unknown'].includes(genders[n])?genders[n]:(/師母|媽媽|母親|姊$|姊妹$/.test(n)?'sister':/父親|弟兄$/.test(n)?'brother':'unknown')];})));
+      return {json:JSON.stringify({createdAt:new Date().toISOString(),tables,genderByName}),updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
     }
-    seatButton.addEventListener('click',async()=>{if(seatShareLong){seatShareLong=false;return;}seatMenu.hidden=true;const target=window.open('about:blank','_blank');if(target)target.opener=null;try{const url=await previewSeatShare();if(target)target.location.replace(url);else location.assign(url);}catch(e){target?.close();toast(e.message);}});
+    async function seatShortUrl(){
+      if(!adminAccess||!canSave||!window.isSuperuser)throw Error('名單尚未完成同步');
+      document.activeElement?.blur();
+      if(saveTimer||activeSave||saveFailed){const ok=await (saveFailed&&!saveTimer&&!activeSave?save():flushSave());if(!ok)throw Error('名單尚未儲存成功');}
+      if(!adminAccess||!window.isSuperuser)throw Error('名單尚未完成同步');
+      const snap=await DOC().get({source:'server'});
+      if(!snap.exists)throw Error('名單尚未儲存');
+      await publicSeatDoc().set(publicSeatPayload(merge(JSON.parse(snap.data().json))));
+      return seatShareLink;
+    }
+    seatButton.addEventListener('click',async()=>{if(seatShareLong){seatShareLong=false;return;}seatMenu.hidden=true;const target=window.open('about:blank','_blank');if(target)target.opener=null;try{const url=await seatShortUrl();if(target)target.location.replace(url);else location.assign(url);}catch(e){target?.close();toast('無法開啟名單：'+e.message);}});
     $('seatCopyLink').addEventListener('click',async()=>{
       seatMenu.hidden=true;
+      const ready=seatShortUrl();
       try{
-        // Safari clipboard requires initiating the write during the user gesture.
-        let urlPromise=seatShortUrl();
-        if(navigator.clipboard&&window.ClipboardItem){try{await navigator.clipboard.write([new ClipboardItem({'text/plain':urlPromise.then(url=>new Blob([url],{type:'text/plain'}))})]);toast('已複製短連結');return;}catch(_){}}
-        const url=await urlPromise;
-        try{await navigator.clipboard.writeText(url);toast('已複製短連結');}catch(_){prompt('請複製此短連結',url);}
-      }catch(e){toast('無法建立短連結：'+e.message);}
+        if(navigator.clipboard&&window.ClipboardItem){try{await navigator.clipboard.write([new ClipboardItem({'text/plain':ready.then(url=>new Blob([url],{type:'text/plain'}))})]);return;}catch(_){}}
+        const url=await ready;
+        try{await navigator.clipboard.writeText(url);}catch(_){const ta=document.createElement('textarea');ta.value=url;ta.style.cssText='position:fixed;top:-1000px;opacity:0';document.body.append(ta);ta.select();const ok=document.execCommand('copy');ta.remove();if(!ok)throw Error('無法複製，請重試');}
+      }catch(e){toast('無法複製連結：'+e.message);}
     });
     const seatPaperCss=`
     @page{size:A3 portrait;margin:0}
@@ -1570,6 +1570,7 @@ Dear 【行政同工】：
       const payload=JSON.stringify(DATA), previous=activeSave;
       const job=(async()=>{if(previous)await previous;try{
         await DOC().set({json:payload,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:window.currentAdminEmail||''});
+        try{const published=await publicSeatDoc().get({source:'server'});if(published.exists)await publicSeatDoc().set(publicSeatPayload(JSON.parse(payload)));}catch(err){console.error('公開座位名單同步失敗',err);toast('管理資料已儲存，公開座位名單同步失敗');}
         saveFailed=false;return true;
       }catch(err){saveFailed=true;console.error(err);toast('儲存失敗（'+(err.code||err.message)+'）');return false;}})();
       activeSave=job;job.then(()=>{if(activeSave===job)activeSave=null;});return job;
