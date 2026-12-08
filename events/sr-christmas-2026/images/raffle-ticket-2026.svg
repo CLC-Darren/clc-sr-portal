@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 990 284" role="img" aria-label="2026 江翠加樂 聖誕感恩餐會 抽獎券">
+<defs>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#875b0c"/><stop offset=".42" stop-color="#e9c96b"/><stop offset=".65" stop-color="#af7b12"/><stop offset="1" stop-color="#e0bc60"/></linearGradient>
+<linearGradient id="green" x2="1" y2="1"><stop stop-color="#183a26"/><stop offset=".7" stop-color="#4f6d3c"/><stop offset="1" stop-color="#163b27"/></linearGradient>
+<linearGradient id="red" x2="0" y2="1"><stop stop-color="#a82020"/><stop offset="1" stop-color="#650809"/></linearGradient>
+<radialGradient id="berry" cx=".3" cy=".25" r=".8"><stop stop-color="#ee8a77"/><stop offset=".5" stop-color="#a51a19"/><stop offset="1" stop-color="#650808"/></radialGradient>
+<path id="spark" d="M0 -20 Q2 -2 20 0 Q2 2 0 20 Q-2 2 -20 0 Q-2 -2 0 -20Z"/>
+</defs>
+<rect width="990" height="284" fill="#fff"/>
+<g transform="translate(12 3)">
+<path d="M112 32 L118 52 139 52 122 64 128 84 112 72 95 84 101 64 84 52 105 52Z" fill="url(#gold)" stroke="#b68b2b" stroke-width="1"/>
+<path d="M112 32 112 61 139 52 112 61 128 84 112 61 95 84 112 61 84 52 112 61Z" fill="none" stroke="#fff0af" stroke-width="1.3"/>
+<g fill="url(#green)">
+<path d="M112 77 Q106 94 85 109 Q111 102 129 112 Q119 91 112 77Z"/>
+<path d="M124 111 Q115 133 46 163 Q101 154 140 132 Q128 124 124 111Z"/>
+<path d="M135 133 Q123 164 35 204 Q109 193 159 161 Q144 151 135 133Z"/>
+<path d="M152 164 Q132 201 55 224 Q115 209 155 213 Q171 213 180 222 Q178 189 152 164Z"/>
+<path d="M23 206 Q32 220 45 212 Q43 226 58 231 Q41 230 34 246 Q30 231 13 235 Q23 222 0 221 Q16 217 23 206Z"/>
+<path d="M46 214 Q61 220 65 204 Q70 220 83 219 Q72 225 74 239 Q61 232 53 244 Q56 229 46 214Z"/>
+</g>
+<g fill="none" stroke="url(#gold)" stroke-linecap="round" stroke-width="4">
+<path d="M116 97 C160 95 96 130 78 127 C61 123 83 106 90 104"/>
+<path d="M136 129 C172 138 93 169 54 182 C14 195 39 205 84 190"/>
+<path d="M151 162 C207 166 144 200 100 213 C65 224 95 236 137 244 Q180 260 210 248"/>
+</g>
+<g fill="none" stroke="#385b37" stroke-width="2"><path d="M111 237 Q165 226 185 191 M135 232 Q168 237 197 213 M154 229 Q166 218 166 205"/></g>
+<g fill="#4c6c3c"><ellipse cx="164" cy="212" rx="4" ry="8" transform="rotate(-25 164 212)"/><ellipse cx="181" cy="222" rx="8" ry="4" transform="rotate(-25 181 222)"/><ellipse cx="147" cy="228" rx="8" ry="4" transform="rotate(25 147 228)"/><circle cx="197" cy="213" r="5"/><circle cx="166" cy="205" r="4"/></g>
+<g fill="url(#gold)"><circle cx="185" cy="191" r="5"/><circle cx="169" cy="198" r="5"/></g>
+<g fill="url(#berry)"><circle cx="133" cy="130" r="6"/><circle cx="142" cy="141" r="5"/><circle cx="57" cy="174" r="5"/><circle cx="69" cy="229" r="10"/><circle cx="60" cy="249" r="10"/><circle cx="82" cy="245" r="10"/></g>
+</g>
+<g font-family="'Noto Serif TC','Noto Serif CJK TC','PMingLiU','Microsoft JhengHei',serif" text-anchor="middle">
+<text x="371" y="64" font-family="Georgia,serif" font-style="italic" font-size="50" fill="#80621b">2026</text>
+<path d="M250 51H303 M444 51H495" stroke="url(#gold)" stroke-width="2"/>
+<text x="371" y="105" font-size="31" font-weight="700" fill="#102f20" textLength="344" lengthAdjust="spacingAndGlyphs">江翠加樂 聖誕感恩餐會</text>
+<path d="M220 130H354 M389 130H545" stroke="url(#gold)" stroke-width="1.5"/>
+<use href="#spark" transform="translate(372 130) scale(.7)" fill="url(#gold)"/>
+<text x="378" y="239" font-size="99" font-weight="800" fill="url(#red)" textLength="320" lengthAdjust="spacingAndGlyphs">抽獎券</text>
+</g>
+<path d="M580 54V243" stroke="url(#gold)" stroke-width="1.6"/>
+<g fill="#102f20" font-family="'Noto Serif TC','Noto Serif CJK TC','PMingLiU','Microsoft JhengHei',serif" font-size="36" font-weight="700">
+<text x="608" y="116">桌號：</text><text x="608" y="210">姓名：</text>
+<path d="M710 127H956 M710 221H956" stroke="#102f20" stroke-width="3"/>
+</g>
+<g fill="url(#gold)"><use href="#spark" transform="translate(925 41)"/><use href="#spark" transform="translate(896 64) scale(.62)"/></g>
+</svg>

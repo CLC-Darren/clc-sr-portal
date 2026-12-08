@@ -517,6 +517,7 @@
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
                 <div class="h2" data-k="t.przTitle">🎁 抽獎獎項（2026）</div><span class="pill pill-gold" id="prizeSum"></span>
               </div>
+              <figure style="margin:12px 0 14px;text-align:center"><img src="./images/raffle-ticket-2026.svg" alt="2026 江翠加樂聖誕感恩餐會抽獎券示意" width="990" height="284" style="display:block;width:100%;max-width:650px;height:auto;margin:auto;border:1px dashed #a6a6a6;border-radius:0"><figcaption class="muted" style="font-size:.78rem;margin-top:5px">抽獎券樣式</figcaption></figure>
               <div class="scroll-x"><table class="xt" style="margin-top:8px">
                 <thead><tr><th>獎項</th><th>內容</th><th class="r">名額</th><th class="r">小計</th><th>階段</th></tr></thead>
                 <tbody id="prizeRows"></tbody>
@@ -973,7 +974,8 @@ Dear 【行政同工】：
       const year = (location.pathname.match(/sr-christmas-(\d{4})/) || [0,'2026'])[1];
       const pages = [];
       if (kind === 'ticket') {
-        const ticket = '<article class="ticket"><div class="ticket-title"><div class="event">'+year+' 江翠加樂<br>聖誕感恩餐會</div><div class="big">抽獎券</div><div class="ornament" aria-hidden="true">✦ ━━━ ✦</div></div><div class="write"><div>桌號：</div><div class="line"></div><div>姓名：</div><div class="line"></div></div></article>';
+        const ticketUrl = new URL('./images/raffle-ticket-2026.svg', location.href).href;
+        const ticket = '<article class="ticket-art"><img src="'+ticketUrl+'" alt="抽獎券"></article>';
         pages.push(ticket.repeat(5));
       } else {
         const labels = [];
@@ -985,13 +987,13 @@ Dear 【行政同工】：
         if (!labels.length) { toast('目前沒有可列印的獎項'); return; }
         for (let i=0;i<labels.length;i+=18) pages.push(labels.slice(i,i+18).join(''));
       }
-      const css = '@page{size:A4 portrait;margin:6mm}*{box-sizing:border-box}html,body{margin:0;background:white;color:#111;font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif} .sheet{width:198mm;height:284mm;break-after:page;page-break-after:always} .sheet:last-child{break-after:auto;page-break-after:auto}article{border:0.25mm solid #888;break-inside:avoid;page-break-inside:avoid}article+article{border-top:0}.ticket{height:56.8mm;display:grid;grid-template-columns:55% 45%;align-items:center;padding:4mm 7mm;gap:0}.ticket-title{border-left:1.5mm solid #8d2636;padding-left:4mm}.event{font-size:17pt;font-weight:800;line-height:1.25;color:#174b3a}.big{font-size:39pt;font-weight:900;letter-spacing:2mm;color:#701b2c;line-height:1.3;white-space:nowrap}.ornament{font-size:12pt;color:#80621c;line-height:1}.write{font-size:17pt;font-weight:800;padding-left:4mm;display:grid;grid-template-rows:7mm 13mm 7mm 13mm}.line{border-bottom:.4mm solid #111}.prize{height:15.75mm;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:25pt;white-space:nowrap;padding:0 2mm} @media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
+      const css = '@page{size:A4 portrait;margin:6mm}*{box-sizing:border-box}html,body{margin:0;background:white;color:#111;font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif} .sheet{width:198mm;height:284mm;break-after:page;page-break-after:always} .sheet:last-child{break-after:auto;page-break-after:auto}article{border:0.25mm solid #888;break-inside:avoid;page-break-inside:avoid}article+article{border-top:0}.ticket{height:56.8mm;display:grid;grid-template-columns:55% 45%;align-items:center;padding:4mm 7mm;gap:0}.ticket-title{border-left:1.5mm solid #8d2636;padding-left:4mm}.event{font-size:17pt;font-weight:800;line-height:1.25;color:#174b3a}.big{font-size:39pt;font-weight:900;letter-spacing:2mm;color:#701b2c;line-height:1.3;white-space:nowrap}.ornament{font-size:12pt;color:#80621c;line-height:1}.write{font-size:17pt;font-weight:800;padding-left:4mm;display:grid;grid-template-rows:7mm 13mm 7mm 13mm}.line{border-bottom:.4mm solid #111}.prize{height:15.75mm;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:25pt;white-space:nowrap;padding:0 2mm} .ticket-art{height:56.8mm;width:198mm;border:.2mm dashed #999;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden}.ticket-art+.ticket-art{border-top:0}.ticket-art img{display:block;width:100%;height:100%;object-fit:contain} @media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
       const frame = document.createElement('iframe');
       frame.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
       document.body.append(frame);
       const doc=frame.contentDocument;
       doc.open();doc.write('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>'+year+' 加樂聖誕餐會 '+(kind==='ticket'?'抽獎券':'獎項紅包')+'</title><style>'+css+'</style></head><body>'+pages.map(p=>'<section class="sheet">'+p+'</section>').join('')+'</body></html>');doc.close();
-      Promise.resolve(doc.fonts && doc.fonts.ready).then(()=>{frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});frame.contentWindow.focus();frame.contentWindow.print();}).catch(()=>{frame.remove();toast('列印失敗，請重試');});
+      Promise.all([Promise.resolve(doc.fonts && doc.fonts.ready),...Array.from(doc.images,img=>img.decode())]).then(()=>{frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});frame.contentWindow.focus();frame.contentWindow.print();}).catch(()=>{frame.remove();toast('列印失敗，請重試');});
     }
     $('raffleTicketPrint').addEventListener('click',()=>rafflePrint('ticket'));
     $('rafflePrizePrint').addEventListener('click',()=>rafflePrint('prize'));
