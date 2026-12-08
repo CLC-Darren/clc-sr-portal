@@ -521,6 +521,7 @@
                 <thead><tr><th>獎項</th><th>內容</th><th class="r">名額</th><th class="r">小計</th><th>階段</th></tr></thead>
                 <tbody id="prizeRows"></tbody>
               </table></div><button type="button" class="ed rt-add" data-add="prizes">＋ 新增獎項</button>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn btn-soft" type="button" id="raffleTicketPrint">🖨 列印抽獎券</button><button class="btn btn-soft" type="button" id="rafflePrizePrint">🖨 列印獎項紅包</button></div><p class="muted" style="font-size:.78rem">A4 直式・實際大小 100%・關閉頁首及頁尾。抽獎券每頁 5 張，紅包標籤依獎項名額自動展開。可於列印視窗另存 PDF。</p>
               <p class="muted" style="font-size:.78rem;margin:8px 0 0" data-k="t.przNote">抽獎券：「2026 江翠加樂 聖誕感恩餐會｜桌號、姓名」，入場時發放。</p>
             </div>
           </div>
@@ -565,6 +566,7 @@
       staffingVersion: '20261203',
       programVersion: '20261203-songs',
       seatingVersion: '20261204-round1',
+      prizeVersion: '20261208-attachment',
       hero: { year: '2026', title: '加樂聖誕餐會', top: 'MERRY', script: 'Christmas', bottom: 'HAPPY NEW YEAR' },
       start: '2026-12-10T12:00',
       t: {},
@@ -663,9 +665,7 @@
         ['三獎', '全聯禮券 $200', '5', '1000', '第一階段'],
         ['金芳區長獎', '$1,000', '2', '2000', '第三階段'],
         ['金芳區長獎', '$500', '4', '2000', '第二階段'],
-        ['金芳區長獎', '$200', '10', '2000', '第一階段'],
-        ['菡翎區長獎', '新光三越禮券 $1,000', '3', '3000', '第二階段'],
-        ['菡翎區長獎', '陶板屋雙人餐券', '3', '', '第三階段']
+        ['金芳區長獎', '$200', '10', '2000', '第一階段']
       ],
       todo: [
         ['11/19', '發報名通知給加樂弟兄姊妹', '請長輩向小組長報名；沒報名的無法臨時參加'],
@@ -823,7 +823,7 @@ Dear 【行政同工】：
         d.seatingVersion = DEFAULTS.seatingVersion;
         d.confirm = d.confirm.filter(c => !['日期','桌數'].includes(c[0]));
         if (!d.confirm.some(c => /輪椅/.test(c.join(' ')))) d.confirm.push(['瑞君小組輪椅座位','確認輪椅通道、座位及福音車接送；活動前再次提醒。']);
-        d.prizes = d.prizes.filter(p => !/^(一獎|二獎|三獎|[金][芳方]區長)/.test(p[0]));
+        // Prize migration is independent of seating.
         for (const phase of d.program) for (const item of phase.items || []) {
           if (Array.isArray(item.prizes)) item.prizes = item.prizes.filter(p => !/^(一獎|二獎|三獎|金[芳方]區長)/.test(p));
         }
@@ -837,6 +837,10 @@ Dear 【行政同工】：
             if (i >= 1 && i <= 29) { const p = positions.find(x => x.id === 't'+order[i-1]); if(p){t.x=p.x;t.y=p.y;} }
           });
         }
+      }
+      if (!remote || remote.prizeVersion !== DEFAULTS.prizeVersion) {
+        d.prizeVersion = DEFAULTS.prizeVersion;
+        d.prizes = clone(DEFAULTS.prizes);
       }
       return d;
     };
@@ -964,6 +968,34 @@ Dear 【行政同工】：
       updatePrizeSum();
       renderTpl();
     }
+
+    function rafflePrint(kind) {
+      const year = (location.pathname.match(/sr-christmas-(\d{4})/) || [0,'2026'])[1];
+      const pages = [];
+      if (kind === 'ticket') {
+        const ticket = '<article class="ticket"><div class="ticket-title"><div class="event">'+year+' 江翠加樂<br>聖誕感恩餐會</div><div class="big">抽獎券</div><div class="ornament" aria-hidden="true">✦ ━━━ ✦</div></div><div class="write"><div>桌號：</div><div class="line"></div><div>姓名：</div><div class="line"></div></div></article>';
+        pages.push(ticket.repeat(5));
+      } else {
+        const labels = [];
+        for (const p of DATA.prizes) {
+          const n = Number(String(p[2]).trim());
+          if (!Number.isSafeInteger(n) || n < 0 || n > 1000) { toast('請確認獎項名額為 0–1000 的整數'); return; }
+          for (let i=0;i<n;i++) labels.push('<article class="prize">'+esc(p[0])+'　'+esc(p[1])+'</article>');
+        }
+        if (!labels.length) { toast('目前沒有可列印的獎項'); return; }
+        for (let i=0;i<labels.length;i+=18) pages.push(labels.slice(i,i+18).join(''));
+      }
+      const css = '@page{size:A4 portrait;margin:6mm}*{box-sizing:border-box}html,body{margin:0;background:white;color:#111;font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif} .sheet{width:198mm;height:284mm;break-after:page;page-break-after:always} .sheet:last-child{break-after:auto;page-break-after:auto}article{border:0.25mm solid #888;break-inside:avoid;page-break-inside:avoid}article+article{border-top:0}.ticket{height:56.8mm;display:grid;grid-template-columns:55% 45%;align-items:center;padding:4mm 7mm;gap:0}.ticket-title{border-left:1.5mm solid #8d2636;padding-left:4mm}.event{font-size:17pt;font-weight:800;line-height:1.25;color:#174b3a}.big{font-size:39pt;font-weight:900;letter-spacing:2mm;color:#701b2c;line-height:1.3;white-space:nowrap}.ornament{font-size:12pt;color:#80621c;line-height:1}.write{font-size:17pt;font-weight:800;padding-left:4mm;display:grid;grid-template-rows:7mm 13mm 7mm 13mm}.line{border-bottom:.4mm solid #111}.prize{height:15.75mm;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:25pt;white-space:nowrap;padding:0 2mm} @media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
+      const frame = document.createElement('iframe');
+      frame.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+      document.body.append(frame);
+      const doc=frame.contentDocument;
+      doc.open();doc.write('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>'+year+' 加樂聖誕餐會 '+(kind==='ticket'?'抽獎券':'獎項紅包')+'</title><style>'+css+'</style></head><body>'+pages.map(p=>'<section class="sheet">'+p+'</section>').join('')+'</body></html>');doc.close();
+      Promise.resolve(doc.fonts && doc.fonts.ready).then(()=>{frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});frame.contentWindow.focus();frame.contentWindow.print();}).catch(()=>{frame.remove();toast('列印失敗，請重試');});
+    }
+    $('raffleTicketPrint').addEventListener('click',()=>rafflePrint('ticket'));
+    $('rafflePrizePrint').addEventListener('click',()=>rafflePrint('prize'));
+
     function updatePrizeSum() {
       $('prizeSum').textContent = `共 ${DATA.prizes.reduce((a, p) => a + num(p[2]), 0)} 份・禮券 ${fmt(DATA.prizes.reduce((a, p) => a + num(p[3]), 0))}`;
     }
@@ -1612,13 +1644,30 @@ Dear 【行政同工】：
       renderAll();
     }
     let unsub = null;
+    let prizeMigrationRunning = false;
+    async function persistPrizeMigration() {
+      if (!adminAccess || prizeMigrationRunning) return;
+      prizeMigrationRunning = true;
+      try {
+        await window.db.runTransaction(async tx => {
+          const ref=DOC(), snap=await tx.get(ref);
+          if (!snap.exists) return;
+          const raw=JSON.parse(snap.data().json || '{}');
+          if (raw.prizeVersion === DEFAULTS.prizeVersion) return;
+          raw.prizes=clone(DEFAULTS.prizes);
+          raw.prizeVersion=DEFAULTS.prizeVersion;
+          tx.update(ref,{json:JSON.stringify(raw),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+        });
+      } catch(err) { console.warn('獎項資料升級未儲存',err); toast('獎項雲端更新失敗，請重新整理後確認'); }
+      finally { prizeMigrationRunning=false; }
+    }
     function startSync() {
       if (unsub || !window.db) return;
       unsub = DOC().onSnapshot({ includeMetadataChanges: true }, snap => {
         if (!adminAccess || snap.metadata.hasPendingWrites) return;
         try {
           if (snap.exists) { pendingRemote = JSON.parse(snap.data().json || '{}'); applyRemote(); }
-          if (!snap.metadata.fromCache) { const wasReady=canSave; canSave = true; if(!wasReady) renderSeatReview(); }
+          if (!snap.metadata.fromCache) { const wasReady=canSave; canSave = true; if(!wasReady) renderSeatReview(); if(snap.exists && JSON.parse(snap.data().json || '{}').prizeVersion !== DEFAULTS.prizeVersion) persistPrizeMigration(); }
         } catch (e) { canSave = false; console.warn('讀取聖誕頁內容失敗', e); toast('雲端資料格式錯誤，已停用儲存'); }
       }, err => {
         console.warn('讀取聖誕頁內容失敗', err);
