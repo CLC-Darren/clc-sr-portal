@@ -121,6 +121,18 @@
     .budget-row + .budget-row{padding-top:12px;border-top:1px solid var(--line)}
     .budget-number{width:64px;min-width:0;text-align:center;font:inherit;font-size:1.35rem;font-weight:900;font-variant-numeric:tabular-nums;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 2px;appearance:textfield}
     .budget-number::-webkit-inner-spin-button,.budget-number::-webkit-outer-spin-button{appearance:none;margin:0}
+    .budget-section{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+    .budget-section-heading{font-size:.85rem;font-weight:800;color:var(--ink-2);margin:0 0 8px}
+    .budget-ledger-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0}
+    .budget-ledger-row+.budget-ledger-row{border-top:1px solid var(--line)}
+    .budget-amount{width:132px;max-width:48%;text-align:right;color:var(--ink);font:inherit;font-weight:800;font-variant-numeric:tabular-nums;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;appearance:textfield}
+    .budget-amount:disabled{background:transparent;border-color:transparent;opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink)}
+    .budget-amount::-webkit-inner-spin-button,.budget-amount::-webkit-outer-spin-button{appearance:none;margin:0}
+    .budget-subtotal{font-weight:800;border-top:1px solid var(--line);padding-top:12px}
+    .budget-summary{margin-top:20px;padding:16px;border-radius:16px;background:linear-gradient(135deg,var(--red),var(--red-d));color:white}
+    .budget-summary .budget-ledger-row+.budget-ledger-row{border-color:#ffffff38}
+    .budget-summary .budget-ledger-row{font-size:.85rem}
+    .budget-summary .budget-result{border-top:1px solid #ffffff55;padding-top:12px;margin-top:4px}
     @media(max-width:420px){.budget-row .stepper{gap:4px}.budget-row .stepper button{width:34px;height:38px}.budget-number{width:48px}}
     @media (min-width:1024px){.seg{max-width:720px}}
 
@@ -517,7 +529,8 @@
           <div data-prep="budget" class="stack" hidden>
             <div class="stack">
               <div class="card">
-                <div class="h2">💰 餐費試算</div>
+                <div class="h2">💰 活動預算試算</div>
+                <div class="budget-section-heading" style="margin-top:16px">一、預估支出｜餐費</div>
                 <div class="seg" role="group" aria-label="每桌價格" id="priceSeg" style="margin-top:10px"></div>
                 <div class="budget-row">
                   <div><div style="font-weight:900">主桌人數</div><div class="muted" style="font-size:.78rem" id="mainTableNote"></div></div>
@@ -528,11 +541,28 @@
                   <div class="stepper"><button type="button" data-step="-1" aria-label="減少一桌">−</button><input class="budget-number" id="tables" type="number" inputmode="numeric" min="0" max="60" aria-label="其他桌數"><button type="button" data-step="1" aria-label="增加一桌">＋</button></div>
                 </div>
                 <div style="margin-top:10px;display:flex;justify-content:flex-end"><button class="btn btn-soft" type="button" id="budgetReset" style="min-height:30px;font-size:.75rem">帶入場地桌次</button></div>
-                <div style="margin-top:14px;padding:14px;border-radius:16px;background:linear-gradient(135deg,var(--red),var(--red-d));color:#fff">
-                  <div style="font-size:.78rem;opacity:.85;font-weight:700">預估餐費（含服務費）</div>
-                  <div class="money" style="font-size:2rem" id="total">—</div>
-                  <div style="font-size:.82rem;line-height:1.7;white-space:pre-line" id="totalNote"></div>
+                <div style="margin-top:14px;padding:12px;border-radius:12px;background:#F3ECE1;color:var(--ink)">
+                  <div class="budget-ledger-row" style="padding:0 0 6px"><strong>預估餐費（含服務費）</strong><strong class="money" id="total">—</strong></div>
+                  <div style="font-size:.78rem;line-height:1.7;white-space:pre-line;color:var(--ink-2)" id="totalNote"></div>
                 </div>
+                <section class="budget-section" aria-label="其他支出">
+                  <div class="budget-section-heading">二、其他預估支出</div>
+                  <div class="budget-ledger-row"><label for="budgetRaffle">摸彩金</label><input id="budgetRaffle" class="budget-amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" data-budget-field="raffle" disabled></div>
+                  <div class="budget-ledger-row"><label for="budgetMisc">雜費</label><input id="budgetMisc" class="budget-amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" data-budget-field="misc" disabled></div>
+                  <div class="budget-ledger-row budget-subtotal"><span>其他支出小計</span><strong class="money" id="budgetExtra">—</strong></div>
+                  <div class="budget-ledger-row budget-subtotal"><span>預估支出合計</span><strong class="money" id="budgetExpenses">—</strong></div>
+                </section>
+                <section class="budget-section" aria-label="收入">
+                  <div class="budget-section-heading">三、收入</div>
+                  <div class="budget-ledger-row"><label for="budgetDonation">今年收到奉獻</label><input id="budgetDonation" class="budget-amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" placeholder="待填寫" data-budget-field="donation" disabled></div>
+                  <p class="muted" style="font-size:.78rem;margin:2px 0">按「編輯內容」填寫實收金額；尚未確認請留白。</p>
+                </section>
+                <section class="budget-summary" aria-label="預算總結">
+                  <div style="font-size:.9rem;font-weight:800;margin-bottom:4px">四、預算總結</div>
+                  <div class="budget-ledger-row"><span>預估支出合計</span><strong class="money" id="budgetSummaryExpense">—</strong></div>
+                  <div class="budget-ledger-row"><span>減：收到奉獻</span><strong class="money" id="budgetSummaryIncome">—</strong></div>
+                  <div class="budget-result"><div id="budgetResultLabel" style="font-size:.85rem;font-weight:700">教會預計墊付</div><div id="budgetResult" class="money" style="font-size:2rem;font-weight:900">—</div><div id="budgetResultNote" style="font-size:.78rem;line-height:1.5;opacity:.9"></div></div>
+                </section>
               </div>
               <div class="card">
                 <div class="h2">📊 往年參考</div>
@@ -606,6 +636,7 @@
       start: '2026-12-10T12:00',
       t: {},
       todoDone: {},
+      budget: {raffle:6000,misc:3000,donation:null},
       facts: [
         ['日期', '12/10（四）', '午餐・12:00 開席'],
         ['地點', '彭園會館 尚雅廳', '板橋・4 樓'],
@@ -827,10 +858,14 @@ Dear 【行政同工】：
     const merge = remote => {
       const d = clone(DEFAULTS);
       Object.keys(remote || {}).forEach(k => {
-        if (k === 't' || k === 'hero') d[k] = Object.assign(d[k], remote[k] || {});
+        if (k === 't' || k === 'hero' || k === 'budget') d[k] = Object.assign(d[k], remote[k] || {});
         else if (k === 'todoDone') d[k] = Object.assign({}, remote[k] || {});
         else if (k in d) d[k] = remote[k];
       });
+      for(const k of ['raffle','misc','donation']){
+        const v=d.budget[k];
+        d.budget[k]=v===null||v===''||v===undefined? (k==='donation'?null:DEFAULTS.budget[k]):(Number.isFinite(Number(v))&&Number(v)>=0?Math.min(100000000,Math.trunc(Number(v))):DEFAULTS.budget[k]);
+      }
       if(Array.isArray(remote?.history)&&remote.history.some(r=>Array.isArray(r)&&r.length<5)){
         d.historyLegacy=clone(remote.history);
         d.history=migrateHistory(remote.history);
@@ -1049,6 +1084,10 @@ Dear 【行政同工】：
       const mainCost=Math.round(unit*main/10),otherCost=unit*other;
       return {mainCost,otherCost,total:mainCost+otherCost,equiv:main/10+other,people:main+other*10};
     }
+    function budgetTotals(meal,budget){
+      const extra=budget.raffle+budget.misc,expenses=meal+extra,income=budget.donation;
+      return {extra,expenses,income,net:income===null?null:expenses-income};
+    }
     function renderBudget(){
       const {main,other}=budgetInputs(),b=calculateBudget(price,main,other);
       if(document.activeElement!==$('mainPeople'))$('mainPeople').value=main;
@@ -1056,6 +1095,19 @@ Dear 【行政同工】：
       $('mainTableNote').textContent='相當於 '+(main/10).toFixed(1)+' 桌・每人 '+fmt(price/10);
       $('total').textContent=fmt(b.total);
       $('totalNote').textContent='主桌：'+main+' 人 × '+fmt(price/10)+' = '+fmt(b.mainCost)+'\n其他：'+other+' 桌 × '+fmt(price)+' = '+fmt(b.otherCost)+'\n合計 '+b.equiv.toFixed(1)+' 桌（計費）・預估 '+b.people+' 人';
+      const totals=budgetTotals(b.total,DATA.budget);
+      for(const input of document.querySelectorAll('[data-budget-field]')){
+        const v=DATA.budget[input.dataset.budgetField];
+        input.disabled=!(adminAccess&&editing&&canSave);
+        if(document.activeElement!==input)input.value=v??'';
+      }
+      $('budgetExtra').textContent=fmt(totals.extra);
+      $('budgetExpenses').textContent=fmt(totals.expenses);
+      $('budgetSummaryExpense').textContent=fmt(totals.expenses);
+      $('budgetSummaryIncome').textContent=totals.income===null?'待填寫':fmt(totals.income);
+      $('budgetResultLabel').textContent=totals.net!==null&&totals.net<0?'預計結餘':'教會預計墊付';
+      $('budgetResult').textContent=totals.net===null?'待確認':fmt(Math.abs(totals.net));
+      $('budgetResultNote').textContent=totals.net===null?'填入今年收到奉獻後自動計算；若尚無收入，請明確填 0。':totals.net<0?'奉獻高於預估支出，教會不需墊付。':totals.net===0?'收支平衡，教會不需墊付。':'預估支出合計扣除今年收到奉獻。';
     }
     function renderPrep() {
       $('prepSeg').innerHTML = [['todo', '清單'], ['budget', '預算'], ['prize', '獎項'], ['msg', '通知範本']].map(([k, l]) => `<button type="button" data-ptab="${k}" aria-pressed="${k === prepTab}">${l}</button>`).join('');
@@ -1442,6 +1494,16 @@ Dear 【行政同工】：
       input.addEventListener('change',()=>{const {main,other}=budgetInputs();input.value=id==='mainPeople'?main:other;renderBudget();});
     }
     $('budgetReset').addEventListener('click',()=>{tables=null;mainPeople=null;renderBudget();});
+    for(const input of document.querySelectorAll('[data-budget-field]')){
+      input.addEventListener('input',()=>{
+        if(!adminAccess||!editing||!canSave)return;
+        const k=input.dataset.budgetField;
+        if(input.value===''){if(k!=='donation')return;DATA.budget[k]=null;}
+        else{const n=Number(input.value);if(!Number.isFinite(n)||n<0||n>100000000||!Number.isInteger(n))return;DATA.budget[k]=n;}
+        renderBudget();queueSave();
+      });
+      input.addEventListener('blur',()=>{input.value=DATA.budget[input.dataset.budgetField]??'';if(pendingRemote)setTimeout(applyRemote,0);});
+    }
     $('tplSeg').addEventListener('click', e => { const b = e.target.closest('[data-tpl]'); if (b) { tpl = +b.dataset.tpl; renderTpl(); applyEditable(); } });
     $('tplCopy').addEventListener('click', () => copy($('tplText').value));
     $('tplText').addEventListener('input', () => { if (editing) { DATA.templates[tpl].text = $('tplText').value; queueSave(); } });
@@ -1822,7 +1884,7 @@ Dear 【行政同工】：
     function applyRemote() {
       if (!pendingRemote||saveTimer||activeSave||saveFailed) return;
       const a = document.activeElement;
-      if (editing && a && a.closest && (a.closest('[data-k]') || a.closest('#tablePanel') || a.closest('[data-seat-field]') || a.id === 'seatSearch' || a.id === 'tplText')) return; // 正在打字時先不覆蓋
+      if (editing && a && a.closest && (a.closest('[data-k]') || a.closest('#tablePanel') || a.closest('[data-seat-field]') || a.closest('[data-budget-field]') || a.id === 'seatSearch' || a.id === 'tplText')) return; // 正在打字時先不覆蓋
       DATA = merge(pendingRemote); pendingRemote = null; clearSeatRange();
       try { localStorage.setItem(KEY, JSON.stringify(DATA.todoDone || {})); } catch (err) {}
       renderAll();
