@@ -1,3 +1,2 @@
-// Service worker 僅提供安裝相容性，不快取登入／管理／跨站歌詞資料。
-self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+importScripts('./shared/offline/public-reading.v1.js', './shared/offline/offline-navigation.v2.js');
+installOfflineNavigation({title:"CLC SR",version:'4-pilot',publicReading:[{path:'offline/',kind:'page'}]});
