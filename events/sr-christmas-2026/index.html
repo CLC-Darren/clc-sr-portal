@@ -116,6 +116,12 @@
     .seg button[aria-pressed="true"]{background:var(--red);color:#fff}
     .card .seg{background:#F3ECE1;box-shadow:none}
     .card .seg button{color:var(--ink-2)}
+    .card .seg button[aria-pressed="true"]{color:#fff}
+    .budget-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}
+    .budget-row + .budget-row{padding-top:12px;border-top:1px solid var(--line)}
+    .budget-number{width:64px;min-width:0;text-align:center;font:inherit;font-size:1.35rem;font-weight:900;font-variant-numeric:tabular-nums;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 2px;appearance:textfield}
+    .budget-number::-webkit-inner-spin-button,.budget-number::-webkit-outer-spin-button{appearance:none;margin:0}
+    @media(max-width:420px){.budget-row .stepper{gap:4px}.budget-row .stepper button{width:34px;height:38px}.budget-number{width:48px}}
     @media (min-width:1024px){.seg{max-width:720px}}
 
     /* 總覽 */
@@ -508,14 +514,19 @@
               <div class="card">
                 <div class="h2">💰 餐費試算</div>
                 <div class="seg" role="group" aria-label="每桌價格" id="priceSeg" style="margin-top:10px"></div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
-                  <div><div style="font-weight:900">桌數</div><div class="muted" style="font-size:.78rem" data-k="t.tblNote">菜單 30–32／場地圖 28–30</div></div>
-                  <div class="stepper"><button type="button" data-step="-1" aria-label="減少一桌">−</button><output id="tables">30</output><button type="button" data-step="1" aria-label="增加一桌">＋</button></div>
+                <div class="budget-row">
+                  <div><div style="font-weight:900">主桌人數</div><div class="muted" style="font-size:.78rem" id="mainTableNote"></div></div>
+                  <div class="stepper"><button type="button" data-main-step="-1" aria-label="主桌減少一人">−</button><input class="budget-number" id="mainPeople" type="number" inputmode="numeric" min="0" max="100" aria-label="主桌人數"><button type="button" data-main-step="1" aria-label="主桌增加一人">＋</button></div>
                 </div>
+                <div class="budget-row">
+                  <div><div style="font-weight:900">其他桌數</div><div class="muted" style="font-size:.78rem">不含主桌・每桌 10 人</div></div>
+                  <div class="stepper"><button type="button" data-step="-1" aria-label="減少一桌">−</button><input class="budget-number" id="tables" type="number" inputmode="numeric" min="0" max="60" aria-label="其他桌數"><button type="button" data-step="1" aria-label="增加一桌">＋</button></div>
+                </div>
+                <div style="margin-top:10px;display:flex;justify-content:flex-end"><button class="btn btn-soft" type="button" id="budgetReset" style="min-height:30px;font-size:.75rem">帶入場地桌次</button></div>
                 <div style="margin-top:14px;padding:14px;border-radius:16px;background:linear-gradient(135deg,var(--red),var(--red-d));color:#fff">
                   <div style="font-size:.78rem;opacity:.85;font-weight:700">預估餐費（含服務費）</div>
                   <div class="money" style="font-size:2rem" id="total">—</div>
-                  <div style="font-size:.78rem;opacity:.85" id="totalNote"></div>
+                  <div style="font-size:.82rem;line-height:1.7;white-space:pre-line" id="totalNote"></div>
                 </div>
               </div>
               <div class="card">
@@ -920,7 +931,7 @@ Dear 【行政同工】：
     window.addEventListener('hashchange', () => show(location.hash.slice(1)));
 
     /* ================= 繪製 ================= */
-    let progFilter = 'all', prepTab = 'todo', tpl = 0, price = 8500, tables = 30;
+    let progFilter = 'all', prepTab = 'todo', tpl = 0, price = 8500, tables = null, mainPeople = null;
     const fmt = n => 'NT$ ' + n.toLocaleString('en-US');
 
     function renderStatic() {
@@ -985,15 +996,30 @@ Dear 【行政同工】：
       $('menuList').innerHTML = DATA.menu.map((m, i) => `<li>${E(`menu.${i}.0`, 'span', 'nm')}<span class="tag" style="display:flex;gap:6px;align-items:center">${(m[1] || document.body.classList.contains('editing')) ? `<span class="pill pill-pine">${E(`menu.${i}.1`)}</span>` : ''}${DEL('menu.' + i)}</span></li>`).join('');
       $('venueNotes').innerHTML = DATA.venue.map((v, i) => `<li style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:.92rem;font-weight:700">${E(`venue.${i}.0`)}<span style="flex:1">${E(`venue.${i}.1`)}</span>${DEL('venue.' + i)}</li>`).join('');
     }
+    function budgetInputs(){
+      const roster=DATA.floor.tables||[],main=roster.find(t=>t.main);
+      const actual=main?(main.people||[]).filter(p=>String(p).trim()).length:0;
+      return {main:mainPeople??(actual||Number(main?.seats||0)),other:tables??roster.filter(t=>!t.main).length};
+    }
+    function calculateBudget(unit,main,other){
+      const mainCost=Math.round(unit*main/10),otherCost=unit*other;
+      return {mainCost,otherCost,total:mainCost+otherCost,equiv:main/10+other,people:main+other*10};
+    }
+    function renderBudget(){
+      const {main,other}=budgetInputs(),b=calculateBudget(price,main,other);
+      if(document.activeElement!==$('mainPeople'))$('mainPeople').value=main;
+      if(document.activeElement!==$('tables'))$('tables').value=other;
+      $('mainTableNote').textContent='相當於 '+(main/10).toFixed(1)+' 桌・每人 '+fmt(price/10);
+      $('total').textContent=fmt(b.total);
+      $('totalNote').textContent='主桌：'+main+' 人 × '+fmt(price/10)+' = '+fmt(b.mainCost)+'\n其他：'+other+' 桌 × '+fmt(price)+' = '+fmt(b.otherCost)+'\n合計 '+b.equiv.toFixed(1)+' 桌（計費）・預估 '+b.people+' 人';
+    }
     function renderPrep() {
       $('prepSeg').innerHTML = [['todo', '清單'], ['budget', '預算'], ['prize', '獎項'], ['msg', '通知範本']].map(([k, l]) => `<button type="button" data-ptab="${k}" aria-pressed="${k === prepTab}">${l}</button>`).join('');
       document.querySelectorAll('[data-prep]').forEach(el => el.hidden = el.dataset.prep !== prepTab);
       renderTodo();
       // 預算
-      $('priceSeg').innerHTML = [[8500, '新菜單 8,500（含 10%）']].map(([k, l]) => `<button type="button" data-price="${k}" aria-pressed="${k === price}">${l}</button>`).join('');
-      $('tables').textContent = tables;
-      $('total').textContent = fmt(price * tables);
-      $('totalNote').textContent = `${fmt(price)} × ${tables} 桌・約 ${tables * 10} 人`;
+      $('priceSeg').innerHTML = [[8500, '每桌 NT$ 8,500（含 10% 服務費）']].map(([k, l]) => `<button type="button" data-price="${k}" aria-pressed="${k === price}">${l}</button>`).join('');
+      renderBudget();
       $('historyRows').innerHTML = DATA.history.map((h, i) => `<tr><td style="color:var(--ink-2);font-weight:700">${E(`history.${i}.0`)}</td><td class="r" style="font-weight:800;white-space:normal">${E(`history.${i}.1`)}</td><td style="width:1px">${DEL('history.' + i)}</td></tr>`).join('');
       // 獎項
       $('prizeRows').innerHTML = DATA.prizes.map((p, i) => `<tr><td style="font-weight:800">${E(`prizes.${i}.0`)}</td><td>${E(`prizes.${i}.1`)}</td><td class="r">${E(`prizes.${i}.2`)}</td><td class="r money">${E(`prizes.${i}.3`)}</td><td><span class="pill pill-red">${E(`prizes.${i}.4`)}</span></td><td style="width:1px">${DEL('prizes.' + i)}</td></tr>`).join('');
@@ -1361,7 +1387,14 @@ Dear 【行政同工】：
     $('progSeg').addEventListener('click', e => { const b = e.target.closest('[data-prog]'); if (b) { progFilter = b.dataset.prog; renderProgram(); applyEditable(); } });
     $('prepSeg').addEventListener('click', e => { const b = e.target.closest('[data-ptab]'); if (b) { prepTab = b.dataset.ptab; renderPrep(); applyEditable(); } });
     $('priceSeg').addEventListener('click', e => { const b = e.target.closest('[data-price]'); if (b) { price = +b.dataset.price; renderPrep(); applyEditable(); } });
-    document.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => { tables = Math.min(60, Math.max(1, tables + +b.dataset.step)); renderPrep(); applyEditable(); }));
+    document.querySelectorAll('[data-step]').forEach(b=>b.addEventListener('click',()=>{tables=Math.min(60,Math.max(0,budgetInputs().other+Number(b.dataset.step)));renderBudget();}));
+    document.querySelectorAll('[data-main-step]').forEach(b=>b.addEventListener('click',()=>{mainPeople=Math.min(100,Math.max(0,budgetInputs().main+Number(b.dataset.mainStep)));renderBudget();}));
+    for(const [id,max] of [['mainPeople',100],['tables',60]]){
+      const input=$(id);
+      input.addEventListener('input',()=>{if(input.value==='')return;const v=Number(input.value);if(!Number.isFinite(v))return;const n=Math.min(max,Math.max(0,Math.trunc(v)));if(id==='mainPeople')mainPeople=n;else tables=n;renderBudget();});
+      input.addEventListener('change',()=>{const {main,other}=budgetInputs();input.value=id==='mainPeople'?main:other;renderBudget();});
+    }
+    $('budgetReset').addEventListener('click',()=>{tables=null;mainPeople=null;renderBudget();});
     $('tplSeg').addEventListener('click', e => { const b = e.target.closest('[data-tpl]'); if (b) { tpl = +b.dataset.tpl; renderTpl(); applyEditable(); } });
     $('tplCopy').addEventListener('click', () => copy($('tplText').value));
     $('tplText').addEventListener('input', () => { if (editing) { DATA.templates[tpl].text = $('tplText').value; queueSave(); } });
@@ -1792,7 +1825,7 @@ Dear 【行政同工】：
         canSave = false; clearTimeout(saveTimer); saveTimer = null; pendingRemote = null;
         editing = false; document.body.classList.remove('editing');
         $('editToggle').textContent = '✏️ 編輯內容';
-        DATA = merge(null); selTable = null; seatSearch='';seatSearchIndex=-1;seatUndo=null;clearSeatRange(); Object.keys(seatFilters).forEach(k=>seatFilters[k]=''); renderAll();
+        DATA = merge(null); tables=null;mainPeople=null;selTable = null; seatSearch='';seatSearchIndex=-1;seatUndo=null;clearSeatRange(); Object.keys(seatFilters).forEach(k=>seatFilters[k]=''); renderAll();
       }
       renderNav(); show(requestedEventTab());
       if (ok) startSync();
