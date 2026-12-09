@@ -217,7 +217,23 @@
     .seat-delete{border:0;background:transparent;color:#a33b36;font-size:1.2rem;line-height:1;min-height:28px;cursor:pointer;border-radius:4px;padding:0}.seat-delete:hover,.seat-delete:focus-visible{background:#a33b3618;outline:1px solid currentColor}
     .seat-edit-row:focus{outline:2px solid var(--gold-d);outline-offset:2px}
     .seat-edit-row [contenteditable]{min-height:1.4em}
-    body.editing .seat-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr))}
+    .seat-card li,.seat-card li.seat-edit-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px;gap:5px;align-items:center;min-height:26px}
+    .seat-card li>span,.seat-card li>strong{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+    .seat-gender-slot{display:flex;align-items:center;justify-content:center;gap:3px;min-width:32px}
+    .seat-gender-dot{width:14px;height:14px;box-sizing:border-box;border-radius:50%;border:1px solid transparent;opacity:.43;padding:0;cursor:pointer;flex:none}
+    .seat-gender-dot[data-gender-value="brother"]{background:#3976b9}
+    .seat-gender-dot[data-gender-value="sister"]{background:#d45b96}
+    .seat-gender-dot[aria-pressed="true"]{opacity:1;outline:1px solid currentColor;outline-offset:2px}
+    .seat-edit-row [data-seat-field]{cursor:cell;min-height:1.4em;border-radius:3px;outline:none}
+    .seat-edit-row [data-seat-field].seat-range{background:#d8eaf9;box-shadow:inset 0 0 0 1px #3976b9;color:#183e65}
+    .seat-edit-row [data-seat-field][contenteditable]{cursor:text;outline:1px dashed var(--gold-d)}
+    .seat-card .seat-search-hit{background:#ffed98;box-shadow:0 0 0 2px #d4a72c;border-radius:2px;color:#30251a}
+    .seat-card .seat-search-current{outline:2px solid #c96d17;outline-offset:2px}
+    .seat-add-slot{min-height:38px;margin-top:6px}
+    #seatSearch{min-width:120px;flex:1;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#222;font:inherit}
+    #programList [data-k]{white-space:pre-wrap;overflow-wrap:anywhere}
+    .tl .prize .pill{white-space:normal;overflow-wrap:anywhere}
+    .seat-review-tools .seat-search-status{font-size:.78rem;color:var(--panel-ink-2)}
     .seat-card [contenteditable]{outline:1px dashed var(--gold-d);border-radius:3px;min-width:0;overflow-wrap:anywhere}
     .seat-card.seat-selected{outline:2px solid var(--gold-d);background:#FFF0BD}
     #tablePanel[hidden]{display:none!important}
@@ -376,7 +392,7 @@
           <div>
             <div class="kicker" style="color:var(--gold)">PROGRAM</div>
             <h1 class="h1" id="t-program" data-k="t.pgTitle">當天流程</h1>
-            <p class="sub" data-k="t.pgSub">以 2025/12/18 餐會流程為範本，人名與獎項請依今年分工更新。</p>
+            <p class="sub" data-k="t.pgSub">抽獎內容依「籌備 → 獎項」即時顯示；抽獎時段依流程安排。</p>
           </div>
           <div class="seg" role="group" aria-label="流程篩選" id="progSeg"></div>
           <div id="programList" class="pgrid"></div>
@@ -928,6 +944,21 @@ Dear 【行政同工】：
     }
     setInterval(tick, 30000);
 
+    // 籌備獎項是唯一資料來源；原有流程時間、其他欄位不變。
+    function programPrizeStage(item){
+      const byTime={'12:20':1,'12:40':2,'13:00':3};
+      const match=String(item.ttl||'').match(/第([一二三123１２３])階段/);
+      return byTime[String(item.t||'').trim()] || (match?({'一':1,'二':2,'三':3,'1':1,'2':2,'3':3,'１':1,'２':2,'３':3})[match[1]]:0);
+    }
+    function programPrizeRows(item,phase){
+      if(phase.key!=='draw')return [];
+      const stage=programPrizeStage(item);
+      if(!stage)return [];
+      return (DATA.prizes||[]).filter(p=>{
+        const m=String(p[4]||'').match(/第?([一二三123１２３])(?:階段|輪|場)?/);
+        return m&&({'一':1,'二':2,'三':3,'1':1,'2':2,'3':3,'１':1,'２':2,'３':3})[m[1]]===stage&&String(p[0]||'').trim()&&Number(p[2])>0;
+      }).map(p=>[p[0],p[1], '×'+p[2]+' 名'].filter(Boolean).join(' '));
+    }
     function renderProgram() {
       const tabs = [['all', '全部'], ...DATA.program.map(p => [p.key, p.phase])];
       $('progSeg').innerHTML = tabs.map(([k, l]) => `<button type="button" data-prog="${esc(k)}" aria-pressed="${k === progFilter}">${esc(l)}</button>`).join('');
@@ -937,7 +968,7 @@ Dear 【行政同工】：
           <ul class="tl">${p.items.map((it, ii) => {
             const base = `program.${pi}.items.${ii}`;
             const ed = document.body.classList.contains('editing');
-            const prizes = (it.prizes || []).map((x, xi) => (x || ed) ? `<span class="pill pill-gold">🎁 ${E(`${base}.prizes.${xi}`)}</span>` : '').join('');
+            const prizes = programPrizeRows(it,p).map(x => `<span class="pill pill-gold">🎁 ${esc(x)}</span>`).join('');
             return `<li>
             <div class="t">${E(base + '.t')}${(it.end || ed) ? `<small>– ${E(base + '.end')}</small>` : ''}</div>
             <div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">
@@ -1069,13 +1100,27 @@ Dear 【行政同工】：
       const services=ordered.filter(g=>!g.endsWith('小組')).map(g=>g.replace(/同工$/,'')||'其他');
       return [groups.length?groups.join('，')+'小組':'',services.length?services.join('，')+'同工':''].filter(Boolean).join('｜');
     }
-    let seatView='overview';
+    let seatView='overview', seatSearch='', seatSearchIndex=-1, seatUndo=null;
     let popupTable=null;
     function seatGender(p){const name=seatName(p), saved=DATA.floor.genderByName||{};if(Object.prototype.hasOwnProperty.call(saved,name))return saved[name];if(/師母|媽媽|母親|姊$|姊妹$/.test(name))return 'sister';if(/父親|弟兄$/.test(name))return 'brother';return 'unknown';}
-    function seatGenderPicker(p){if(!adminAccess||!editing||!canSave)return '';const g=seatGender(p);return '<select class="seat-gender-picker" aria-label="弟兄姊妹分類" data-seat-gender="'+esc(seatName(p))+'">'+[['unknown','待確認'],['brother','弟兄'],['sister','姊妹']].map(([v,l])=>'<option value="'+v+'"'+(g===v?' selected':'')+'>'+l+'</option>').join('')+'</select>';}
-    document.addEventListener('change',e=>{const el=e.target.closest('[data-seat-gender]');if(!el||!adminAccess||!editing||!canSave)return;const name=el.dataset.seatGender;if(!['brother','sister','unknown'].includes(el.value))return;DATA.floor.genderByName=Object.assign(Object.create(null),DATA.floor.genderByName||{});DATA.floor.genderByName[name]=el.value;queueSave();renderSeatReview();if(popupTable)renderSeatPopup();});
-    function seatDeleteButton(i){return '<button type="button" class="seat-delete" data-seat-delete="'+i+'" aria-label="刪除此人" title="刪除此人">×</button>';}
-    function seatCardBody(t){const edit=adminAccess&&editing&&canSave;return '<h3><strong>'+esc(t.main?'主桌':t.label+'桌')+'</strong><span class="pill '+(seatRoom(t)>0?'pill-gold':'pill-pine')+'">'+seated(t)+'/'+esc(t.seats)+(seatRoom(t)>0?' 空'+seatRoom(t):'滿')+'</span></h3>'+(!t.main?'<div class="seat-title">'+esc(tableName(t)||'尚未安排')+'</div>':'')+'<ul>'+(t.people||[]).map((p,i)=>'<li'+(edit?' class="seat-edit-row" tabindex="0" data-seat-row="'+esc(t.id)+'" data-seat-row-index="'+i+'"':'')+'><span'+(edit?' contenteditable="plaintext-only" data-seat-id="'+esc(t.id)+'" data-seat-index="'+i+'" data-seat-field="group"':'')+'>'+esc(seatGroup(p))+'</span><strong class="seat-'+seatGender(p)+'"'+(edit?' contenteditable="plaintext-only" data-seat-id="'+esc(t.id)+'" data-seat-index="'+i+'" data-seat-field="name"':'')+'>'+esc(seatName(p))+'</strong>'+ (edit?'<span>'+seatGenderPicker(p)+'</span>'+seatDeleteButton(i):'')+'</li>').join('')+'</ul>'+(edit?'<div style="margin-top:8px"><button class="btn btn-soft" type="button" data-seat-add="'+esc(t.id)+'">＋ 新增名單</button></div>':'');}
+    function seatGenderPicker(p){
+      const g=seatGender(p);
+      if(!adminAccess||!editing||!canSave)return '<span class="seat-gender-slot" aria-hidden="true"></span>';
+      return '<span class="seat-gender-slot">'+[['brother','弟兄'],['sister','姊妹']].map(([v,l])=>'<button type="button" class="seat-gender-dot" aria-label="'+l+'" title="'+l+'（再次點選取消分類）" data-seat-gender="'+esc(seatName(p))+'" data-gender-value="'+v+'" aria-pressed="'+(g===v)+'"></button>').join('')+'</span>';
+    }
+    document.addEventListener('click',e=>{
+      const el=e.target.closest('[data-seat-gender]');if(!el||!adminAccess||!editing||!canSave)return;
+      const name=el.dataset.seatGender,v=el.getAttribute('aria-pressed')==='true'?'unknown':el.dataset.genderValue;
+      DATA.floor.genderByName=Object.assign(Object.create(null),DATA.floor.genderByName||{});DATA.floor.genderByName[name]=v;
+      document.querySelectorAll('[data-seat-gender]').forEach(b=>{if(b.dataset.seatGender===name){b.setAttribute('aria-pressed',String(b.dataset.genderValue===v));const n=b.closest('li')?.querySelector('strong');if(n){n.classList.remove('seat-brother','seat-sister','seat-unknown');n.classList.add('seat-'+v);}}});
+      queueSave();
+    });
+    function seatPersonRow(p,i,id){
+      const edit=adminAccess&&editing&&canSave;
+      const cell=field=>edit?' tabindex="0" data-seat-id="'+esc(id)+'" data-seat-index="'+i+'" data-seat-field="'+field+'"':'';
+      return '<li data-roster-row="'+i+'"'+(edit?' class="seat-edit-row" data-seat-row="'+esc(id)+'" data-seat-row-index="'+i+'"':'')+'><span'+cell('group')+'>'+esc(seatGroup(p)||'未分類')+'</span><strong class="seat-'+seatGender(p)+'"'+cell('name')+'>'+esc(seatName(p))+'</strong>'+seatGenderPicker(p)+'</li>';
+    }
+    function seatCardBody(t){const edit=adminAccess&&editing&&canSave;return '<h3><strong>'+esc(t.main?'主桌':t.label+'桌')+'</strong><span class="pill '+(seatRoom(t)>0?'pill-gold':'pill-pine')+'">'+seated(t)+'/'+esc(t.seats)+(seatRoom(t)>0?' 空'+seatRoom(t):'滿')+'</span></h3>'+(!t.main?'<div class="seat-title">'+esc(tableName(t)||'尚未安排')+'</div>':'')+'<ul>'+(t.people||[]).map((p,i)=>seatPersonRow(p,i,t.id)).join('')+'</ul><div class="seat-add-slot">'+(edit?'<button class="btn btn-soft" type="button" data-seat-add="'+esc(t.id)+'">＋ 新增名單</button>':'')+'</div>';}
     function positionSeatPopup(){const p=$('seatPopupPanel');p.style.position='';p.style.left='';p.style.top='';if(window.innerWidth<768)return;const g=[...$('fpWrap').querySelectorAll('[data-tid]')].find(x=>x.dataset.tid===popupTable);if(!g)return;const b=g.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight;let x=b.right+12;if(x+w>innerWidth-12)x=b.left-w-12;p.style.position='fixed';p.style.left=Math.max(12,Math.min(x,innerWidth-w-12))+'px';p.style.top=Math.max(12,Math.min(b.top,innerHeight-h-12))+'px';}
     window.addEventListener('resize',()=>{if(popupTable)positionSeatPopup();});
     function closeSeatPopup(){popupTable=null;$('seatPopup').hidden=true;$('seatPopupPanel').replaceChildren();}
@@ -1105,7 +1150,7 @@ Dear 【行政同工】：
       const n=ts.reduce((a,t)=>a+seated(t),0);
       const all=[...ts.flatMap(t=>t.people||[]),...pending];
       const duplicates=all.filter((p,i)=>all.indexOf(p)!==i);
-      const people=(p,i)=>'<li'+(editing&&canSave?' class="seat-edit-row"':'')+'><span>'+esc(seatGroup(p)||'未分類')+'</span><strong class="seat-'+seatGender(p)+'">'+esc(seatName(p))+'</strong>'+(editing&&canSave?'<span>'+seatGenderPicker(p)+'</span>'+seatDeleteButton(i):'')+'</li>';
+      const people=(p,i)=>seatPersonRow(p,i,'pending');
       $('seatReviewTabs').innerHTML='<button type="button" class="btn btn-soft" data-seat-view="overview" role="tab" aria-selected="'+(seatView==='overview')+'">桌次總覽</button><button type="button" class="btn btn-soft" data-seat-view="stats" role="tab" aria-selected="'+(seatView==='stats')+'">人數統計</button>'; 
       const tabs='';
       const counts=Object.create(null); all.forEach(p=>{const g=seatGroup(p)||'未分類';counts[g]=(counts[g]||0)+1;});
@@ -1116,10 +1161,11 @@ Dear 【行政同工】：
 
       el.innerHTML=tabs+'<div class="h2">桌次總覽</div><p class="muted">已排 '+n+' 位・未排 '+pending.length+' 位・合計 '+(n+pending.length)+' 位'+(DATA.floor.rosterTotal?'／原始 '+esc(DATA.floor.rosterTotal)+' 位':'')+'。'+(duplicates.length?' 注意：有重複紀錄！':'')+'</p>'+
         '<div class="seat-review-tools"><select aria-label="牧區" data-seat-filter="region">'+opts(Object.keys(seatRegions),seatFilters.region,'所有牧區')+'</select><select aria-label="小組" data-seat-filter="group">'+opts(groups.filter(g=>g.endsWith('小組')).sort(),seatFilters.group,'所有小組')+'</select><select aria-label="服事" data-seat-filter="service">'+opts(groups.filter(g=>!g.endsWith('小組')).sort(),seatFilters.service,'所有服事')+'</select><button type="button" class="btn btn-soft" id="seatReset">清除篩選</button></div>'+
-        '<p class="muted">符合 '+selected.length+' 桌・剩餘 '+selected.reduce((a,t)=>a+seatRoom(t),0)+' 席。金色框表示有空位；姓名藍色為弟兄、粉色為姊妹，原色為待確認。</p>'+
-        '<div class="seat-cards">'+selected.map(t=>'<section class="seat-card'+(seatRoom(t)>0?' vacant':'')+'">'+seatCardBody(t)+'</section>').join('')+'</div>'+
-        '<details class="seat-pending" open><summary>未分桌名單（'+pending.length+' 位）</summary><div class="seat-cards"><section class="seat-card"><ul>'+pending.map((p,i)=>!hasSeatFilter()||seatMatchPerson(p)?people(p,i):'').join('')+'</ul></section></div></details>'+
+        '<div class="seat-review-tools"><input id="seatSearch" type="search" placeholder="搜尋姓名、小組、桌號" aria-label="搜尋桌次名單" value="'+esc(seatSearch)+'"><button type="button" class="btn btn-soft" id="seatSearchNext">下一筆</button><span id="seatSearchStatus" class="seat-search-status"></span>'+(editing&&canSave?'<button type="button" class="btn btn-soft" id="seatUndo" '+(!seatUndo?'disabled':'')+'>復原刪除</button>':'')+'</div>'+'<p class="muted">符合 '+selected.length+' 桌・剩餘 '+selected.reduce((a,t)=>a+seatRoom(t),0)+' 席。金色框表示有空位；姓名藍色為弟兄、粉色為姊妹，原色為待確認。</p>'+
+        '<div class="seat-cards">'+selected.map(t=>'<section data-roster-table="'+esc(t.id)+'" class="seat-card'+(seatRoom(t)>0?' vacant':'')+'">'+seatCardBody(t)+'</section>').join('')+'</div>'+
+        '<details class="seat-pending" open><summary>未分桌名單（'+pending.length+' 位）</summary><div class="seat-cards"><section class="seat-card" data-roster-table="pending"><ul>'+pending.map((p,i)=>!hasSeatFilter()||seatMatchPerson(p)?people(p,i):'').join('')+'</ul></section></div></details>'+
         '<div class="seat-review-tools"><label for="seatFile" style="font-weight:700">更新名單／姓名分類／指定換位（JSON・v3）</label><input type="file" id="seatFile" accept=".json,application/json" '+(!canSave?'disabled':'')+' style="max-width:100%">'+(!canSave?'<span class="muted">尚未連接雲端，暫時無法更新</span>':'')+'</div>';
+      updateSeatSearch(false);
     }
     $('seatReview').addEventListener('change',e=>{
       if(e.target.dataset.seatFilter){const k=e.target.dataset.seatFilter;Object.keys(seatFilters).forEach(x=>{seatFilters[x]=x===k?e.target.value:'';});selTable=null;renderFloor();}
@@ -1196,7 +1242,7 @@ Dear 【行政同工】：
     });
     $('seatReviewShell').addEventListener('click',e=>{
       if(e.target.dataset.seatView&&adminAccess){seatView=e.target.dataset.seatView;renderSeatReview();return;}
-      if(e.target.id==='seatReset'){Object.keys(seatFilters).forEach(k=>seatFilters[k]='');selTable=null;renderFloor();}
+      if(e.target.id==='seatReset'){Object.keys(seatFilters).forEach(k=>seatFilters[k]='');seatSearch='';seatSearchIndex=-1;selTable=null;renderFloor();}
       if(e.target.id==='seatImport'&&adminAccess&&canSave)$('seatFile').click();
 
     });
@@ -1362,22 +1408,22 @@ Dear 【行政同工】：
         const ok=saveTimer||activeSave?await flushSave():saveFailed?await save():true;
         button.disabled=false;
         if(!ok||saveFailed){button.textContent='✓ 完成';toast('尚未成功儲存，請再次確認');return;}
-        editing=false;document.body.classList.remove('editing');button.textContent='✏️ 編輯內容';renderAll();toast('已確認儲存至雲端');return;
+        editing=false;seatUndo=null;clearSeatRange();document.body.classList.remove('editing');button.textContent='✏️ 編輯內容';renderAll();toast('已確認儲存至雲端');return;
       }
-      editing=true;document.body.classList.add('editing');$('editToggle').textContent='✓ 完成';renderAll();toast('可直接修改欄位；點整列空隙可 Ctrl+C／Ctrl+V');
+      editing=true;document.body.classList.add('editing');$('editToggle').textContent='✓ 完成';renderAll();toast('拖曳選取儲存格，Ctrl+C 複製；雙擊修改，Delete 刪除名單');
     });
     // 編輯中：文字改了就寫回資料
     document.addEventListener('input', e => {
       const el = e.target.closest && e.target.closest('[data-k]');
       if (!editing || !el) return;
       setPath(el.dataset.k, el.innerText.replace(/\n+$/, ''));
-      if (el.dataset.k.startsWith('prizes.')) updatePrizeSum();
+      if (el.dataset.k.startsWith('prizes.')) { updatePrizeSum(); renderProgram(); applyEditable(); }
       queueSave();
     });
     // 單行欄位按 Enter 不換行
     document.addEventListener('keydown', e => {
       const el = e.target.closest && e.target.closest('[data-k]');
-      if (editing && el && e.key === 'Enter' && !/^(t\.sideTitle|.*\.desc|confirm\.\d+\.1)$/.test(el.dataset.k)) { e.preventDefault(); el.blur(); }
+      if (editing && el && e.key === 'Enter' && !e.isComposing) { if (e.shiftKey && el.dataset.k.startsWith('program.')) return; if (!/^(t\.sideTitle|.*\.desc|confirm\.\d+\.1)$/.test(el.dataset.k)) { e.preventDefault(); el.blur(); } }
     });
     document.addEventListener('focusout', e => {
       if (e.target.closest && e.target.closest('[data-k]') && pendingRemote) setTimeout(applyRemote, 0);
@@ -1402,39 +1448,95 @@ Dear 【行政同工】：
     document.addEventListener('keydown',e=>{if(e.target.closest('[data-seat-field]')&&e.key==='Enter'){e.preventDefault();e.target.blur();}});
     document.addEventListener('focusout',e=>{
       const el=e.target.closest('[data-seat-field]');if(!el||!adminAccess||!editing||!canSave)return;
-      const t=DATA.floor.tables.find(x=>x.id===el.dataset.seatId), i=Number(el.dataset.seatIndex);if(!t||!t.people[i])return;
+      const t=seatListOwner(el.dataset.seatId), i=Number(el.dataset.seatIndex);el.removeAttribute('contenteditable');if(!t||!t.people[i])return;
       const old=t.people[i], value=el.innerText.trim().replace(/[｜|\r\n]/g,' ');
       if(!value){el.textContent=el.dataset.seatField==='name'?seatName(old):seatGroup(old);return;}
       const next=el.dataset.seatField==='name'?value+'｜'+seatGroup(old):seatName(old)+'｜'+value;
       if(next===old)return;
-      if(DATA.floor.tables.some(x=>(x.people||[]).some((p,j)=>p===next&&(x!==t||j!==i)))||(DATA.floor.unassigned||[]).includes(next)){el.textContent=el.dataset.seatField==='name'?seatName(old):seatGroup(old);toast('名單已存在');return;}
-      t.people[i]=next;queueSave();
+      if(DATA.floor.tables.some(x=>(x.people||[]).some((p,j)=>p===next&&(x!==t||j!==i)))||(DATA.floor.unassigned||[]).some((p,j)=>p===next&&(el.dataset.seatId!=='pending'||j!==i))){el.textContent=el.dataset.seatField==='name'?seatName(old):seatGroup(old);toast('名單已存在');return;}
+      t.people[i]=next; if(el.dataset.seatField==='name'){const oldName=seatName(old), newName=seatName(next),g=seatGender(old); DATA.floor.genderByName=Object.assign(Object.create(null),DATA.floor.genderByName||{});if(!Object.prototype.hasOwnProperty.call(DATA.floor.genderByName,newName))DATA.floor.genderByName[newName]=g;}seatUndo=null;queueSave();
       const card=el.closest('.seat-card');if(card){const title=card.querySelector('.seat-title');if(title)title.textContent=tableName(t);}
       const other=popupTable===t.id?$('seatPopupPanel'):$('seatReview');
       if(!other.contains(el)){if(popupTable===t.id)renderSeatPopup();else renderSeatReview();}
     });
     document.addEventListener('click',e=>{const b=e.target.closest('[data-seat-add]');if(!b||!adminAccess||!editing||!canSave)return;const t=DATA.floor.tables.find(x=>x.id===b.dataset.seatAdd);if(!t||seatRoom(t)<=0){toast('這桌已滿');return;}const name=prompt('姓名');if(!name||!name.trim())return;const group=prompt('小組或同工組別');if(!group||!group.trim())return;const p=name.trim()+'｜'+group.trim();if(DATA.floor.tables.some(x=>(x.people||[]).includes(p))||(DATA.floor.unassigned||[]).includes(p)){toast('名單已存在');return;}t.people.push(p);queueSave();renderFloor();});
-    document.addEventListener('click',e=>{
-      const b=e.target.closest('[data-seat-delete]');if(!b||!adminAccess||!editing||!canSave)return;
-      const row=b.closest('[data-seat-row]'), i=Number(b.dataset.seatDelete);
-      const t=row?DATA.floor.tables.find(x=>x.id===row.dataset.seatRow):null;
-      const list=row?t?.people:DATA.floor.unassigned;
-      if(!Array.isArray(list)||!Number.isInteger(i)||i<0||i>=list.length)return;
-      const p=list[i];if(!confirm('確定刪除「'+seatName(p)+'」的餐會名單？'))return;
-      list.splice(i,1);queueSave();renderFloor();toast('已移除 '+seatName(p)+'，正在儲存');
-    });
+    function seatListOwner(id){return id==='pending'?{id,people:DATA.floor.unassigned||[]}:DATA.floor.tables.find(t=>t.id===id);}
     function seatRowInfo(row){
-      const t=DATA.floor.tables.find(x=>x.id===row.dataset.seatRow),i=Number(row.dataset.seatRowIndex);
+      const t=seatListOwner(row.dataset.seatRow),i=Number(row.dataset.seatRowIndex);
       return t&&Number.isInteger(i)&&t.people[i]?{t,i,p:t.people[i]}:null;
     }
+    let seatRange=null,seatDragging=false;
+    function clearSeatRange(){document.querySelectorAll('.seat-range').forEach(x=>x.classList.remove('seat-range'));seatRange=null;seatDragging=false;}
+    function seatCoord(el){return {row:Number(el.dataset.seatIndex),col:el.dataset.seatField==='name'?1:0};}
+    function seatRangeCells(){
+      if(!seatRange||!seatRange.card.isConnected)return [];
+      const {a,b,card}=seatRange;
+      return [...card.querySelectorAll('[data-seat-field]')].filter(el=>{const c=seatCoord(el);return c.row>=Math.min(a.row,b.row)&&c.row<=Math.max(a.row,b.row)&&c.col>=Math.min(a.col,b.col)&&c.col<=Math.max(a.col,b.col);});
+    }
+    function paintSeatRange(){document.querySelectorAll('.seat-range').forEach(x=>x.classList.remove('seat-range'));seatRangeCells().forEach(x=>x.classList.add('seat-range'));}
+    function pickSeatCell(el,extend){
+      const card=el.closest('.seat-card'),c=seatCoord(el);
+      if(!extend||!seatRange||seatRange.card!==card)seatRange={card,a:c,b:c};else seatRange.b=c;
+      paintSeatRange();
+    }
+    function editSeatCell(el){clearSeatRange();el.setAttribute('contenteditable','plaintext-only');if(el.contentEditable!=='plaintext-only')el.setAttribute('contenteditable','true');el.focus();const r=document.createRange();r.selectNodeContents(el);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);}
+    document.addEventListener('pointerdown',e=>{
+      if(!adminAccess||!editing||!canSave||e.button!==0)return;
+      const el=e.target.closest('[data-seat-field]');
+      if(!el){if(!e.target.closest('[data-seat-gender]'))clearSeatRange();return;}
+      if(el.isContentEditable)return;
+      if(document.activeElement?.isContentEditable)document.activeElement.blur();
+      if(!el.isConnected)return;
+      pickSeatCell(el,e.shiftKey);seatDragging=e.pointerType==='mouse';el.focus({preventScroll:true});e.preventDefault();
+    });
+    document.addEventListener('pointerover',e=>{const el=e.target.closest('[data-seat-field]');if(seatDragging&&el&&seatRange?.card===el.closest('.seat-card'))pickSeatCell(el,true);});
+    for(const ev of ['pointerup','pointercancel'])document.addEventListener(ev,()=>seatDragging=false);
+    document.addEventListener('dblclick',e=>{const el=e.target.closest('[data-seat-field]');if(el&&adminAccess&&editing&&canSave){e.preventDefault();editSeatCell(el);}});
+    document.addEventListener('keydown',e=>{
+      const el=e.target.closest('[data-seat-field]');if(!el||!adminAccess||!editing||!canSave||el.isContentEditable||e.isComposing)return;
+      if(e.key==='Enter'||e.key==='F2'){e.preventDefault();e.stopImmediatePropagation();editSeatCell(el);return;}
+      if(e.key==='Escape'){clearSeatRange();return;}
+      if(e.key==='Delete'){
+        e.preventDefault();const cells=seatRangeCells();const rows=[...new Set((cells.length?cells:[el]).map(x=>Number(x.dataset.seatIndex)))].sort((a,b)=>b-a);
+        const t=seatListOwner(el.dataset.seatId);if(!t||!rows.length)return;
+        const before=t.people.slice();rows.forEach(i=>{if(i>=0&&i<t.people.length)t.people.splice(i,1);});
+        seatUndo={id:el.dataset.seatId,before,after:t.people.slice()};
+        clearSeatRange();queueSave();renderFloor();toast('已移除 '+rows.length+' 位；可按復原刪除');return;
+      }
+      const delta={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];if(!delta)return;
+      const card=el.closest('.seat-card'),c=seatCoord(el),next=[...card.querySelectorAll('[data-seat-field]')].find(x=>{const n=seatCoord(x);return n.row===c.row+delta[0]&&n.col===c.col+delta[1];});
+      if(next){e.preventDefault();pickSeatCell(next,e.shiftKey);next.focus({preventScroll:true});next.scrollIntoView({block:'nearest'});}
+    },true);
     document.addEventListener('copy',e=>{
-      if(!adminAccess||!editing||!canSave||!e.clipboardData)return;
-      const row=e.target.closest&&e.target.closest('[data-seat-row]');if(!row)return;
-      const selection=window.getSelection();if(selection&&!selection.isCollapsed&&e.target.closest('[data-seat-field]'))return;
-      const info=seatRowInfo(row);if(!info)return;
-      const g=seatGender(info.p), label=g==='brother'?'弟兄':g==='sister'?'姊妹':'待確認';
-      e.clipboardData.setData('text/plain',[seatGroup(info.p),seatName(info.p),label].join('\t'));
-      e.preventDefault();
+      if(!adminAccess||!editing||!canSave||!e.clipboardData||e.target.isContentEditable)return;
+      const el=e.target.closest?.('[data-seat-field]');if(!el)return;
+      const cells=seatRangeCells();const chosen=cells.length?cells:[el];const rows=new Map();
+      chosen.forEach(x=>{const c=seatCoord(x);if(!rows.has(c.row))rows.set(c.row,[]);rows.get(c.row).push(x.textContent.trim());});
+      e.clipboardData.setData('text/plain',[...rows.values()].map(r=>r.join('\t')).join('\n'));e.preventDefault();
+    });
+    function updateSeatSearch(move){
+      const root=$('seatReview'),status=$('seatSearchStatus');if(!status)return;
+      root.querySelectorAll('.seat-search-hit,.seat-search-current').forEach(x=>x.classList.remove('seat-search-hit','seat-search-current'));
+      const q=seatSearch.trim().toLowerCase();if(!q){status.textContent='';return;}
+      const hits=[...root.querySelectorAll('.seat-card h3 strong,.seat-card .seat-title,.seat-card li>span:first-child,.seat-card li>strong')].filter(x=>x.textContent.toLowerCase().includes(q));
+      hits.forEach(x=>x.classList.add('seat-search-hit'));
+      if(!hits.length){status.textContent='找不到符合資料';return;}
+      if(move)seatSearchIndex=(seatSearchIndex+1)%hits.length;
+      if(seatSearchIndex>=hits.length)seatSearchIndex=-1;
+      if(seatSearchIndex>=0){const hit=hits[seatSearchIndex];hit.classList.add('seat-search-current');if(move)hit.scrollIntoView({block:'center',behavior:'smooth'});}
+      status.textContent=(seatSearchIndex>=0?(seatSearchIndex+1)+' / ':'')+hits.length+' 筆'+(hasSeatFilter()?'（目前篩選）':'');
+    }
+    $('seatReview').addEventListener('input',e=>{if(e.target.id!=='seatSearch')return;seatSearch=e.target.value;seatSearchIndex=-1;updateSeatSearch(false);});
+    $('seatReview').addEventListener('keydown',e=>{if(e.target.id==='seatSearch'&&e.key==='Enter'){e.preventDefault();updateSeatSearch(true);}});
+    $('seatReview').addEventListener('click',e=>{
+      if(e.target.id==='seatSearchNext')updateSeatSearch(true);
+      if(e.target.id==='seatUndo'&&adminAccess&&editing&&canSave&&seatUndo){
+        const t=seatListOwner(seatUndo.id);if(!t||JSON.stringify(t.people)!==JSON.stringify(seatUndo.after)){seatUndo=null;renderSeatReview();toast('名單已變更，無法安全復原');return;}
+        const others=DATA.floor.tables.filter(x=>x!==t).flatMap(x=>x.people||[]).concat(seatUndo.id==='pending'?[]:DATA.floor.unassigned||[]);
+        const restored=seatUndo.before.filter(p=>!seatUndo.after.includes(p));
+        if(restored.some(p=>others.includes(p))){toast('名單已有同一人，無法安全復原');return;}
+        t.people.splice(0,t.people.length,...seatUndo.before);seatUndo=null;queueSave();renderFloor();toast('已復原刪除');
+      }
     });
     document.addEventListener('paste',e=>{
       if(!adminAccess||!editing||!canSave||!e.clipboardData)return;
@@ -1443,10 +1545,10 @@ Dear 【行政同工】：
       if(!raw.includes('\t'))return;
       e.preventDefault();
       const cells=raw.trim().split('\t').map(x=>x.trim());
-      if(cells.length!==3||cells.some(x=>!x||/[｜|\r\n]/.test(x))){toast('請貼上單列：小組、姓名、弟兄／姊妹');return;}
-      const [group,name,label]=cells,g=({'弟兄':'brother','姊妹':'sister','待確認':'unknown'})[label];
+      if(![2,3].includes(cells.length)||cells.some(x=>!x||/[｜|\r\n]/.test(x))){toast('目前貼上限單列：小組、姓名（可加性別）');return;}
+      const [group,name,label]=cells,g=label?({'弟兄':'brother','姊妹':'sister','待確認':'unknown'})[label]:seatGender(name+'｜'+group);
       if(!g){toast('第三欄須為弟兄、姊妹或待確認');return;}
-      const dst=seatRowInfo(row);if(!dst)return;
+      const dst=seatRowInfo(row);if(!dst||row.dataset.seatRow==='pending'){toast('請在正式桌次貼上');return;}
       const next=name+'｜'+group;
       const sources=[];
       for(const t of DATA.floor.tables)for(let i=0;i<(t.people||[]).length;i++)if(t.people[i]===next&&(t!==dst.t||i!==dst.i))sources.push({t,i});
@@ -1458,7 +1560,7 @@ Dear 【行政同工】：
       }else if(next!==dst.p&&!confirm('以貼上的姓名及小組取代這一列？'))return;
       dst.t.people[dst.i]=next;
       DATA.floor.genderByName=Object.assign(Object.create(null),DATA.floor.genderByName||{});DATA.floor.genderByName[name]=g;
-      queueSave();renderFloor();toast('已貼上整列');
+      seatUndo=null;clearSeatRange();queueSave();renderFloor();toast('已貼上整列');
     });
     let seatShareHold=null,seatShareLong=false;
     const seatButton=$('seatViewer'),seatMenu=$('seatShareMenu');
@@ -1640,8 +1742,8 @@ Dear 【行政同工】：
     function applyRemote() {
       if (!pendingRemote||saveTimer||activeSave||saveFailed) return;
       const a = document.activeElement;
-      if (editing && a && a.closest && (a.closest('[data-k]') || a.closest('#tablePanel') || a.closest('[data-seat-field]') || a.id === 'tplText')) return; // 正在打字時先不覆蓋
-      DATA = merge(pendingRemote); pendingRemote = null;
+      if (editing && a && a.closest && (a.closest('[data-k]') || a.closest('#tablePanel') || a.closest('[data-seat-field]') || a.id === 'seatSearch' || a.id === 'tplText')) return; // 正在打字時先不覆蓋
+      DATA = merge(pendingRemote); pendingRemote = null; clearSeatRange();
       try { localStorage.setItem(KEY, JSON.stringify(DATA.todoDone || {})); } catch (err) {}
       renderAll();
     }
@@ -1690,7 +1792,7 @@ Dear 【行政同工】：
         canSave = false; clearTimeout(saveTimer); saveTimer = null; pendingRemote = null;
         editing = false; document.body.classList.remove('editing');
         $('editToggle').textContent = '✏️ 編輯內容';
-        DATA = merge(null); selTable = null; Object.keys(seatFilters).forEach(k=>seatFilters[k]=''); renderAll();
+        DATA = merge(null); selTable = null; seatSearch='';seatSearchIndex=-1;seatUndo=null;clearSeatRange(); Object.keys(seatFilters).forEach(k=>seatFilters[k]=''); renderAll();
       }
       renderNav(); show(requestedEventTab());
       if (ok) startSync();
