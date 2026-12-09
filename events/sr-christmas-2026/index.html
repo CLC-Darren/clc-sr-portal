@@ -241,6 +241,18 @@
     .seat-grip svg{width:14px;height:18px;pointer-events:none}
     .seat-grip:focus-visible{outline:2px solid #3976b9}
     .seat-card li.seat-drag-source{opacity:.55;background:#d8eaf9}
+    .seat-card li.seat-drag-lifted{position:absolute!important;left:0;top:0;width:1px!important;height:0!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;overflow:hidden;opacity:0;pointer-events:none}
+    .seat-card ul{position:relative}
+    .seat-card li.seat-drag-gap{display:block;box-sizing:border-box;min-height:0;padding:0;margin:0;border:1px dashed #3976b9;border-radius:5px;background:#3976b912;pointer-events:auto}
+    .seat-drag-ghost.seat-drag-floating{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,1fr) 24px;gap:5px;align-items:center;box-sizing:border-box;max-width:none;padding:4px 6px;white-space:normal;overflow:hidden;transform:scale(1.035) rotate(-.5deg);box-shadow:0 6px 22px #0004;font-size:.83rem}
+    .seat-drag-floating .seat-group{font-size:.75rem;color:#596675;overflow-wrap:anywhere}
+    .seat-drag-floating strong{min-width:0;overflow-wrap:anywhere}
+    .seat-drag-floating .seat-brother{color:#315F9A}
+    .seat-drag-floating .seat-sister{color:#A33D70}
+    .seat-drag-floating .seat-grip{color:#7b8592}
+    .seat-drag-floating .seat-gender-slot{pointer-events:none}
+    .seat-drag-floating .seat-grip svg{width:14px;height:18px}
+    @media(prefers-reduced-motion:reduce){.seat-drag-ghost.seat-drag-floating{transform:none}}
     .seat-card li.seat-drag-before{box-shadow:inset 0 3px #3976b9}
     .seat-card li.seat-drag-after{box-shadow:inset 0 -3px #3976b9}
     .seat-card.seat-drop-end{box-shadow:inset 0 -4px #3976b9}
@@ -1298,6 +1310,7 @@ Dear 【行政同工】：
     $('seatPopup').addEventListener('click',e=>{if(e.target===$('seatPopup')||e.target.closest('#seatPopupClose'))closeSeatPopup();});
     document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSeatPopup();});
     function renderSeatReview(){
+      if(seatPersonDrag)clearPersonDrag();
       const el=$('seatReview');
       el.hidden=!adminAccess;$('seatReviewShell').hidden=!adminAccess;
       if(!adminAccess){el.replaceChildren();closeSeatPopup();return;}
@@ -1676,25 +1689,104 @@ Dear 【行政同工】：
       const dest=seatListOwner(b.id),over=b.id==='pending'?0:seatOverflow(dest);
       toast('已移動 '+seatName(a.p)+(over?'；此桌超額 '+over+' 位':'')+'，可復原移位');
     }
-    function clearPersonDrag(){
+    function cancelPreviewAnimations(d){
+      if(!d?.animations)return;
+      for(const animation of d.animations.values())animation.cancel();
+      d.animations.clear();
+    }
+    function clearPersonDrag(keepGhost=false){
       const d=seatPersonDrag;seatPersonDrag=null;
-      if(d){cancelAnimationFrame(d.frame);d.ghost?.remove();try{if(d.handle.hasPointerCapture(d.pointer))d.handle.releasePointerCapture(d.pointer);}catch(_){}}
+      if(d){
+        cancelAnimationFrame(d.frame);cancelPreviewAnimations(d);
+        d.gap?.remove();d.row.classList.remove('seat-drag-lifted');
+        if(!keepGhost)d.ghost?.remove();
+        try{if(d.handle.hasPointerCapture(d.pointer))d.handle.releasePointerCapture(d.pointer);}catch(_){}
+      }
       seatKeyboardSource=null;document.querySelectorAll('.seat-drag-source,.seat-drag-before,.seat-drag-after,.seat-drop-end').forEach(x=>x.classList.remove('seat-drag-source','seat-drag-before','seat-drag-after','seat-drop-end'));
+    }
+    function startSeatPreview(d){
+      const rect=d.row.getBoundingClientRect();
+      d.height=rect.height;d.grabX=d.startX-rect.left;d.grabY=d.startY-rect.top;
+      d.animations=new Map();
+      d.originalList=d.row.parentElement;
+      d.gap=document.createElement('li');d.gap.className='seat-drag-gap';d.gap.setAttribute('aria-hidden','true');d.gap.style.height=rect.height+'px';
+      d.ghost=d.row.cloneNode(true);
+      d.ghost.className='seat-drag-ghost seat-drag-floating';d.ghost.removeAttribute('data-seat-row');d.ghost.removeAttribute('data-seat-row-index');d.ghost.removeAttribute('data-roster-row');d.ghost.removeAttribute('data-over-person');
+      d.ghost.setAttribute('aria-hidden','true');d.ghost.inert=true;
+      d.ghost.style.width=rect.width+'px';d.ghost.style.height=rect.height+'px';
+      d.ghost.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
+      document.body.append(d.ghost);
+      d.originalList.insertBefore(d.gap,d.row);d.row.classList.add('seat-drag-lifted');
+      d.slot=null;
     }
     function personDragTarget(d){
       const el=document.elementFromPoint(d.x,d.y);if(!el)return null;
+      if(el.closest('.seat-drag-gap')===d.gap)return d.slot;
       const row=el.closest('[data-seat-row]'),ref=seatRef(row);
-      if(ref){const rect=row.getBoundingClientRect();return {row,ref:{...ref,after:d.y>=rect.top+rect.height/2}};}
+      if(ref&&row!==d.row){
+        const rect=row.getBoundingClientRect();
+        const transform=getComputedStyle(row).transform;const shift=transform==='none'?0:new DOMMatrixReadOnly(transform).m42;
+        return {row,ref:{...ref,after:d.y>=rect.top-shift+rect.height/2}};
+      }
       const card=el.closest('[data-roster-table]'),end=el.closest('[data-seat-end]');
       if(!card)return null;
-      const id=end?.dataset.seatEnd||card.dataset.rosterTable;
-      if(!seatListOwner(id))return null;
-      return {card,ref:{id,end:true}};
+      const id=end?.dataset.seatEnd||card.dataset.rosterTable,list=card.querySelector('ul');
+      if(!seatListOwner(id)||!list)return null;
+      const divider=el.closest('.seat-over-divider');
+      if(divider){
+        const next=[...list.querySelectorAll('[data-seat-row]')].find(x=>x!==d.row&&(divider.compareDocumentPosition(x)&Node.DOCUMENT_POSITION_FOLLOWING));
+        if(next)return {row:next,ref:{...seatRef(next),after:false}};
+      }
+      const first=[...list.querySelectorAll('[data-seat-row]')].find(x=>x!==d.row);
+      if(!end&&first&&d.y<first.getBoundingClientRect().top)return {row:first,ref:{...seatRef(first),after:false}};
+      return {card,list,ref:{id,end:true}};
+    }
+    function seatPreviewRows(){
+      const root=popupTable&&!$('seatPopup').hidden?$('seatPopupPanel'):$('seatReview');
+      return [...root.querySelectorAll('[data-seat-row],.seat-over-divider,.seat-add-slot')].filter(x=>!x.classList.contains('seat-drag-lifted'));
+    }
+    function placeSeatGap(d,hit){
+      if(!d.gap)return;
+      let list=d.originalList,anchor=d.row;
+      if(hit?.row){
+        list=hit.row.parentElement;
+        anchor=hit.ref.after?hit.row.nextSibling:hit.row;
+        if(anchor===d.gap)anchor=d.gap.nextSibling;
+      }else if(hit?.list){list=hit.list;anchor=null;}
+      d.slot=hit;
+      if(!list?.isConnected||(d.gap.parentElement===list&&d.gap.nextSibling===anchor))return;
+      const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const rows=reduce?[]:seatPreviewRows();
+      const old=new Map(rows.map(row=>[row,row.getBoundingClientRect()]));
+      cancelPreviewAnimations(d);
+      list.insertBefore(d.gap,anchor);
+      if(reduce)return;
+      for(const row of rows){
+        if(!row.isConnected||!row.animate)continue;
+        const a=old.get(row),b=row.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top;
+        if(Math.abs(dx)<1&&Math.abs(dy)<1)continue;
+        const animation=row.animate([{transform:'translate3d('+dx+'px,'+dy+'px,0)'},{transform:'none'}],{duration:190,easing:'cubic-bezier(.2,.75,.25,1)'});
+        d.animations.set(row,animation);
+        animation.onfinish=()=>{if(d.animations.get(row)===animation)d.animations.delete(row);};
+      }
     }
     function paintPersonDrag(d){
-      document.querySelectorAll('.seat-drag-before,.seat-drag-after,.seat-drop-end').forEach(x=>x.classList.remove('seat-drag-before','seat-drag-after','seat-drop-end'));
-      const hit=personDragTarget(d);if(hit?.row)hit.row.classList.add(hit.ref.after?'seat-drag-after':'seat-drag-before');else if(hit?.card)hit.card.classList.add('seat-drop-end');
-      if(d.ghost){d.ghost.style.left=Math.min(d.x+12,Math.max(0,innerWidth-d.ghost.offsetWidth-4))+'px';d.ghost.style.top=Math.max(0,Math.min(d.y+12,innerHeight-d.ghost.offsetHeight-4))+'px';}
+      const hit=personDragTarget(d);
+      placeSeatGap(d,hit);
+      if(d.ghost){
+        const left=Math.max(4,Math.min(d.x-d.grabX,innerWidth-d.ghost.offsetWidth-4));
+        const top=Math.max(4,Math.min(d.y-d.grabY-5,innerHeight-d.ghost.offsetHeight-4));
+        d.ghost.style.left=left+'px';d.ghost.style.top=top+'px';
+      }
+    }
+    function landSeatGhost(ghost,source,target){
+      if(!ghost)return;
+      const card=popupTable&&!$('seatPopup').hidden?$('seatPopupPanel'):$('seatReview');
+      const row=[...card.querySelectorAll('[data-seat-row]')].find(el=>el.dataset.seatRow===target.id&&seatRowInfo(el)?.p===source.p);
+      if(!row||!ghost.animate||matchMedia('(prefers-reduced-motion: reduce)').matches){ghost.remove();return;}
+      const a=ghost.getBoundingClientRect(),b=row.getBoundingClientRect(),dx=b.left-a.left,dy=b.top-a.top;
+      const anim=ghost.animate([{transform:'scale(1.035) rotate(-.5deg)',opacity:1},{transform:'translate3d('+dx+'px,'+dy+'px,0) scale(1) rotate(0)',opacity:0}],{duration:160,easing:'ease-out'});
+      anim.onfinish=anim.oncancel=()=>ghost.remove();
     }
     function personDragFrame(){
       const d=seatPersonDrag;if(!d||!d.moved)return;
@@ -1717,13 +1809,13 @@ Dear 【行政同工】：
       const d=seatPersonDrag;if(!d||e.pointerId!==d.pointer)return;
       d.x=e.clientX;d.y=e.clientY;
       if(!d.moved&&Math.hypot(d.x-d.startX,d.y-d.startY)>=5){
-        d.moved=true;d.row.classList.add('seat-drag-source');d.ghost=document.createElement('div');d.ghost.className='seat-drag-ghost';d.ghost.textContent=seatName(d.source.p);document.body.append(d.ghost);d.frame=requestAnimationFrame(personDragFrame);
+        d.moved=true;startSeatPreview(d);d.frame=requestAnimationFrame(personDragFrame);
       }
       if(d.moved){e.preventDefault();paintPersonDrag(d);}
     },{passive:false});
     document.addEventListener('pointerup',e=>{
       const d=seatPersonDrag;if(!d||e.pointerId!==d.pointer)return;
-      d.x=e.clientX;d.y=e.clientY;const hit=d.moved?personDragTarget(d):null;clearPersonDrag();if(hit)finishSeatMove(d.source,hit.ref);
+      d.x=e.clientX;d.y=e.clientY;const hit=d.moved?personDragTarget(d):null;const ghost=d.ghost;clearPersonDrag(!!hit);if(hit){finishSeatMove(d.source,hit.ref);landSeatGhost(ghost,d.source,hit.ref);}
     });
     document.addEventListener('pointercancel',e=>{if(seatPersonDrag?.pointer===e.pointerId)clearPersonDrag();});
     document.addEventListener('lostpointercapture',e=>{if(seatPersonDrag?.pointer===e.pointerId)clearPersonDrag();});
