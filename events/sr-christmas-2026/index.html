@@ -955,7 +955,7 @@ Dear 【行政同工】：
       const stage=programPrizeStage(item);
       if(!stage)return [];
       return (DATA.prizes||[]).filter(p=>{
-        const m=String(p[4]||'').match(/第?([一二三123１２３])(?:階段|輪|場)?/);
+        const m=String(p[4]||'').trim().match(/^第?([一二三123１２３])(?:階段|輪|場)?$/);
         return m&&({'一':1,'二':2,'三':3,'1':1,'2':2,'3':3,'１':1,'２':2,'３':3})[m[1]]===stage&&String(p[0]||'').trim()&&Number(p[2])>0;
       }).map(p=>[p[0],p[1], '×'+p[2]+' 名'].filter(Boolean).join(' '));
     }
@@ -1447,10 +1447,10 @@ Dear 【行政同工】：
 
     document.addEventListener('keydown',e=>{if(e.target.closest('[data-seat-field]')&&e.key==='Enter'){e.preventDefault();e.target.blur();}});
     document.addEventListener('focusout',e=>{
-      const el=e.target.closest('[data-seat-field]');if(!el||!adminAccess||!editing||!canSave)return;
+      const el=e.target.closest('[data-seat-field]');if(!el||!el.isContentEditable||!adminAccess||!editing||!canSave)return;
       const t=seatListOwner(el.dataset.seatId), i=Number(el.dataset.seatIndex);el.removeAttribute('contenteditable');if(!t||!t.people[i])return;
       const old=t.people[i], value=el.innerText.trim().replace(/[｜|\r\n]/g,' ');
-      if(!value){el.textContent=el.dataset.seatField==='name'?seatName(old):seatGroup(old);return;}
+      if(!value){el.textContent=el.dataset.seatField==='name'?seatName(old):(seatGroup(old)||'未分類');return;}
       const next=el.dataset.seatField==='name'?value+'｜'+seatGroup(old):seatName(old)+'｜'+value;
       if(next===old)return;
       if(DATA.floor.tables.some(x=>(x.people||[]).some((p,j)=>p===next&&(x!==t||j!==i)))||(DATA.floor.unassigned||[]).some((p,j)=>p===next&&(el.dataset.seatId!=='pending'||j!==i))){el.textContent=el.dataset.seatField==='name'?seatName(old):seatGroup(old);toast('名單已存在');return;}
@@ -1497,7 +1497,7 @@ Dear 【行政同工】：
       if(e.key==='Enter'||e.key==='F2'){e.preventDefault();e.stopImmediatePropagation();editSeatCell(el);return;}
       if(e.key==='Escape'){clearSeatRange();return;}
       if(e.key==='Delete'){
-        e.preventDefault();const cells=seatRangeCells();const rows=[...new Set((cells.length?cells:[el]).map(x=>Number(x.dataset.seatIndex)))].sort((a,b)=>b-a);
+        e.preventDefault();const cells=seatRange?.card===el.closest('.seat-card')?seatRangeCells():[];const rows=[...new Set((cells.length?cells:[el]).map(x=>Number(x.dataset.seatIndex)))].sort((a,b)=>b-a);
         const t=seatListOwner(el.dataset.seatId);if(!t||!rows.length)return;
         const before=t.people.slice();rows.forEach(i=>{if(i>=0&&i<t.people.length)t.people.splice(i,1);});
         seatUndo={id:el.dataset.seatId,before,after:t.people.slice()};
@@ -1510,7 +1510,7 @@ Dear 【行政同工】：
     document.addEventListener('copy',e=>{
       if(!adminAccess||!editing||!canSave||!e.clipboardData||e.target.isContentEditable)return;
       const el=e.target.closest?.('[data-seat-field]');if(!el)return;
-      const cells=seatRangeCells();const chosen=cells.length?cells:[el];const rows=new Map();
+      const cells=seatRange?.card===el.closest('.seat-card')?seatRangeCells():[];const chosen=cells.length?cells:[el];const rows=new Map();
       chosen.forEach(x=>{const c=seatCoord(x);if(!rows.has(c.row))rows.set(c.row,[]);rows.get(c.row).push(x.textContent.trim());});
       e.clipboardData.setData('text/plain',[...rows.values()].map(r=>r.join('\t')).join('\n'));e.preventDefault();
     });
@@ -1526,7 +1526,7 @@ Dear 【行政同工】：
       if(seatSearchIndex>=0){const hit=hits[seatSearchIndex];hit.classList.add('seat-search-current');if(move)hit.scrollIntoView({block:'center',behavior:'smooth'});}
       status.textContent=(seatSearchIndex>=0?(seatSearchIndex+1)+' / ':'')+hits.length+' 筆'+(hasSeatFilter()?'（目前篩選）':'');
     }
-    $('seatReview').addEventListener('input',e=>{if(e.target.id!=='seatSearch')return;seatSearch=e.target.value;seatSearchIndex=-1;updateSeatSearch(false);});
+    $('seatReview').addEventListener('input',e=>{if(e.target.id!=='seatSearch')return;seatSearch=e.target.value;seatSearchIndex=-1;if(seatSearch.trim()&&hasSeatFilter()){Object.keys(seatFilters).forEach(k=>seatFilters[k]='');renderFloor();const input=$('seatSearch');if(input){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);}}else updateSeatSearch(false);});
     $('seatReview').addEventListener('keydown',e=>{if(e.target.id==='seatSearch'&&e.key==='Enter'){e.preventDefault();updateSeatSearch(true);}});
     $('seatReview').addEventListener('click',e=>{
       if(e.target.id==='seatSearchNext')updateSeatSearch(true);
@@ -1542,7 +1542,7 @@ Dear 【行政同工】：
       if(!adminAccess||!editing||!canSave||!e.clipboardData)return;
       const row=e.target.closest&&e.target.closest('[data-seat-row]');if(!row)return;
       const raw=e.clipboardData.getData('text/plain');
-      if(!raw.includes('\t'))return;
+      if(!raw.includes('\t')||e.target.isContentEditable)return;
       e.preventDefault();
       const cells=raw.trim().split('\t').map(x=>x.trim());
       if(![2,3].includes(cells.length)||cells.some(x=>!x||/[｜|\r\n]/.test(x))){toast('目前貼上限單列：小組、姓名（可加性別）');return;}
