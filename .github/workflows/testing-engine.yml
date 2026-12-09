@@ -1,10 +1,10 @@
 name: Testing Engine v1
 on:
   pull_request:
-    paths: ['testing-engine/**', 'attendance.html', 'js/attendance-shell.js', 'sr-serve/**', '.github/workflows/testing-engine.yml']
+    paths: ['testing-engine/**', 'migration/**', 'tests/migration/**', 'attendance.html', 'js/attendance-shell.js', 'sr-serve/**', '.github/workflows/testing-engine.yml']
   push:
     branches: [main]
-    paths: ['testing-engine/**', 'attendance.html', 'js/attendance-shell.js', 'sr-serve/**', '.github/workflows/testing-engine.yml']
+    paths: ['testing-engine/**', 'migration/**', 'tests/migration/**', 'attendance.html', 'js/attendance-shell.js', 'sr-serve/**', '.github/workflows/testing-engine.yml']
   workflow_dispatch:
 permissions:
   contents: read

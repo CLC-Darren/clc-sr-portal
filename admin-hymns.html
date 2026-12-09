@@ -4,8 +4,9 @@
   <meta charset="UTF-8">
   <title>CLC YA | 歌詞管理</title>
   <script>
-    const target = location.hostname === 'clc-dx04.pages.dev'
-      ? '/ya/admin-hymns' : 'https://clc-ya-portal.pages.dev/admin-hymns';
+    const P = window.CLCPath; // LF 網域掛載（/dx/sr/）時同樣留在同網域
+    const target = location.hostname === 'clc-dx04.pages.dev' || (P && P.mount)
+      ? (P ? P.r('/ya/admin-hymns') : '/ya/admin-hymns') : 'https://clc-ya-portal.pages.dev/admin-hymns';
     location.replace(target + location.search + location.hash);
   </script>
 </head>
