@@ -2020,7 +2020,7 @@ Dear 【行政同工】：
         return '<article class="'+(t.main?'paper-main':'paper-table')+(over?' over-capacity':seatRoom(t)>0?' vacant':'')+'"><h3 style="background:'+color(t)+'"><span>'+esc(t.main?'主桌':t.label+'桌')+'</span><span class="paper-count">'+n+'/'+cap+(over?' 超'+over:seatRoom(t)>0?' 空'+seatRoom(t):' 滿')+'</span></h3>'+(!t.main?'<div class="paper-title">'+esc(tableName(t)||'尚未安排')+'</div>':'')+'<div class="paper-names">'+rows+'</div></article>';
       };
       const main=ts.find(t=>t.main),rest=ts.filter(t=>!t.main);
-      const left=Math.min(265,...ts.map(t=>Number(t.x)-24)),right=Math.max(560,...ts.map(t=>Number(t.x)+24)),top=Math.min(160,...ts.map(t=>Number(t.y)-24)),bottom=Math.max(482,...ts.map(t=>Number(t.y)+24));
+      const left=Math.min(0,...ts.map(t=>Number(t.x)-24)),right=Math.max(900,...ts.map(t=>Number(t.x)+24)),top=Math.min(160,...ts.map(t=>Number(t.y)-24)),bottom=Math.max(530,...ts.map(t=>Number(t.y)+24));
       const map='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[left,top,right-left,bottom-top].join(' ')+'" preserveAspectRatio="xMidYMid meet">'+FP_STATIC+ts.map(t=>'<g transform="translate('+Number(t.x)+' '+Number(t.y)+')"><circle r="'+(t.main?20:14)+'" fill="'+color(t)+'" stroke="#888" stroke-width="1.2"/><text font-size="11" y="0">'+esc(t.label)+'</text></g>').join('')+'</svg>';
       const paper=document.createElement('section');paper.className='seat-paper';
       const total=ts.reduce((a,t)=>a+seated(t),0),cap=ts.reduce((a,t)=>a+Number(t.seats||10),0),pending=(DATA.floor.unassigned||[]).length;
@@ -2031,7 +2031,7 @@ Dear 【行政同工】：
       for(let ci=0;ci<6;ci++){const col=document.createElement('div');col.className='paper-column';grid.append(col);for(const t of rest.slice(ci*per,(ci+1)*per))col.insertAdjacentHTML('beforeend',card(t));}
       return paper;
     }
-    // Rasterize the cropped SVG independently before html2canvas clones the paper.
+    // Rasterize the full venue SVG independently before html2canvas clones the paper.
     // Explicit intrinsic dimensions and inline typography prevent viewBox loss on mobile.
     async function prepareSeatPaperMap(paper){
       const svg=paper.querySelector('.paper-map svg');if(!svg)throw Error('找不到桌次圖');
