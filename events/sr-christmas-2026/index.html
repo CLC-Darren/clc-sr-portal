@@ -673,6 +673,7 @@
       start: '2026-12-10T12:00',
       t: {},
       todoDone: {},
+      recordingTodoVersion: null,
       budget: {raffle:6000,misc:3000,donation:null},
       facts: [
         ['日期', '12/10（四）', '午餐・12:00 開席'],
@@ -792,6 +793,7 @@
         ['12/07', '新朋友小禮物、雪人裝', ''],
         ['12/07', '安排接駁車與彭園 1 樓協助同工', ''],
         ['12/09', '前一天提醒小組長', '座位表更新在記事本'],
+        ["12/10","彩虹媽媽戲劇演出｜錄影與剪輯","請影音團隊於上午 10:30 聚會開始前開啟錄影，完整錄製整場聚會（10:30–11:30），會後另外剪出彩虹媽媽戲劇表演的完整段落。"],
         ['12/10', '彩媽演出者便當', '中午要預備便當'],
         ['12/10', '帶摸彩箱、摸彩券、原子筆', ''],
         ['12 月中', '核銷（明細表＋奉獻收入）', '']
@@ -891,6 +893,16 @@ Dear 【行政同工】：
         }
       }
       return [...rows.values()].sort((a,b)=>a[0].localeCompare(b[0]));
+    }
+    // Append the requested task once to existing cloud checklists without changing prior completion states.
+    function addRecordingTodo(data){
+      if(!Array.isArray(data.todo))return false;
+      const row=["12/10","彩虹媽媽戲劇演出｜錄影與剪輯","請影音團隊於上午 10:30 聚會開始前開啟錄影，完整錄製整場聚會（10:30–11:30），會後另外剪出彩虹媽媽戲劇表演的完整段落。"];
+      if(data.recordingTodoVersion==='20261209'||data.todo.some(r=>r[1]===row[1]))return false;
+      const i=data.todo.findIndex(r=>r[0]==='12/10'||r[0]==='12 月中');
+      data.todo.splice(i<0?data.todo.length:i,0,row);
+      data.recordingTodoVersion='20261209';
+      return true;
     }
     const merge = remote => {
       const d = clone(DEFAULTS);
@@ -994,6 +1006,7 @@ Dear 【行政同工】：
         if(row[6]==null)row[6]=plan[1];
         return row;
       });
+      if(remote){d.recordingTodoVersion=remote.recordingTodoVersion||null;addRecordingTodo(d);}
       window.ChristmasVenueLayout.apply(d.floor);
       return d;
     };
@@ -2307,13 +2320,28 @@ Dear 【行政同工】：
       }catch(err){console.warn('場地桌位升級尚未寫入雲端',err);}
       finally{venueLayoutMigrationRunning=false;}
     }
+    let recordingTodoMigrationRunning=false;
+    async function persistRecordingTodo(){
+      if(!adminAccess||recordingTodoMigrationRunning||saveTimer||activeSave||editing)return;
+      recordingTodoMigrationRunning=true;
+      try{
+        await window.db.runTransaction(async tx=>{
+          const ref=DOC(),snap=await tx.get(ref);
+          if(!snap.exists)return;
+          const raw=JSON.parse(snap.data().json||'{}');
+          if(!addRecordingTodo(raw))return;
+          tx.update(ref,{json:JSON.stringify(raw),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+        });
+      }catch(err){console.warn('錄影待辦雲端更新失敗',err);}
+      finally{recordingTodoMigrationRunning=false;}
+    }
     function startSync() {
       if (unsub || !window.db) return;
       unsub = DOC().onSnapshot({ includeMetadataChanges: true }, snap => {
         if (!adminAccess || snap.metadata.hasPendingWrites) return;
         try {
           if (snap.exists) { pendingRemote = JSON.parse(snap.data().json || '{}'); applyRemote(); }
-          if (!snap.metadata.fromCache) { const wasReady=canSave; canSave = true; if(!wasReady) renderSeatReview(); if(snap.exists && JSON.parse(snap.data().json || '{}').prizeVersion !== DEFAULTS.prizeVersion) persistPrizeMigration(); if(snap.exists && JSON.parse(snap.data().json || '{}').floor?.layoutVersion !== window.ChristmasVenueLayout.version) persistVenueLayout(); }
+          if (!snap.metadata.fromCache) { const wasReady=canSave; canSave = true; if(!wasReady) renderSeatReview(); if(snap.exists && JSON.parse(snap.data().json || '{}').prizeVersion !== DEFAULTS.prizeVersion) persistPrizeMigration(); if(snap.exists && JSON.parse(snap.data().json || '{}').floor?.layoutVersion !== window.ChristmasVenueLayout.version) persistVenueLayout(); if(snap.exists && JSON.parse(snap.data().json || '{}').recordingTodoVersion !== '20261209') persistRecordingTodo(); }
         } catch (e) { canSave = false; console.warn('讀取聖誕頁內容失敗', e); toast('雲端資料格式錯誤，已停用儲存'); }
       }, err => {
         console.warn('讀取聖誕頁內容失敗', err);
