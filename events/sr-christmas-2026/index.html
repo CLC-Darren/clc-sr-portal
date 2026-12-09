@@ -2005,11 +2005,15 @@ Dear 【行政同工】：
     @media print{.seat-paper{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
     .seat-paper h1{font-size:19pt;line-height:1.15;margin:0 0 1.5mm;font-weight:800}
     .seat-paper .meta{font-size:10pt;margin:0 0 3mm;border-bottom:1px solid #aaa;padding-bottom:2mm}
-    .seat-paper .paper-top{display:grid;grid-template-columns:1fr 2.2fr;gap:2mm;min-height:104mm;margin-bottom:1mm;align-items:stretch}
-    .seat-paper .paper-map{min-width:0;min-height:104mm;position:relative;border:1px solid #ccc;border-radius:2mm;overflow:hidden;background:#fff}
+    .seat-paper .paper-top{display:grid;grid-template-columns:minmax(0,1fr) 78mm;gap:3mm;align-items:center;margin-bottom:2mm;border-bottom:1px solid #aaa;padding-bottom:1mm}
+    .seat-paper .paper-heading{min-width:0}
+    .seat-paper .paper-heading .meta{border-bottom:0;margin:1mm 0;padding:0}
+    .seat-paper .paper-range{font-size:24pt;font-weight:800;line-height:1.2;margin:2mm 0;color:#222}
+    .seat-paper .paper-page{font-size:10pt;color:#555}
+    .seat-paper .paper-map{min-width:0;height:73mm;position:relative;border:1px solid #ccc;border-radius:2mm;overflow:hidden;background:#fff}
     .seat-paper .paper-map svg{position:absolute;inset:0;width:100%;height:100%;display:block}
     .seat-paper .paper-map text{font-family:Arial,"Microsoft JhengHei",sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central;fill:#333;font-size:11px}
-    .seat-paper .paper-legend{display:flex;flex-wrap:wrap;gap:1mm 4mm;font-size:8pt;margin:1mm 0 2mm}
+    .seat-paper .paper-legend{display:flex;flex-wrap:wrap;gap:1mm 3mm;font-size:9pt;margin:2mm 0 0}
     .seat-paper .paper-legend span{display:flex;align-items:center;gap:1mm}
     .seat-paper .paper-legend i{width:3mm;height:3mm;border:1px solid #aaa;display:inline-block}
     .seat-paper .paper-columns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.4mm;align-items:start}
@@ -2022,6 +2026,8 @@ Dear 【行政同工】：
     .seat-paper .paper-names{padding:0 1mm .3mm}
     .seat-paper .paper-person{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:.6mm;font-size:var(--roster-pt);line-height:1.05;padding:var(--roster-pad) 0;border-bottom:.5px solid #e2e2e2;min-width:0}
     .seat-paper .paper-person:last-child{border-bottom:0}
+    .seat-paper .paper-vacant{min-height:calc(var(--roster-pt)*1.05 + var(--roster-pad)*2 + .5px)}
+    .seat-paper .paper-vacant strong{color:#888;font-weight:400;font-size:.8em}
     .seat-paper .paper-group{color:#555;font-size:.9em;min-width:0;overflow-wrap:anywhere}
     .seat-paper .paper-person strong{font-weight:700;min-width:0;overflow-wrap:anywhere}
     .seat-paper .paper-main .paper-names{padding:0 1mm .3mm}
@@ -2045,31 +2051,47 @@ Dear 【行政同工】：
         const cap=seatCapacity(t),n=seated(t),over=seatOverflow(t);
         const rows=(t.people||[]).filter(p=>String(p).trim()).map((p,i)=>
           (i===cap?'<div class="paper-over-divider">超出容量 '+over+' 位｜以下暫排</div>':'')+
-          '<div class="paper-person'+(i>=cap?' paper-over-person':'')+'"><span class="paper-group">'+esc(seatGroup(p)||'未分類')+'</span><strong class="paper-'+seatGender(p)+'">'+esc(seatName(p))+'</strong></div>').join('');
+          '<div class="paper-person'+(i>=cap?' paper-over-person':'')+'"><span class="paper-group">'+esc(seatGroup(p)||'未分類')+'</span><strong class="paper-'+seatGender(p)+'">'+esc(seatName(p))+'</strong></div>').join('')+'<div class="paper-person paper-vacant"><span>&nbsp;</span><strong>空位</strong></div>'.repeat(Math.max(0,cap-n));
         return '<article class="'+(t.main?'paper-main':'paper-table')+(over?' over-capacity':seatRoom(t)>0?' vacant':'')+'"><h3 style="background:'+color(t)+'"><span>'+esc(t.main?'主桌':t.label+'桌')+'</span><span class="paper-count">'+n+'/'+cap+(over?' 超'+over:seatRoom(t)>0?' 空'+seatRoom(t):' 滿')+'</span></h3>'+(!t.main?'<div class="paper-title">'+esc(tableName(t)||'尚未安排')+'</div>':'')+'<div class="paper-names">'+rows+'</div></article>';
       };
-      const main=ts.find(t=>t.main),rest=ts.filter(t=>!t.main);
-      const left=Math.min(0,...ts.map(t=>Number(t.x)-24)),right=Math.max(900,...ts.map(t=>Number(t.x)+24)),top=Math.min(160,...ts.map(t=>Number(t.y)-24)),bottom=Math.max(530,...ts.map(t=>Number(t.y)+24));
+      const ordered=[...ts].sort((a,b)=>Number(!!b.main)-Number(!!a.main)||String(a.label).localeCompare(String(b.label),'zh-Hant',{numeric:true}));
+      const left=Math.min(265,...ts.map(t=>Number(t.x)-24)),right=Math.max(560,...ts.map(t=>Number(t.x)+24)),top=Math.min(160,...ts.map(t=>Number(t.y)-24)),bottom=Math.max(482,...ts.map(t=>Number(t.y)+24));
       const map='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[left,top,right-left,bottom-top].join(' ')+'" preserveAspectRatio="xMidYMid meet">'+FP_STATIC+ts.map(t=>'<g transform="translate('+Number(t.x)+' '+Number(t.y)+')"><circle r="'+(t.main?20:14)+'" fill="'+color(t)+'" stroke="#888" stroke-width="1.2"/><text font-size="11" y="0">'+esc(t.label)+'</text></g>').join('')+'</svg>';
-      const paper=document.createElement('section');paper.className='seat-paper';
       const total=ts.reduce((a,t)=>a+seated(t),0),cap=ts.reduce((a,t)=>a+Number(t.seats||10),0),pending=(DATA.floor.unassigned||[]).length;
-      paper.innerHTML='<h1>2026 加樂聖誕感恩餐會｜桌次分配</h1><div class="meta">12/10（四）・彭園會館 4 樓　｜　'+ts.length+' 桌・已排 '+total+'/'+cap+' 位'+(pending?'・未排 '+pending+' 位':'')+'</div><div class="paper-top"><div>'+(main?card(main):'')+'</div><div class="paper-map">'+map+'</div></div><div class="paper-legend">'+keys.map(k=>'<span><i style="background:'+palette[k]+'"></i>'+esc(k)+'</span>').join('')+'</div><div class="paper-columns"></div>';
-      const second=document.createElement('section');second.className='seat-paper';
-      second.innerHTML='<h1>2026 加樂聖誕感恩餐會｜桌次分配（續）</h1><div class="meta">12/10（四）・彭園會館 4 樓　｜　第 2 / 2 頁</div><div class="paper-columns"></div>';
-      paper.querySelector('.meta').append('　｜　第 1 / 2 頁');
-      return {pages:[paper,second],cards:rest.map(card)};
+      const legend='<div class="paper-legend">'+keys.map(k=>'<span><i style="background:'+palette[k]+'"></i>'+esc(k)+'</span>').join('')+'</div>';
+      const pages=[1,2].map(page=>{
+        const paper=document.createElement('section');paper.className='seat-paper';
+        paper.innerHTML='<div class="paper-top"><div class="paper-heading"><h1>2026 加樂聖誕感恩餐會｜桌次分配</h1><div class="paper-range">桌次範圍</div><div class="meta">12/10（四）・彭園會館 4 樓</div><div class="meta">'+ts.length+' 桌・已排 '+total+'/'+cap+' 位'+(pending?'・未排 '+pending+' 位':'')+'</div><div class="paper-page">第 '+page+' / 2 頁</div>'+legend+'</div><div class="paper-map">'+map+'</div></div><div class="paper-columns"></div>';
+        return paper;
+      });
+      return {pages,cards:ordered.map(card),ordered};
     }
-    // Keep tables intact and ordered. Fill each column to its measured page capacity.
+    function seatRangeLabel(tables){
+      const main=tables.some(t=>t.main),regular=tables.filter(t=>!t.main);
+      const label=t=>String(t.label).replace(/桌$/,'');
+      const range=regular.length===0?'':regular.length===1?'第 '+label(regular[0])+' 桌':'第 '+label(regular[0])+' 桌至第 '+label(regular[regular.length-1])+' 桌';
+      return [main?'主桌':'',range].filter(Boolean).join('、')||'無桌次';
+    }
+    // Partition consecutive table cards into columns without splitting any table.
+    // Prefer balanced page breaks and balanced column heights.
     function seatColumnPlan(heights,limits){
-      const columns=limits.map(()=>[]);let c=0,used=0;
-      for(let i=0;i<heights.length;i++){
-        while(c<limits.length&&used+heights[i]>limits[c]+.5){c++;used=0;}
-        if(c===limits.length)return null;
-        columns[c].push(i);used+=heights[i];
+      const n=heights.length,m=limits.length,prefix=[0];
+      for(const h of heights)prefix.push(prefix[prefix.length-1]+h);
+      const dp=Array.from({length:m+1},()=>Array(n+1).fill(Infinity)),prev=Array.from({length:m+1},()=>Array(n+1).fill(-1));
+      dp[0][0]=0;
+      const target=prefix[n]/m;
+      for(let c=1;c<=m;c++)for(let j=0;j<=n;j++)for(let i=0;i<=j;i++){
+        const h=prefix[j]-prefix[i];
+        if(h>limits[c-1]+.5||!Number.isFinite(dp[c-1][i]))continue;
+        const cost=dp[c-1][i]+Math.pow(h-target,2);
+        if(cost<dp[c][j]){dp[c][j]=cost;prev[c][j]=i;}
       }
+      if(!Number.isFinite(dp[m][n]))return null;
+      const columns=Array(m);let j=n;
+      for(let c=m;c>0;c--){const i=prev[c][j];columns[c-1]=Array.from({length:j-i},(_,k)=>i+k);j=i;}
       return columns;
     }
-    // Rasterize the full venue SVG independently before html2canvas clones the paper.
+    // Rasterize the cropped central seating SVG independently on each page.
     // Explicit intrinsic dimensions and inline typography prevent viewBox loss on mobile.
     async function prepareSeatPaperMap(paper){
       const svg=paper.querySelector('.paper-map svg');if(!svg)throw Error('找不到桌次圖');
@@ -2110,14 +2132,14 @@ Dear 【行政同工】：
     async function withSeatPaper(action){
       const style=document.createElement('style');style.textContent=seatPaperCss;
       const host=document.createElement('div');host.style.cssText='position:fixed;left:0;top:0;z-index:-1;pointer-events:none;width:297mm;';
-      const {pages,cards}=buildSeatPaper();host.append(...pages);document.head.append(style);document.body.append(host);
+      const {pages,cards,ordered}=buildSeatPaper();host.append(...pages);document.head.append(style);document.body.append(host);
       try{
         await document.fonts?.ready;
         const grids=pages.map(p=>p.querySelector('.paper-columns'));
         const available=(p,g)=>p.getBoundingClientRect().bottom-8*96/25.4-g.getBoundingClientRect().top-2;
         let fitted=false;
         // First try the full 2x font, then tighten spacing before reducing type.
-        const attempts=[[17,.18,1],[17,0,.55],[16.5,0,.55],[16,0,.55],[15.5,0,.55],[15,0,.55],[14.5,0,.55],[14,0,.55]];
+        const attempts=[[17,.7,1.7],[17,.5,1.4],[17,.3,1.1],[17,.12,.8],[17,0,.55],[16.5,.3,1],[16.5,0,.55],[16,0,.55],[15.5,0,.55],[15,0,.55],[14.5,0,.55],[14,0,.55]];
         for(const [pt,pad,gap] of attempts){
           for(const p of pages){p.style.setProperty('--roster-pt',pt+'pt');p.style.setProperty('--roster-pad',pad+'mm');p.style.setProperty('--card-gap',gap+'mm');}
           for(const g of grids){g.replaceChildren();for(let i=0;i<4;i++){const col=document.createElement('div');col.className='paper-column';g.append(col);}}
@@ -2129,10 +2151,14 @@ Dear 【行政同工】：
           if(!plan)continue;
           const cols=grids.flatMap(g=>[...g.children]);
           for(let c=0;c<cols.length;c++)cols[c].innerHTML=plan[c].map(i=>cards[i]).join('');
+          for(let i=0;i<pages.length;i++){
+            const indices=plan.slice(i*4,(i+1)*4).flat();
+            pages[i].querySelector('.paper-range').textContent=seatRangeLabel(indices.map(k=>ordered[k]));
+          }
           if(pages.every((p,i)=>grids[i].getBoundingClientRect().height<=available(p,grids[i])+1)){fitted=true;break;}
         }
         if(!fitted)throw Error('名單超出兩張 A3 大字版，請檢查超額或過長的名單');
-        await prepareSeatPaperMap(pages[0]);
+        for(const paper of pages)await prepareSeatPaperMap(paper);
         await action(pages);
       }finally{host.remove();style.remove();}
     }
