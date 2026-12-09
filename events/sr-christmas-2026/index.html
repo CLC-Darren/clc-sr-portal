@@ -516,7 +516,7 @@
             </div>
             <div class="card fp-panel" id="tablePanel"></div>
           </div>
-          <div class="card" id="seatReviewShell" hidden><div id="seatReviewHeader" class="seat-review-header"><div id="seatReviewTabs" class="seat-review-tools" role="tablist"></div><div id="seatPrintActions" class="seat-print-actions" hidden><button class="seat-output-icon" id="seatPrint" type="button" title="列印 A3" aria-label="列印 A3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM17 12h1"/></svg></button><button class="seat-output-icon" id="seatPdf" type="button" title="下載 PDF" aria-label="下載 PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 11v7m-3-3 3 3 3-3"/></svg></button></div></div><div id="seatReview" hidden></div></div>
+          <div class="card" id="seatReviewShell" hidden><div id="seatReviewHeader" class="seat-review-header"><div id="seatReviewTabs" class="seat-review-tools" role="tablist"></div><div id="seatPrintActions" class="seat-print-actions" hidden><button class="seat-output-icon" id="seatPrint" type="button" title="列印 A3（2 頁）" aria-label="列印 A3（2 頁）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM17 12h1"/></svg></button><button class="seat-output-icon" id="seatPdf" type="button" title="下載 PDF" aria-label="下載 PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 11v7m-3-3 3 3 3-3"/></svg></button></div></div><div id="seatReview" hidden></div></div>
           <div id="seatPopup" class="seat-popup" hidden><section id="seatPopupPanel" class="seat-popup-panel seat-card" role="dialog" aria-modal="true" aria-label="桌次名單"></section></div>
           <!-- 最下方三個區塊 -->
           <div class="grid3">
@@ -2000,31 +2000,33 @@ Dear 【行政同工】：
     const seatPaperCss=`
     @page{size:A3 portrait;margin:0}
     .seat-paper,.seat-paper *{box-sizing:border-box}
-    .seat-paper{font-family:Arial,"Microsoft JhengHei","Noto Sans CJK TC",sans-serif;width:297mm;height:420mm;padding:8mm;background:#fff;color:#222;overflow:hidden;text-align:left;font-size:10pt;line-height:1.2}
+    .seat-paper{font-family:Arial,"Microsoft JhengHei","Noto Sans CJK TC",sans-serif;width:297mm;height:420mm;padding:8mm;background:#fff;color:#222;overflow:hidden;text-align:left;font-size:10pt;line-height:1.2;break-after:page;page-break-after:always;--roster-pt:17pt;--roster-pad:.18mm;--card-gap:1mm}
+    .seat-paper:last-child{break-after:auto;page-break-after:auto}
+    @media print{.seat-paper{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
     .seat-paper h1{font-size:19pt;line-height:1.15;margin:0 0 1.5mm;font-weight:800}
     .seat-paper .meta{font-size:10pt;margin:0 0 3mm;border-bottom:1px solid #aaa;padding-bottom:2mm}
-    .seat-paper .paper-top{display:grid;grid-template-columns:1fr 2.2fr;gap:3mm;height:104mm;margin-bottom:2mm}
-    .seat-paper .paper-map{min-width:0;height:100%;border:1px solid #ccc;border-radius:2mm;overflow:hidden;background:#fff}
-    .seat-paper .paper-map svg{width:100%;height:100%;display:block}
+    .seat-paper .paper-top{display:grid;grid-template-columns:1fr 2.2fr;gap:2mm;min-height:104mm;margin-bottom:1mm;align-items:stretch}
+    .seat-paper .paper-map{min-width:0;min-height:104mm;position:relative;border:1px solid #ccc;border-radius:2mm;overflow:hidden;background:#fff}
+    .seat-paper .paper-map svg{position:absolute;inset:0;width:100%;height:100%;display:block}
     .seat-paper .paper-map text{font-family:Arial,"Microsoft JhengHei",sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central;fill:#333;font-size:11px}
     .seat-paper .paper-legend{display:flex;flex-wrap:wrap;gap:1mm 4mm;font-size:8pt;margin:1mm 0 2mm}
     .seat-paper .paper-legend span{display:flex;align-items:center;gap:1mm}
     .seat-paper .paper-legend i{width:3mm;height:3mm;border:1px solid #aaa;display:inline-block}
-    .seat-paper .paper-columns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1.8mm;align-items:start}
+    .seat-paper .paper-columns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.4mm;align-items:start}
     .seat-paper .paper-column{min-width:0}
-    .seat-paper article{border:.7px solid #c8c8c8;border-radius:2mm;overflow:hidden;margin:0 0 1.5mm;background:#fff;break-inside:avoid}
+    .seat-paper article{border:.7px solid #c8c8c8;border-radius:2mm;overflow:hidden;margin:0 0 var(--card-gap);background:#fff;break-inside:avoid}
     .seat-paper article.vacant{border-color:#b99a50}.seat-paper article.over-capacity{border-color:#b71f2d}
     .seat-paper h3{font-size:10pt;margin:0;padding:1mm 1.5mm;display:flex;align-items:center;justify-content:space-between;gap:1mm;font-weight:800;line-height:1.15}
-    .seat-paper .paper-count{font-size:7.5pt;font-weight:700;white-space:nowrap}
-    .seat-paper .paper-title{font-size:8pt;font-weight:700;padding:.7mm 1.5mm;border-bottom:.5px solid #ddd;overflow-wrap:anywhere}
-    .seat-paper .paper-names{padding:0 1.5mm .6mm}
-    .seat-paper .paper-person{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:1mm;font-size:var(--roster-pt,8.5pt);line-height:1.16;padding:var(--roster-pad,.36mm) 0;border-bottom:.5px solid #e2e2e2;min-width:0}
+    .seat-paper .paper-count{font-size:calc(var(--roster-pt)*.88);font-weight:700;white-space:nowrap}
+    .seat-paper .paper-title{font-size:calc(var(--roster-pt)*.94);font-weight:700;padding:.35mm 1mm;border-bottom:.5px solid #ddd;overflow-wrap:anywhere;line-height:1.12}
+    .seat-paper .paper-names{padding:0 1mm .3mm}
+    .seat-paper .paper-person{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:.6mm;font-size:var(--roster-pt);line-height:1.05;padding:var(--roster-pad) 0;border-bottom:.5px solid #e2e2e2;min-width:0}
     .seat-paper .paper-person:last-child{border-bottom:0}
     .seat-paper .paper-group{color:#555;font-size:.9em;min-width:0;overflow-wrap:anywhere}
     .seat-paper .paper-person strong{font-weight:700;min-width:0;overflow-wrap:anywhere}
-    .seat-paper .paper-main .paper-names{padding:0 2mm 1mm}
+    .seat-paper .paper-main .paper-names{padding:0 1mm .3mm}
     .seat-paper .paper-main h3{font-size:12pt;padding:1.5mm 2mm}
-    .seat-paper .paper-over-divider{color:#b71f2d;border-top:1px dashed #b71f2d;font-size:7pt;font-weight:700;padding:.5mm 0}
+    .seat-paper .paper-over-divider{color:#b71f2d;border-top:1px dashed #b71f2d;font-size:calc(var(--roster-pt)*.82);font-weight:700;padding:.2mm 0}
     .seat-paper .paper-over-person{background:#fff3f3}
     .seat-paper .paper-brother{color:#315F9A}.seat-paper .paper-sister{color:#A33D70}
     `;
@@ -2052,11 +2054,20 @@ Dear 【行政同工】：
       const paper=document.createElement('section');paper.className='seat-paper';
       const total=ts.reduce((a,t)=>a+seated(t),0),cap=ts.reduce((a,t)=>a+Number(t.seats||10),0),pending=(DATA.floor.unassigned||[]).length;
       paper.innerHTML='<h1>2026 加樂聖誕感恩餐會｜桌次分配</h1><div class="meta">12/10（四）・彭園會館 4 樓　｜　'+ts.length+' 桌・已排 '+total+'/'+cap+' 位'+(pending?'・未排 '+pending+' 位':'')+'</div><div class="paper-top"><div>'+(main?card(main):'')+'</div><div class="paper-map">'+map+'</div></div><div class="paper-legend">'+keys.map(k=>'<span><i style="background:'+palette[k]+'"></i>'+esc(k)+'</span>').join('')+'</div><div class="paper-columns"></div>';
-      const grid=paper.querySelector('.paper-columns');
-      // Preserve the website table order; six compact columns, without duplicated region headings.
-      const per=Math.max(1,Math.ceil(rest.length/6));
-      for(let ci=0;ci<6;ci++){const col=document.createElement('div');col.className='paper-column';grid.append(col);for(const t of rest.slice(ci*per,(ci+1)*per))col.insertAdjacentHTML('beforeend',card(t));}
-      return paper;
+      const second=document.createElement('section');second.className='seat-paper';
+      second.innerHTML='<h1>2026 加樂聖誕感恩餐會｜桌次分配（續）</h1><div class="meta">12/10（四）・彭園會館 4 樓　｜　第 2 / 2 頁</div><div class="paper-columns"></div>';
+      paper.querySelector('.meta').append('　｜　第 1 / 2 頁');
+      return {pages:[paper,second],cards:rest.map(card)};
+    }
+    // Keep tables intact and ordered. Fill each column to its measured page capacity.
+    function seatColumnPlan(heights,limits){
+      const columns=limits.map(()=>[]);let c=0,used=0;
+      for(let i=0;i<heights.length;i++){
+        while(c<limits.length&&used+heights[i]>limits[c]+.5){c++;used=0;}
+        if(c===limits.length)return null;
+        columns[c].push(i);used+=heights[i];
+      }
+      return columns;
     }
     // Rasterize the full venue SVG independently before html2canvas clones the paper.
     // Explicit intrinsic dimensions and inline typography prevent viewBox loss on mobile.
@@ -2099,26 +2110,54 @@ Dear 【行政同工】：
     async function withSeatPaper(action){
       const style=document.createElement('style');style.textContent=seatPaperCss;
       const host=document.createElement('div');host.style.cssText='position:fixed;left:0;top:0;z-index:-1;pointer-events:none;width:297mm;';
-      const paper=buildSeatPaper();host.append(paper);document.head.append(style);document.body.append(host);
-      try{await document.fonts?.ready;const grid=paper.querySelector('.paper-columns'),top=paper.querySelector('.paper-top');
-        const fits=()=>grid.getBoundingClientRect().bottom<=paper.getBoundingClientRect().bottom-8*96/25.4&&top.firstElementChild.scrollHeight<=top.clientHeight+1;
-        let pt=8.5;while(!fits()&&pt>7){pt-=.25;paper.style.setProperty('--roster-pt',pt+'pt');paper.style.setProperty('--roster-pad',Math.max(.12,.36-(8.5-pt)*.16)+'mm');paper.querySelectorAll('.paper-table').forEach(x=>x.style.marginBottom='.8mm');}
-        if(!fits())throw Error('名單超出一張 A3，請檢查名單長度');
-        await prepareSeatPaperMap(paper);
-        await action(paper);
+      const {pages,cards}=buildSeatPaper();host.append(...pages);document.head.append(style);document.body.append(host);
+      try{
+        await document.fonts?.ready;
+        const grids=pages.map(p=>p.querySelector('.paper-columns'));
+        const available=(p,g)=>p.getBoundingClientRect().bottom-8*96/25.4-g.getBoundingClientRect().top-2;
+        let fitted=false;
+        // First try the full 2x font, then tighten spacing before reducing type.
+        const attempts=[[17,.18,1],[17,0,.55],[16.5,0,.55],[16,0,.55],[15.5,0,.55],[15,0,.55],[14.5,0,.55],[14,0,.55]];
+        for(const [pt,pad,gap] of attempts){
+          for(const p of pages){p.style.setProperty('--roster-pt',pt+'pt');p.style.setProperty('--roster-pad',pad+'mm');p.style.setProperty('--card-gap',gap+'mm');}
+          for(const g of grids){g.replaceChildren();for(let i=0;i<4;i++){const col=document.createElement('div');col.className='paper-column';g.append(col);}}
+          const measure=grids[0].firstElementChild;measure.innerHTML=cards.join('');
+          const heights=[...measure.children].map(el=>el.getBoundingClientRect().height+parseFloat(getComputedStyle(el).marginBottom));
+          measure.replaceChildren();
+          const limits=pages.flatMap((p,i)=>Array(4).fill(available(p,grids[i])));
+          const plan=seatColumnPlan(heights,limits);
+          if(!plan)continue;
+          const cols=grids.flatMap(g=>[...g.children]);
+          for(let c=0;c<cols.length;c++)cols[c].innerHTML=plan[c].map(i=>cards[i]).join('');
+          if(pages.every((p,i)=>grids[i].getBoundingClientRect().height<=available(p,grids[i])+1)){fitted=true;break;}
+        }
+        if(!fitted)throw Error('名單超出兩張 A3 大字版，請檢查超額或過長的名單');
+        await prepareSeatPaperMap(pages[0]);
+        await action(pages);
       }finally{host.remove();style.remove();}
     }
-    $('seatPrint').addEventListener('click',async()=>{try{await withSeatPaper(async paper=>{
+    $('seatPrint').addEventListener('click',async()=>{const b=$('seatPrint');b.disabled=true;try{await withSeatPaper(async pages=>{
       const frame=document.createElement('iframe');frame.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.append(frame);
-      const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>加樂聖誕餐會桌次名單</title><style>html,body{margin:0;padding:0;background:#fff}'+seatPaperCss+'</style></head><body>'+paper.outerHTML+'</body></html>');doc.close();await doc.fonts?.ready;await Promise.all([...doc.images].map(img=>img.decode()));frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});frame.contentWindow.focus();frame.contentWindow.print();
-    });}catch(e){toast(e.message);}});
+      try{
+        const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>加樂聖誕餐會桌次名單（雙頁大字版）</title><style>html,body{margin:0;padding:0;background:#fff}'+seatPaperCss+'</style></head><body>'+pages.map(p=>p.outerHTML).join('')+'</body></html>');doc.close();await doc.fonts?.ready;await Promise.all([...doc.images].map(img=>img.decode()));frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});frame.contentWindow.focus();frame.contentWindow.print();
+      }catch(e){frame.remove();throw e;}
+    });}catch(e){toast(e.message);}finally{b.disabled=false;}});
     let seatPdfLoader=null;
     function loadSeatPdf(){if(typeof html2pdf==='function')return Promise.resolve();if(!seatPdfLoader)seatPdfLoader=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';script.onload=resolve;script.onerror=()=>{seatPdfLoader=null;script.remove();reject(Error('PDF 套件載入失敗'));};document.head.append(script);});return seatPdfLoader;}
-    $('seatPdf').addEventListener('click',async()=>{const b=$('seatPdf');b.disabled=true;b.setAttribute('aria-busy','true');b.title='產生 PDF…';try{await loadSeatPdf();await withSeatPaper(async paper=>{
-      const canvas=await html2pdf().set({margin:0,html2canvas:{scale:2,useCORS:true,backgroundColor:'#fff',scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a3',orientation:'portrait'},pagebreak:{mode:[]}}).from(paper).toCanvas().get('canvas');
-      const pdf=await html2pdf().set({margin:0,jsPDF:{unit:'mm',format:'a3',orientation:'portrait'}}).from(canvas).toPdf().get('pdf');
-      pdf.addPage('a3','portrait');for(let i=pdf.getNumberOfPages()-1;i>=1;i--)pdf.deletePage(i);
-      pdf.addImage(canvas.toDataURL('image/jpeg',.98),'JPEG',0,0,297,420);pdf.save('2026加樂聖誕餐會_桌次圖與名單_A3.pdf');
+    $('seatPdf').addEventListener('click',async()=>{const b=$('seatPdf');b.disabled=true;b.setAttribute('aria-busy','true');b.title='產生雙頁 PDF…';try{await loadSeatPdf();await withSeatPaper(async pages=>{
+      const options={margin:0,html2canvas:{scale:2.5,useCORS:true,backgroundColor:'#fff',scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a3',orientation:'portrait'},pagebreak:{mode:[]}};
+      let pdf=null;
+      for(const paper of pages){
+        const canvas=await html2pdf().set(options).from(paper).toCanvas().get('canvas');
+        if(!pdf){
+          pdf=await html2pdf().set(options).from(canvas).toPdf().get('pdf');
+          pdf.addPage('a3','portrait');for(let i=pdf.getNumberOfPages()-1;i>=1;i--)pdf.deletePage(i);
+        }else pdf.addPage('a3','portrait');
+        pdf.addImage(canvas.toDataURL('image/jpeg',.98),'JPEG',0,0,297,420);
+        canvas.width=0;canvas.height=0;
+      }
+      if(pdf.getNumberOfPages()!==2)throw Error('PDF 頁數不正確');
+      pdf.save('2026加樂聖誕餐會_桌次圖與名單_A3雙頁大字版.pdf');
     });}catch(e){toast('PDF 匯出失敗：'+e.message);}finally{b.disabled=false;b.removeAttribute('aria-busy');b.title='下載 PDF';}});
 
     // Complete program export (independent of the active on-screen phase filter).
