@@ -447,7 +447,7 @@
         <div class="stack">
           <div>
             <div class="kicker" style="color:var(--gold)">PROGRAM</div>
-            <h1 class="h1" id="t-program" data-k="t.pgTitle">當天流程</h1>
+            <div class="venue-heading"><h1 class="h1" id="t-program" data-k="t.pgTitle">當天流程</h1><div id="programPrintActions" class="seat-print-actions"><button class="seat-output-icon" id="programPrint" type="button" title="列印 A4" aria-label="列印 A4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM17 12h1"/></svg></button><button class="seat-output-icon" id="programPdf" type="button" title="下載 PDF" aria-label="下載 PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 11v7m-3-3 3 3 3-3"/></svg></button></div></div>
             <p class="sub" data-k="t.pgSub">抽獎內容依「籌備 → 獎項」即時顯示；抽獎時段依流程安排。</p>
           </div>
           <div class="seg" role="group" aria-label="流程篩選" id="progSeg"></div>
@@ -1258,7 +1258,7 @@ Dear 【行政同工】：
       const ordered=[...counts.keys()].sort((a,b)=>counts.get(b)-counts.get(a));
       const groups=ordered.filter(g=>g.endsWith('小組')).map(g=>g.slice(0,-2));
       const services=ordered.filter(g=>!g.endsWith('小組')).map(g=>g.replace(/同工$/,'')||'其他');
-      return [groups.length?groups.join('，')+'小組':'',services.length?services.join('，')+'同工':''].filter(Boolean).join('｜');
+      return [groups.length?groups.join('、')+'小組':'',services.length?services.join('、')+'同工':''].filter(Boolean).join('｜');
     }
     let seatView='overview', seatSearch='', seatSearchIndex=-1, seatUndo=null;
     let popupTable=null;
@@ -1983,20 +1983,22 @@ Dear 【行政同工】：
     .seat-paper .paper-legend{display:flex;flex-wrap:wrap;gap:1mm 4mm;font-size:8pt;margin:1mm 0 2mm}
     .seat-paper .paper-legend span{display:flex;align-items:center;gap:1mm}
     .seat-paper .paper-legend i{width:3mm;height:3mm;border:1px solid #aaa;display:inline-block}
-    .seat-paper .paper-columns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1.5mm;align-items:start}
+    .seat-paper .paper-columns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1.8mm;align-items:start}
     .seat-paper .paper-column{min-width:0}
-    .seat-paper h2{font-size:9pt;margin:0 0 1mm;padding:1mm;border-radius:1mm;font-weight:800}
-    .seat-paper article{border:.6px solid #b9b9b9;border-radius:1.3mm;overflow:hidden;margin:0 0 1.3mm;background:white;break-inside:avoid}
-    .seat-paper h3{font-size:10pt;margin:0;padding:.8mm 1mm;display:flex;align-items:center;justify-content:space-between;gap:1mm;font-weight:800;line-height:1.15}
-    .seat-paper .paper-count{font-size:7.5pt;font-weight:normal;white-space:nowrap}
-    .seat-paper .paper-title{font-size:7.8pt;font-weight:700;padding:.8mm 1mm;border-bottom:.5px solid #ddd;overflow-wrap:anywhere}
-    .seat-paper .paper-names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45mm 1mm;padding:1mm}
-    .seat-paper .paper-person{font-size:8.5pt;line-height:1.22;overflow-wrap:anywhere;min-width:0}
-    .seat-paper .paper-person small{display:block;font-size:6.5pt;color:#555;line-height:1.15}
-    .seat-paper .paper-main .paper-names{gap:1.1mm 2mm;padding:2mm}
-    .seat-paper .paper-main .paper-person{font-size:10pt}
-    .seat-paper .paper-main h3{font-size:13pt;padding:2mm}
-    .seat-paper .paper-main .paper-person small{font-size:8pt}
+    .seat-paper article{border:.7px solid #c8c8c8;border-radius:2mm;overflow:hidden;margin:0 0 1.5mm;background:#fff;break-inside:avoid}
+    .seat-paper article.vacant{border-color:#b99a50}.seat-paper article.over-capacity{border-color:#b71f2d}
+    .seat-paper h3{font-size:10pt;margin:0;padding:1mm 1.5mm;display:flex;align-items:center;justify-content:space-between;gap:1mm;font-weight:800;line-height:1.15}
+    .seat-paper .paper-count{font-size:7.5pt;font-weight:700;white-space:nowrap}
+    .seat-paper .paper-title{font-size:8pt;font-weight:700;padding:.7mm 1.5mm;border-bottom:.5px solid #ddd;overflow-wrap:anywhere}
+    .seat-paper .paper-names{padding:0 1.5mm .6mm}
+    .seat-paper .paper-person{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:1mm;font-size:var(--roster-pt,8.5pt);line-height:1.16;padding:var(--roster-pad,.36mm) 0;border-bottom:.5px solid #e2e2e2;min-width:0}
+    .seat-paper .paper-person:last-child{border-bottom:0}
+    .seat-paper .paper-group{color:#555;font-size:.9em;min-width:0;overflow-wrap:anywhere}
+    .seat-paper .paper-person strong{font-weight:700;min-width:0;overflow-wrap:anywhere}
+    .seat-paper .paper-main .paper-names{padding:0 2mm 1mm}
+    .seat-paper .paper-main h3{font-size:12pt;padding:1.5mm 2mm}
+    .seat-paper .paper-over-divider{color:#b71f2d;border-top:1px dashed #b71f2d;font-size:7pt;font-weight:700;padding:.5mm 0}
+    .seat-paper .paper-over-person{background:#fff3f3}
     .seat-paper .paper-brother{color:#315F9A}.seat-paper .paper-sister{color:#A33D70}
     `;
     function buildSeatPaper(){
@@ -2009,11 +2011,13 @@ Dear 【行政同工】：
       const regionOf=g=>regions.find(k=>seatRegions[k].includes(g));
       const category=t=>{if(t.main)return '主桌';const counts=new Map();for(const p of t.people||[]){const k=regionOf(seatGroup(p))||other;counts.set(k,(counts.get(k)||0)+1);}return [...counts].sort((a,b)=>b[1]-a[1])[0]?.[0]||other;};
       const color=t=>t.main?'#EFE0BD':palette[category(t)]||'#eee';
+      // The export follows seatCardBody/seatPersonRow: same row order, group on the left, name on the right.
       const card=t=>{
-        const groups=new Map();for(const p of t.people||[]){const g=seatGroup(p);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(p);}
-        const sorted=[...groups].sort((a,b)=>b[1].length-a[1].length).flatMap(x=>x[1]);
-        const mixed=groups.size>1||t.main;
-        return '<article class="'+(t.main?'paper-main':'paper-table')+'"><h3 style="background:'+color(t)+'"><span>'+esc(t.main?'主桌':t.label+'桌')+'</span><span class="paper-count">'+seated(t)+'/'+esc(t.seats)+'</span></h3>'+(!t.main?'<div class="paper-title">'+esc(tableName(t)||'尚未安排')+'</div>':'')+'<div class="paper-names">'+sorted.map(p=>'<div class="paper-person paper-'+seatGender(p)+'">'+esc(seatName(p))+(mixed?'<small>'+esc(seatGroup(p))+'</small>':'')+'</div>').join('')+'</div></article>';
+        const cap=seatCapacity(t),n=seated(t),over=seatOverflow(t);
+        const rows=(t.people||[]).filter(p=>String(p).trim()).map((p,i)=>
+          (i===cap?'<div class="paper-over-divider">超出容量 '+over+' 位｜以下暫排</div>':'')+
+          '<div class="paper-person'+(i>=cap?' paper-over-person':'')+'"><span class="paper-group">'+esc(seatGroup(p)||'未分類')+'</span><strong class="paper-'+seatGender(p)+'">'+esc(seatName(p))+'</strong></div>').join('');
+        return '<article class="'+(t.main?'paper-main':'paper-table')+(over?' over-capacity':seatRoom(t)>0?' vacant':'')+'"><h3 style="background:'+color(t)+'"><span>'+esc(t.main?'主桌':t.label+'桌')+'</span><span class="paper-count">'+n+'/'+cap+(over?' 超'+over:seatRoom(t)>0?' 空'+seatRoom(t):' 滿')+'</span></h3>'+(!t.main?'<div class="paper-title">'+esc(tableName(t)||'尚未安排')+'</div>':'')+'<div class="paper-names">'+rows+'</div></article>';
       };
       const main=ts.find(t=>t.main),rest=ts.filter(t=>!t.main);
       const left=Math.min(265,...ts.map(t=>Number(t.x)-24)),right=Math.max(560,...ts.map(t=>Number(t.x)+24)),top=Math.min(160,...ts.map(t=>Number(t.y)-24)),bottom=Math.max(482,...ts.map(t=>Number(t.y)+24));
@@ -2022,9 +2026,9 @@ Dear 【行政同工】：
       const total=ts.reduce((a,t)=>a+seated(t),0),cap=ts.reduce((a,t)=>a+Number(t.seats||10),0),pending=(DATA.floor.unassigned||[]).length;
       paper.innerHTML='<h1>2026 加樂聖誕感恩餐會｜桌次分配</h1><div class="meta">12/10（四）・彭園會館 4 樓　｜　'+ts.length+' 桌・已排 '+total+'/'+cap+' 位'+(pending?'・未排 '+pending+' 位':'')+'</div><div class="paper-top"><div>'+(main?card(main):'')+'</div><div class="paper-map">'+map+'</div></div><div class="paper-legend">'+keys.map(k=>'<span><i style="background:'+palette[k]+'"></i>'+esc(k)+'</span>').join('')+'</div><div class="paper-columns"></div>';
       const grid=paper.querySelector('.paper-columns');
-      const ordered=keys.flatMap(k=>rest.filter(t=>category(t)===k).sort((a,b)=>tableName(a).localeCompare(tableName(b),'zh-Hant')||Number(a.label)-Number(b.label)).map(t=>({k,t})));
-      const per=Math.ceil(ordered.length/6);
-      for(let ci=0;ci<6;ci++){const col=document.createElement('div');col.className='paper-column';grid.append(col);let last='';for(const {k,t} of ordered.slice(ci*per,(ci+1)*per)){if(k!==last){const h=document.createElement('h2');h.textContent=k;h.style.background=palette[k];col.append(h);last=k;}col.insertAdjacentHTML('beforeend',card(t));}}
+      // Preserve the website table order; six compact columns, without duplicated region headings.
+      const per=Math.max(1,Math.ceil(rest.length/6));
+      for(let ci=0;ci<6;ci++){const col=document.createElement('div');col.className='paper-column';grid.append(col);for(const t of rest.slice(ci*per,(ci+1)*per))col.insertAdjacentHTML('beforeend',card(t));}
       return paper;
     }
     // Rasterize the cropped SVG independently before html2canvas clones the paper.
@@ -2071,7 +2075,7 @@ Dear 【行政同工】：
       const paper=buildSeatPaper();host.append(paper);document.head.append(style);document.body.append(host);
       try{await document.fonts?.ready;const grid=paper.querySelector('.paper-columns'),top=paper.querySelector('.paper-top');
         const fits=()=>grid.getBoundingClientRect().bottom<=paper.getBoundingClientRect().bottom-8*96/25.4&&top.firstElementChild.scrollHeight<=top.clientHeight+1;
-        let pt=8.5;while(!fits()&&pt>7){pt-=.25;paper.querySelectorAll('.paper-person').forEach(x=>x.style.fontSize=pt+'pt');paper.querySelectorAll('.paper-person small').forEach(x=>x.style.fontSize=Math.max(5.5,pt-2)+'pt');paper.querySelectorAll('.paper-table').forEach(x=>x.style.marginBottom='.8mm');}
+        let pt=8.5;while(!fits()&&pt>7){pt-=.25;paper.style.setProperty('--roster-pt',pt+'pt');paper.style.setProperty('--roster-pad',Math.max(.12,.36-(8.5-pt)*.16)+'mm');paper.querySelectorAll('.paper-table').forEach(x=>x.style.marginBottom='.8mm');}
         if(!fits())throw Error('名單超出一張 A3，請檢查名單長度');
         await prepareSeatPaperMap(paper);
         await action(paper);
@@ -2089,6 +2093,66 @@ Dear 【行政同工】：
       pdf.addPage('a3','portrait');for(let i=pdf.getNumberOfPages()-1;i>=1;i--)pdf.deletePage(i);
       pdf.addImage(canvas.toDataURL('image/jpeg',.98),'JPEG',0,0,297,420);pdf.save('2026加樂聖誕餐會_桌次圖與名單_A3.pdf');
     });}catch(e){toast('PDF 匯出失敗：'+e.message);}finally{b.disabled=false;b.removeAttribute('aria-busy');b.title='下載 PDF';}});
+
+    // Complete program export (independent of the active on-screen phase filter).
+    const programPaperCss=`
+    .program-paper,.program-paper *{box-sizing:border-box}
+    .program-paper{font-family:Arial,"Microsoft JhengHei","Noto Sans CJK TC",sans-serif;width:210mm;height:297mm;padding:10mm;background:#fff;color:#222;overflow:hidden;text-align:left;font-size:var(--program-pt,10.5pt);line-height:1.25}
+    .program-paper h1{font-size:19pt;margin:0 0 1.4mm;line-height:1.2;color:#244b42}
+    .program-paper .program-meta{font-size:10pt;color:#555;margin:0 0 3mm}
+    .program-paper table{width:100%;border-collapse:collapse;table-layout:fixed}
+    .program-paper th,.program-paper td{vertical-align:top;text-align:left;border-bottom:.5px solid #d2d9d5;padding:var(--program-pad,1.2mm) 1.7mm;overflow-wrap:anywhere}
+    .program-paper thead th{background:#244b42;color:#fff;font-weight:700}
+    .program-paper .program-phase th{background:#edf2ee;color:#244b42;padding:.8mm 1.7mm;font-weight:800}
+    .program-paper .program-time{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .program-paper .program-item{font-weight:800}
+    .program-paper .program-who{font-weight:700;color:#334c45}
+    .program-paper .program-desc,.program-paper .program-links{color:#454545}
+    .program-paper .program-prizes{color:#76551d;font-size:.94em;margin-top:.4mm}
+    `;
+    function buildProgramPaper(){
+      const paper=document.createElement('section');paper.className='program-paper';
+      const rows=(DATA.program||[]).map((phase,i)=>'<tr class="program-phase"><th colspan="3">'+(i+1)+'　'+esc(phase.phase)+'</th></tr>'+
+        (phase.items||[]).map(it=>{
+          const prizes=programPrizeRows(it,phase);
+          const details=[it.who?'<div class="program-who">'+esc(it.who)+'</div>':'',it.desc?'<div class="program-desc">'+esc(it.desc)+'</div>':'',(it.links||[]).length?'<div class="program-links">播放：'+it.links.map(l=>esc(l[0])).join('、')+'</div>':'',prizes.length?'<div class="program-prizes">抽獎：'+prizes.map(esc).join('、')+'</div>':''].join('');
+          return '<tr><td class="program-time">'+esc(it.t)+(it.end?'<div>– '+esc(it.end)+'</div>':'')+'</td><td class="program-item">'+esc(it.ttl)+'</td><td>'+details+'</td></tr>';
+        }).join('')).join('');
+      paper.innerHTML='<h1>2026 加樂聖誕感恩餐會｜當天流程</h1><p class="program-meta">12/10（四）・彭園會館 4 樓</p><table><colgroup><col style="width:23mm"><col style="width:47mm"><col></colgroup><thead><tr><th>時間</th><th>流程</th><th>負責同工／執行內容</th></tr></thead><tbody>'+rows+'</tbody></table>';
+      return paper;
+    }
+    async function withProgramPaper(action){
+      const style=document.createElement('style');style.textContent=programPaperCss;
+      const host=document.createElement('div');host.style.cssText='position:fixed;left:0;top:0;z-index:-1;pointer-events:none;width:210mm;';
+      const paper=buildProgramPaper();host.append(paper);document.head.append(style);document.body.append(host);
+      try{
+        await document.fonts?.ready;
+        const table=paper.querySelector('table'),fits=()=>table.getBoundingClientRect().bottom<=paper.getBoundingClientRect().bottom-10*96/25.4+1;
+        let pt=10.5;
+        while(!fits()&&pt>8){pt-=.25;paper.style.setProperty('--program-pt',pt+'pt');paper.style.setProperty('--program-pad',Math.max(.45,1.2-(10.5-pt)*.3)+'mm');}
+        if(!fits())throw Error('流程內容超出一張 A4，請先縮短備註');
+        await action(paper);
+      }finally{host.remove();style.remove();}
+    }
+    $('programPrint').addEventListener('click',async()=>{
+      const b=$('programPrint');b.disabled=true;
+      try{await withProgramPaper(async paper=>{
+        const frame=document.createElement('iframe');frame.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.append(frame);
+        try{
+          const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>加樂聖誕餐會當天流程</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff}'+programPaperCss+'</style></head><body>'+paper.outerHTML+'</body></html>');doc.close();await doc.fonts?.ready;
+          frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});frame.contentWindow.focus();frame.contentWindow.print();
+        }catch(e){frame.remove();throw e;}
+      });}catch(e){toast(e.message);}finally{b.disabled=false;}
+    });
+    $('programPdf').addEventListener('click',async()=>{
+      const b=$('programPdf');b.disabled=true;b.setAttribute('aria-busy','true');b.title='產生 PDF…';
+      try{await loadSeatPdf();await withProgramPaper(async paper=>{
+        const canvas=await html2pdf().set({margin:0,html2canvas:{scale:3,useCORS:true,backgroundColor:'#fff',scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:[]}}).from(paper).toCanvas().get('canvas');
+        const pdf=await html2pdf().set({margin:0,jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(canvas).toPdf().get('pdf');
+        pdf.addPage('a4','portrait');for(let i=pdf.getNumberOfPages()-1;i>=1;i--)pdf.deletePage(i);
+        pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,210,297);pdf.save('2026加樂聖誕餐會_當天流程_A4.pdf');
+      });}catch(e){toast('PDF 匯出失敗：'+e.message);}finally{b.disabled=false;b.removeAttribute('aria-busy');b.title='下載 PDF';}
+    });
     function queueSave() { if (!canSave) return; clearTimeout(saveTimer); saveTimer = setTimeout(save, 700); }
     function flushSave() { if (saveTimer) { clearTimeout(saveTimer); return save(); } return activeSave||Promise.resolve(true); }
     let activeSave=null;
