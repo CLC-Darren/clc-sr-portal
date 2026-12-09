@@ -653,6 +653,7 @@
   <script>window.CLC_PAGE_ROOT = '../../';</script>
   <script src="../../header.js?v=20261203-popup"></script><script src="https://clc-dx04.pages.dev/shared/header/site-header.v1.js?v=7"></script>
   <script src="../../js/sr-data.js?v=20261112-leaders"></script>
+  <script src="./venue-layout.js?v=20261209"></script>
   <script>
   (function () {
     const $ = id => document.getElementById(id);
@@ -993,6 +994,7 @@ Dear 【行政同工】：
         if(row[6]==null)row[6]=plan[1];
         return row;
       });
+      window.ChristmasVenueLayout.apply(d.floor);
       return d;
     };
     DATA = merge(null);
@@ -1246,10 +1248,10 @@ Dear 【行政同工】：
         <rect x="0" y="160" width="900" height="370" fill="#FBF7F0"/>
         <line x1="0" y1="171" x2="900" y2="171" stroke="#CDBFA9" stroke-width="5"/><line x1="0" y1="521" x2="900" y2="521" stroke="#CDBFA9" stroke-width="5"/>
         <g fill="none" stroke="#B9AC98" stroke-width="1.4">
-          <path d="M65 218H265V378M265 218V200M155 200V218M330 378H265"/><path d="M560 178V262H900"/><path d="M265 408H330M378 408H448M532 408H820"/>
-          <path d="M545 408V505M265 440V505M60 290V368H122V290Z"/><path d="M122 233H165V290H122Z"/><path d="M810 395V455H828"/>
+          <path d="M65 203H268V376M268 203V200M155 200V203M330 376H268"/><path d="M560 178V262H900"/><path d="M274 406H317M532 414H820"/>
+          <path d="M543 414V521M268 406V521M60 290V368H122V290Z"/><path d="M122 233H165V290H122Z"/><path d="M810 395V455H828"/>
         </g>
-        <g fill="#F2D5DD">${[[57,168],[167,168],[257,168],[459,168],[573,168],[670,168],[770,168],[850,168],[57,212],[157,212],[255,212],[459,212],[573,212],[671,212],[775,212],[877,212],[55,333],[157,333],[459,333],[648,333],[768,333],[877,333],[57,453],[161,453],[255,453],[459,453],[573,453],[671,453],[775,453],[877,453],[57,507],[345,507],[444,507],[557,507],[650,507],[773,507],[845,507]].map(([x,y]) => `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" rx="2"/>`).join('')}</g>
+        <g fill="#F2D5DD">${[[57,168],[167,168],[250,170],[364,176],[456,176],[573,168],[670,168],[770,168],[850,168],[57,212],[157,212],[258,211],[570,213],[671,212],[775,212],[877,212],[55,333],[157,333],[255,331],[360,331],[456,331],[552,331],[648,333],[768,333],[877,333],[57,453],[161,453],[259,451],[548,451],[671,453],[775,453],[877,453],[57,507],[346,501],[443,499],[557,514],[650,507],[773,507],[845,507]].map(([x,y]) => `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" rx="2"/>`).join('')}</g>
         <rect x="370" y="174" width="78" height="17" rx="3" fill="#E5EEDF" stroke="#4F6B48"/><text x="409" y="182.5" style="fill:#3E5838">舞台</text>
         <rect x="271" y="177" width="65" height="12" rx="2" fill="#E8D3A8"/><rect x="488" y="243" width="65" height="12" rx="2" fill="#E8D3A8"/>
         <rect x="690" y="182" width="65" height="45" rx="4" fill="#F1DFB8" stroke="#C9A57A"/><text x="722" y="204">小吃區</text>
@@ -1972,7 +1974,7 @@ Dear 【行政同工】：
       if(!tables.some(t=>t.people.length))throw Error('目前沒有已排桌名單');
       const genders=floor.genderByName||{};
       const genderByName=Object.fromEntries(tables.flatMap(t=>t.people.map(p=>{const n=seatName(p);return [n,['brother','sister','unknown'].includes(genders[n])?genders[n]:(/師母|媽媽|母親|姊$|姊妹$/.test(n)?'sister':/父親|弟兄$/.test(n)?'brother':'unknown')];})));
-      return {json:JSON.stringify({createdAt:new Date().toISOString(),tables,genderByName}),updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
+      return {json:JSON.stringify({createdAt:new Date().toISOString(),tables,genderByName,layoutVersion:floor.layoutVersion||null}),updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
     }
     async function seatShortUrl(){
       if(!adminAccess||!canSave||!window.isSuperuser)throw Error('名單尚未完成同步');
@@ -2288,13 +2290,30 @@ Dear 【行政同工】：
       } catch(err) { console.warn('獎項資料升級未儲存',err); toast('獎項雲端更新失敗，請重新整理後確認'); }
       finally { prizeMigrationRunning=false; }
     }
+    let venueLayoutMigrationRunning=false;
+    async function persistVenueLayout(){
+      if(!adminAccess||venueLayoutMigrationRunning||saveTimer||activeSave||editing)return;
+      venueLayoutMigrationRunning=true;
+      try{
+        await window.db.runTransaction(async tx=>{
+          const ref=DOC(),snap=await tx.get(ref);
+          if(!snap.exists)return;
+          const raw=JSON.parse(snap.data().json||'{}');
+          if(!window.ChristmasVenueLayout.apply(raw.floor))return;
+          const pub=publicSeatDoc(),published=await tx.get(pub);
+          tx.update(ref,{json:JSON.stringify(raw),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+          if(published.exists&&raw.floor.tables.some(t=>(t.people||[]).length))tx.set(pub,publicSeatPayload(raw));
+        });
+      }catch(err){console.warn('場地桌位升級尚未寫入雲端',err);}
+      finally{venueLayoutMigrationRunning=false;}
+    }
     function startSync() {
       if (unsub || !window.db) return;
       unsub = DOC().onSnapshot({ includeMetadataChanges: true }, snap => {
         if (!adminAccess || snap.metadata.hasPendingWrites) return;
         try {
           if (snap.exists) { pendingRemote = JSON.parse(snap.data().json || '{}'); applyRemote(); }
-          if (!snap.metadata.fromCache) { const wasReady=canSave; canSave = true; if(!wasReady) renderSeatReview(); if(snap.exists && JSON.parse(snap.data().json || '{}').prizeVersion !== DEFAULTS.prizeVersion) persistPrizeMigration(); }
+          if (!snap.metadata.fromCache) { const wasReady=canSave; canSave = true; if(!wasReady) renderSeatReview(); if(snap.exists && JSON.parse(snap.data().json || '{}').prizeVersion !== DEFAULTS.prizeVersion) persistPrizeMigration(); if(snap.exists && JSON.parse(snap.data().json || '{}').floor?.layoutVersion !== window.ChristmasVenueLayout.version) persistVenueLayout(); }
         } catch (e) { canSave = false; console.warn('讀取聖誕頁內容失敗', e); toast('雲端資料格式錯誤，已停用儲存'); }
       }, err => {
         console.warn('讀取聖誕頁內容失敗', err);
