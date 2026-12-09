@@ -173,7 +173,9 @@
     .tl li{position:relative;display:grid;grid-template-columns:76px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
     .tl li:first-child{border-top:0}
     .tl .t{font-weight:900;color:var(--red);font-variant-numeric:tabular-nums;font-size:.95rem;line-height:1.3}
-    .tl .t small{display:block;color:var(--ink-2);font-weight:700;font-size:.7rem}
+    .tl .t{display:flex;flex-direction:column;align-items:center;align-self:start;white-space:nowrap;text-align:center}
+    .tl .t .time-stem{display:block;width:1px;height:9px;background:currentColor;opacity:.65;flex:none;margin:3px 0}
+    .tl .t .time-end{display:block;color:inherit;font:inherit;white-space:nowrap}
     .tl .ttl{font-weight:900;font-size:1rem}
     .tl .who{font-size:.82rem;color:var(--pine);font-weight:800;margin-top:3px}
     .tl .desc{font-size:.86rem;color:var(--ink-2);margin-top:3px;line-height:1.6}
@@ -713,7 +715,7 @@
           { t: '11:00', end: '', ttl: '節目組、音控就位', who: '節目：夢凌、明玉｜音控投影：睿閎', desc: '帶摸彩箱、摸彩券、原子筆；可先支援招待。' },
           { t: '11:30', end: '', ttl: '接駁車出發', who: '振隆、孝明', desc: '載行動不便長輩到彭園；不參加餐會的長輩到彭園後再載回家。' },
           { t: '11:30', end: '12:00', ttl: '彭園 1 樓協助上下車', who: '淑珠、阿忠', desc: '並引導長輩上樓。' },
-          { t: '11:40', end: '', ttl: '路隊出發', who: '帶隊：永健牧師｜壓後：宋傳道、漢威傳道', desc: '小組長協助引導。' },
+          { t: '11:40', end: '', ttl: '路隊出發', who: '帶隊：永健牧師｜壓後：宋傳道、漢威牧師', desc: '小組長協助引導。' },
           { t: '11:50', end: '12:00', ttl: '入場・發摸彩券', who: '夢凌、明玉', desc: '' }
         ]},
         { phase: '開場', key: 'open', items: [
@@ -721,7 +723,7 @@
           { t: '12:10', end: '', ttl: '謝飯禱告', who: '振華牧師', desc: '' }
         ]},
         { phase: '抽獎', key: 'draw', items: [
-          { t: '12:20', end: '12:40', ttl: '第一階段抽獎', who: '夢凌主持、明玉協助', desc: '', prizes: ['三獎 全聯 $200 ×5（漢威傳道抽）', '金芳區長特別獎 $200 ×10'] },
+          { t: '12:20', end: '12:40', ttl: '第一階段抽獎', who: '夢凌主持、明玉協助', desc: '', prizes: ['三獎 全聯 $200 ×5（漢威牧師抽）', '金芳區長特別獎 $200 ×10'] },
           { t: '12:40', end: '13:00', ttl: '第二階段・江翠大明星', who: '夢凌主持、尹遴姊獻唱、音控播放詩歌', desc: '歌曲：一翦梅、流水年華',
             links: [['一翦梅', 'https://www.youtube.com/watch?v=oXzAkRY3myE'], ['流水年華', 'https://youtu.be/S7-BB3M2oZw']],
             prizes: ['二獎 全聯 $500 ×4（麗娟師母抽）', '金芳區長特別獎 $500 ×4', '菡翎區長特別獎 新光三越 $1,000 ×3'] },
@@ -938,7 +940,7 @@ Dear 【行政同工】：
         const shuttle = find('接駁車出發');
         if (shuttle) add(shuttle, 'who', 'Edison 負責安排');
         const route = find('路隊出發');
-        if (route) route.who = (route.who || '').replace(/、漢威傳道/g, '').replace(/、漢威(?=｜|$)/g, '');
+        if (route) route.who = (route.who || '').replace(/、漢威(?:傳道|牧師)/g, '').replace(/、漢威(?=｜|$)/g, '');
         const show = find('節目組、音控就位');
         if (show) {
           show.ttl = '節目組、音控集合';
@@ -987,6 +989,7 @@ Dear 【行政同工】：
       d.prizes = (d.prizes||[]).map(p=>{
         const row=[...p], plan=raffleAssignment(row);
         if(row[5]==null)row[5]=plan[0];
+        if(typeof row[5]==='string')row[5]=row[5].replace(/漢威傳道/g,'漢威牧師');
         if(row[6]==null)row[6]=plan[1];
         return row;
       });
@@ -1088,7 +1091,7 @@ Dear 【行政同工】：
     function raffleAssignment(p){
       const stage=raffleStage(p), name=String(p[0]||'').trim().replace(/^教會(?:的)?/,'');
       const gold=/^金[芳方]區長/.test(name);
-      if(stage===1&&(gold||/^(?:第三大獎|三[獎奬]|第三[獎奬])$/.test(name)))return ['漢威傳道',gold?'20':'10'];
+      if(stage===1&&(gold||/^(?:第三大獎|三[獎奬]|第三[獎奬])$/.test(name)))return ['漢威牧師',gold?'20':'10'];
       if(stage===2&&(gold||/^(?:第二大獎|二[獎奬]|第二[獎奬])$/.test(name)))return ['麗娟師母',gold?'20':'10'];
       if(stage===3&&gold)return ['金芳區長','90'];
       if(stage===3&&/^(?:最大獎|第一大獎|一[獎奬]|第一[獎奬])$/.test(name))return ['振華牧師','100'];
@@ -1117,7 +1120,7 @@ Dear 【行政同工】：
             const ed = document.body.classList.contains('editing');
             const prizes = programPrizeRows(it,p).map(x => `<span class="pill pill-gold">🎁 ${esc(x)}</span>`).join('');
             return `<li>
-            <div class="t">${E(base + '.t')}${(it.end || ed) ? `<small>– ${E(base + '.end')}</small>` : ''}</div>
+            <div class="t">${E(base + '.t')}${(it.end || ed) ? `<span class="time-stem" aria-hidden="true"></span>${E(base + '.end','span','time-end')}` : ''}</div>
             <div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">
               ${E(base + '.ttl', 'div', 'ttl')}
               ${(it.who || ed) ? E(base + '.who', 'div', 'who') : ''}
@@ -2128,7 +2131,9 @@ Dear 【行政同工】：
     .program-paper th,.program-paper td{vertical-align:top;text-align:left;border-bottom:.5px solid #d2d9d5;padding:var(--program-pad,1.2mm) 1.7mm;overflow-wrap:anywhere}
     .program-paper thead th{background:#244b42;color:#fff;font-weight:700}
     .program-paper .program-phase th{background:#edf2ee;color:#244b42;padding:.8mm 1.7mm;font-weight:800}
-    .program-paper .program-time{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .program-paper .program-time{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:center;vertical-align:middle;line-height:1.05}
+    .program-paper .program-time .time-stem{display:block;width:1px;height:2mm;background:#777;margin:.4mm auto}
+    .program-paper .program-time .time-end{display:block;white-space:nowrap}
     .program-paper .program-item{font-weight:800}
     .program-paper .program-who{font-weight:700;color:#334c45}
     .program-paper .program-desc,.program-paper .program-links{color:#454545}
@@ -2140,7 +2145,7 @@ Dear 【行政同工】：
         (phase.items||[]).map(it=>{
           const prizes=programPrizeRows(it,phase);
           const details=[it.who?'<div class="program-who">'+esc(it.who)+'</div>':'',it.desc?'<div class="program-desc">'+esc(it.desc)+'</div>':'',(it.links||[]).length?'<div class="program-links">播放：'+it.links.map(l=>esc(l[0])).join('、')+'</div>':'',prizes.length?'<div class="program-prizes">抽獎：'+prizes.map(esc).join('、')+'</div>':''].join('');
-          return '<tr><td class="program-time">'+esc(it.t)+(it.end?'<div>– '+esc(it.end)+'</div>':'')+'</td><td class="program-item">'+esc(it.ttl)+'</td><td>'+details+'</td></tr>';
+          return '<tr><td class="program-time">'+'<span>'+esc(it.t)+'</span>'+(it.end?'<span class="time-stem" aria-hidden="true"></span><span class="time-end">'+esc(it.end)+'</span>':'')+'</td><td class="program-item">'+esc(it.ttl)+'</td><td>'+details+'</td></tr>';
         }).join('')).join('');
       paper.innerHTML='<h1>2026 加樂聖誕感恩餐會｜當天流程</h1><p class="program-meta">12/10（四）・彭園會館 4 樓</p><table><colgroup><col style="width:23mm"><col style="width:47mm"><col></colgroup><thead><tr><th>時間</th><th>流程</th><th>負責同工／執行內容</th></tr></thead><tbody>'+rows+'</tbody></table>';
       return paper;
