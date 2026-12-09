@@ -616,10 +616,11 @@
               </div>
               <figure style="margin:12px 0 14px;text-align:center"><img src="./images/raffle-ticket-2026.svg?v=2" alt="2026 江翠加樂聖誕感恩餐會抽獎券示意" width="990" height="284" style="display:block;width:100%;max-width:650px;height:auto;margin:auto;border:1px dashed #a6a6a6;border-radius:0"><figcaption class="muted" style="font-size:.78rem;margin-top:5px">抽獎券樣式</figcaption></figure>
               <div class="scroll-x"><table class="xt" style="margin-top:8px">
-                <thead><tr><th>獎項</th><th>內容</th><th class="r">名額</th><th class="r">小計</th><th>階段</th></tr></thead>
+                <thead><tr><th>獎項</th><th>內容</th><th class="r">名額</th><th class="r">小計</th><th>階段</th><th>抽獎人</th><th class="r">順序</th></tr></thead>
                 <tbody id="prizeRows"></tbody>
               </table></div><button type="button" class="ed rt-add" data-add="prizes">＋ 新增獎項</button>
               <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn btn-soft" type="button" id="raffleTicketPrint">🖨 列印抽獎券</button><button class="btn btn-soft" type="button" id="rafflePrizePrint">🖨 列印獎項紅包</button></div><p class="muted" style="font-size:.78rem">A4 直式・實際大小 100%・關閉頁首及頁尾。抽獎券每頁 5 張，紅包標籤依獎項名額自動展開。可於列印視窗另存 PDF。</p>
+              <p class="muted" style="font-size:.78rem;margin:8px 0">抽獎人與順序直接連動當天流程及 A4 流程表；同階段依順序數字由小到大抽獎（未填順序視為 50）。</p>
               <p class="muted" style="font-size:.78rem;margin:8px 0 0" data-k="t.przNote">抽獎券：「2026 江翠加樂 聖誕感恩餐會｜桌號、姓名」，入場時發放。</p>
             </div>
           </div>
@@ -851,7 +852,7 @@ Dear 【行政同工】：
     // 新增列時的空白樣板
     const BLANK = {
       facts: ['標題', '內容', ''], confirm: ['項目', '說明'], menu: ['新菜色', ''], venue: ['•', '新備註'],
-      history: ['', '', '', '', ''], prizes: ['獎項', '內容', '1', '', ''], todo: ['', '新事項', ''],
+      history: ['', '', '', '', ''], prizes: ['獎項', '內容', '1', '', '', '', ''], todo: ['', '新事項', ''],
       item: { t: '12:00', end: '', ttl: '新項目', who: '', desc: '' }
     };
 
@@ -982,6 +983,13 @@ Dear 【行政同工】：
         d.prizeVersion = DEFAULTS.prizeVersion;
         d.prizes = clone(DEFAULTS.prizes);
       }
+      // Extend existing cloud rows without resetting prizes, amounts, counts, or stages.
+      d.prizes = (d.prizes||[]).map(p=>{
+        const row=[...p], plan=raffleAssignment(row);
+        if(row[5]==null)row[5]=plan[0];
+        if(row[6]==null)row[6]=plan[1];
+        return row;
+      });
       return d;
     };
     DATA = merge(null);
@@ -1073,14 +1081,30 @@ Dear 【行政同工】：
       const match=String(item.ttl||'').match(/第([一二三123１２３])階段/);
       return byTime[String(item.t||'').trim()] || (match?({'一':1,'二':2,'三':3,'1':1,'2':2,'3':3,'１':1,'２':2,'３':3})[match[1]]:0);
     }
+    function raffleStage(p){
+      const m=String(p[4]||'').trim().match(/^第?([一二三123１２３])(?:階段|輪|場)?$/);
+      return m?({'一':1,'二':2,'三':3,'1':1,'2':2,'3':3,'１':1,'２':2,'３':3})[m[1]]:0;
+    }
+    function raffleAssignment(p){
+      const stage=raffleStage(p), name=String(p[0]||'').trim().replace(/^教會(?:的)?/,'');
+      const gold=/^金[芳方]區長/.test(name);
+      if(stage===1&&(gold||/^(?:第三大獎|三[獎奬]|第三[獎奬])$/.test(name)))return ['漢威傳道',gold?'20':'10'];
+      if(stage===2&&(gold||/^(?:第二大獎|二[獎奬]|第二[獎奬])$/.test(name)))return ['麗娟師母',gold?'20':'10'];
+      if(stage===3&&gold)return ['金芳區長','90'];
+      if(stage===3&&/^(?:最大獎|第一大獎|一[獎奬]|第一[獎奬])$/.test(name))return ['振華牧師','100'];
+      return ['',''];
+    }
+    function raffleOrder(p){
+      const order=String(p[6]??'').trim();
+      return order&&Number.isFinite(Number(order))?Number(order):50;
+    }
     function programPrizeRows(item,phase){
       if(phase.key!=='draw')return [];
       const stage=programPrizeStage(item);
       if(!stage)return [];
-      return (DATA.prizes||[]).filter(p=>{
-        const m=String(p[4]||'').trim().match(/^第?([一二三123１２３])(?:階段|輪|場)?$/);
-        return m&&({'一':1,'二':2,'三':3,'1':1,'2':2,'3':3,'１':1,'２':2,'３':3})[m[1]]===stage&&String(p[0]||'').trim()&&Number(p[2])>0;
-      }).map(p=>[p[0],p[1], '×'+p[2]+' 名'].filter(Boolean).join(' '));
+      return (DATA.prizes||[]).filter(p=>raffleStage(p)===stage&&String(p[0]||'').trim()&&Number(p[2])>0)
+        .sort((a,b)=>raffleOrder(a)-raffleOrder(b))
+        .map(p=>[p[0],p[1],'×'+p[2]+' 名',String(p[5]||'').trim()?'（'+String(p[5]).trim()+'抽）':''].filter(Boolean).join(' '));
     }
     function renderProgram() {
       const tabs = [['all', '全部'], ...DATA.program.map(p => [p.key, p.phase])];
@@ -1154,7 +1178,7 @@ Dear 【行政同工】：
       $('historySource').hidden=!legacy.length;
       $('historySourceRows').innerHTML=legacy.map(r=>'<div>'+esc(r[0])+'：'+esc(r[1])+'</div>').join('');
       // 獎項
-      $('prizeRows').innerHTML = DATA.prizes.map((p, i) => `<tr><td style="font-weight:800">${E(`prizes.${i}.0`)}</td><td>${E(`prizes.${i}.1`)}</td><td class="r">${E(`prizes.${i}.2`)}</td><td class="r money">${E(`prizes.${i}.3`)}</td><td><span class="pill pill-red">${E(`prizes.${i}.4`)}</span></td><td style="width:1px">${DEL('prizes.' + i)}</td></tr>`).join('');
+      $('prizeRows').innerHTML = DATA.prizes.map((p,i)=>({p,i})).sort((a,b)=>(raffleStage(a.p)||99)-(raffleStage(b.p)||99)||raffleOrder(a.p)-raffleOrder(b.p)).map(({p,i}) => `<tr><td style="font-weight:800">${E(`prizes.${i}.0`)}</td><td>${E(`prizes.${i}.1`)}</td><td class="r">${E(`prizes.${i}.2`)}</td><td class="r money">${E(`prizes.${i}.3`)}</td><td><span class="pill pill-red">${E(`prizes.${i}.4`)}</span></td><td>${E(`prizes.${i}.5`)}</td><td class="r">${E(`prizes.${i}.6`)}</td><td style="width:1px">${DEL('prizes.' + i)}</td></tr>`).join('');
       updatePrizeSum();
       renderTpl();
     }
