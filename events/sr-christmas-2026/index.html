@@ -533,7 +533,7 @@
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
                 <div class="h2" data-k="t.przTitle">🎁 抽獎獎項（2026）</div><span class="pill pill-gold" id="prizeSum"></span>
               </div>
-              <figure style="margin:12px 0 14px;text-align:center"><img src="./images/raffle-ticket-2026.svg" alt="2026 江翠加樂聖誕感恩餐會抽獎券示意" width="990" height="284" style="display:block;width:100%;max-width:650px;height:auto;margin:auto;border:1px dashed #a6a6a6;border-radius:0"><figcaption class="muted" style="font-size:.78rem;margin-top:5px">抽獎券樣式</figcaption></figure>
+              <figure style="margin:12px 0 14px;text-align:center"><img src="./images/raffle-ticket-2026.svg?v=2" alt="2026 江翠加樂聖誕感恩餐會抽獎券示意" width="990" height="284" style="display:block;width:100%;max-width:650px;height:auto;margin:auto;border:1px dashed #a6a6a6;border-radius:0"><figcaption class="muted" style="font-size:.78rem;margin-top:5px">抽獎券樣式</figcaption></figure>
               <div class="scroll-x"><table class="xt" style="margin-top:8px">
                 <thead><tr><th>獎項</th><th>內容</th><th class="r">名額</th><th class="r">小計</th><th>階段</th></tr></thead>
                 <tbody id="prizeRows"></tbody>
@@ -1005,7 +1005,7 @@ Dear 【行政同工】：
       const year = (location.pathname.match(/sr-christmas-(\d{4})/) || [0,'2026'])[1];
       const pages = [];
       if (kind === 'ticket') {
-        const ticketUrl = new URL('./images/raffle-ticket-2026.svg', location.href).href;
+        const ticketUrl = new URL('./images/raffle-ticket-2026.svg?v=2', location.href).href;
         const ticket = '<article class="ticket-art"><img src="'+ticketUrl+'" alt="抽獎券"></article>';
         pages.push(ticket.repeat(5));
       } else {
