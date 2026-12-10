@@ -1031,6 +1031,8 @@ Dear 【行政同工】：
       { id: 'registration', ico: '📝', label: '報名 ↗', href: REG_URL }
     ];
     let adminAccess = false;
+    let seatReadReady=false, seatReadUid=null, seatReadUnsub=null;
+    const canReadSeats=()=>adminAccess||seatReadReady;
     const publicViews = new Set(['program', 'venue']);
     const navHtml = cls => VIEWS.filter(v => adminAccess || publicViews.has(v.id)).map(v => v.href
       ? `<a class="${cls}" href="${v.href}" target="_blank" rel="noopener noreferrer"><span class="ico" aria-hidden="true">${v.ico}</span><span>${v.label}</span></a>`
@@ -1339,7 +1341,7 @@ Dear 【行政同工】：
     window.addEventListener('resize',()=>{if(popupTable)positionSeatPopup();});
     function closeSeatPopup(){popupTable=null;$('seatPopup').hidden=true;$('seatPopupPanel').replaceChildren();}
     function renderSeatPopup(){
-      const t=adminAccess&&DATA.floor.tables.find(x=>x.id===popupTable);
+      const t=canReadSeats()&&DATA.floor.tables.find(x=>x.id===popupTable);
       if(!t){closeSeatPopup();return;}
       const panel=$('seatPopupPanel');
       const sample=$('seatReview').querySelector('.seat-cards > .seat-card');
@@ -1355,8 +1357,9 @@ Dear 【行政同工】：
     function renderSeatReview(){
       if(seatPersonDrag)clearPersonDrag();
       const el=$('seatReview');
-      el.hidden=!adminAccess;$('seatReviewShell').hidden=!adminAccess;
-      if(!adminAccess){el.replaceChildren();closeSeatPopup();return;}
+      el.hidden=!canReadSeats();$('seatReviewShell').hidden=!canReadSeats();
+      if(!canReadSeats()){el.replaceChildren();closeSeatPopup();return;}
+      if(!adminAccess)seatView='overview';
       const ts=DATA.floor.tables;
       const pending=Array.isArray(DATA.floor.unassigned)?DATA.floor.unassigned:[];
       const groups=[...new Set([...ts.flatMap(t=>t.people||[]),...pending].map(seatGroup).filter(Boolean))];
@@ -1366,7 +1369,7 @@ Dear 【行政同工】：
       const all=[...ts.flatMap(t=>t.people||[]),...pending];
       const duplicates=all.filter((p,i)=>all.indexOf(p)!==i);
       const people=(p,i)=>seatPersonRow(p,i,'pending');
-      $('seatReviewTabs').innerHTML='<button type="button" class="btn btn-soft" data-seat-view="overview" role="tab" aria-selected="'+(seatView==='overview')+'">桌次總覽</button><button type="button" class="btn btn-soft" data-seat-view="stats" role="tab" aria-selected="'+(seatView==='stats')+'">人數統計</button>'; 
+      $('seatReviewTabs').innerHTML='<button type="button" class="btn btn-soft" data-seat-view="overview" role="tab" aria-selected="'+(seatView==='overview')+'">桌次總覽</button>'+(adminAccess?'<button type="button" class="btn btn-soft" data-seat-view="stats" role="tab" aria-selected="'+(seatView==='stats')+'">人數統計</button>':'')+''; 
       const tabs='';
       const counts=Object.create(null); all.forEach(p=>{const g=seatGroup(p)||'未分類';counts[g]=(counts[g]||0)+1;});
       const groupKeys=Object.keys(counts).filter(g=>g.endsWith('小組')), serviceKeys=Object.keys(counts).filter(g=>!g.endsWith('小組')&&g!=='主桌');
@@ -1374,12 +1377,12 @@ Dear 【行政同工】：
       const bars=(ks,color)=>ks.map(k=>'<div style="display:grid;grid-template-columns:minmax(65px,auto) 1fr 32px;align-items:center;gap:8px;margin:8px 0"><span>'+esc(k.replace(/小組$/,''))+'</span><div style="background:#8882;border-radius:8px;overflow:hidden;height:12px"><div style="height:100%;background:'+color+';width:'+(100*counts[k]/Math.max(1,...ks.map(x=>counts[x])))+'%"></div></div><strong>'+counts[k]+'</strong></div>').join('');
       if(seatView==='stats'){el.innerHTML=tabs+'<div class="h2">最新總人數統計</div><div style="font-size:2.5rem;font-weight:800">'+all.length+' 位</div><p>已排 '+n+' 位・未排 '+pending.length+' 位・剩餘 '+ts.reduce((a,t)=>a+seatRoom(t),0)+' 席</p><div style="display:flex;height:12px;border-radius:8px;overflow:hidden">'+[[sum(groupKeys),'#438e7d'],[sum(serviceKeys),'#6298d5'],[counts['主桌']||0,'#daa74e']].map(([v,c])=>'<div style="background:'+c+';flex:'+v+'"></div>').join('')+'</div><p>'+groupKeys.length+' 個小組：'+sum(groupKeys)+' 位　同工及同行親友：'+sum(serviceKeys)+' 位　主桌：'+(counts['主桌']||0)+' 位</p><div class="seat-cards"><section><h3>各小組統計</h3>'+bars(groupKeys,'#438e7d')+'<strong>小計 '+sum(groupKeys)+' 位</strong></section><section><h3>各同工組統計</h3>'+bars(serviceKeys,'#6298d5')+'<strong>小計 '+sum(serviceKeys)+' 位</strong></section></div>';return;}
 
-      el.innerHTML=tabs+'<div class="h2">桌次總覽</div><p class="muted">已排 '+n+' 位・未排 '+pending.length+' 位・合計 '+(n+pending.length)+' 位'+(DATA.floor.rosterTotal?'／原始 '+esc(DATA.floor.rosterTotal)+' 位':'')+'。'+(duplicates.length?' 注意：有重複紀錄！':'')+'</p>'+
+      el.innerHTML=tabs+'<div class="h2">桌次總覽</div><p class="muted">已排 '+n+' 位'+(adminAccess?'・未排 '+pending.length+' 位・合計 '+(n+pending.length)+' 位':'')+(DATA.floor.rosterTotal?'／原始 '+esc(DATA.floor.rosterTotal)+' 位':'')+'。'+(duplicates.length?' 注意：有重複紀錄！':'')+'</p>'+
         '<div class="seat-review-tools"><select aria-label="牧區" data-seat-filter="region">'+opts(Object.keys(seatRegions),seatFilters.region,'所有牧區')+'</select><select aria-label="小組" data-seat-filter="group">'+opts(groups.filter(g=>g.endsWith('小組')).sort(),seatFilters.group,'所有小組')+'</select><select aria-label="服事" data-seat-filter="service">'+opts(groups.filter(g=>!g.endsWith('小組')).sort(),seatFilters.service,'所有服事')+'</select><button type="button" class="btn btn-soft" id="seatReset">清除篩選</button></div>'+
         '<div class="seat-review-tools"><input id="seatSearch" type="search" placeholder="搜尋姓名、小組、桌號" aria-label="搜尋桌次名單" value="'+esc(seatSearch)+'"><button type="button" class="btn btn-soft" id="seatSearchNext">下一筆</button><span id="seatSearchStatus" class="seat-search-status"></span>'+(editing&&canSave?'<button type="button" class="btn btn-soft" id="seatUndo" '+(!seatUndo?'disabled':'')+'>'+ (seatUndo?.move?'復原移位':'復原刪除') +'</button>':'')+'</div>'+'<p class="muted">符合 '+selected.length+' 桌・剩餘 '+selected.reduce((a,t)=>a+seatRoom(t),0)+' 席。金色框表示有空位；紅色表示超出容量。</p>'+ (ts.some(t=>seatOverflow(t)>0)?'<p class="seat-over-summary">⚠ '+ts.filter(t=>seatOverflow(t)>0).length+' 桌超額，共 '+ts.reduce((a,t)=>a+seatOverflow(t),0)+' 位待調整</p>':'')+
         '<div class="seat-cards">'+selected.map(t=>'<section data-roster-table="'+esc(t.id)+'" class="seat-card'+(seatRoom(t)>0?' vacant':'')+(seatOverflow(t)>0?' over-capacity':'')+'">'+seatCardBody(t)+'</section>').join('')+'</div>'+
-        '<details class="seat-pending" open><summary>未分桌名單（'+pending.length+' 位）</summary><div class="seat-cards"><section class="seat-card" data-roster-table="pending"><ul>'+pending.map((p,i)=>!hasSeatFilter()||seatMatchPerson(p)?people(p,i):'').join('')+'</ul><div class="seat-add-slot" data-seat-end="pending">'+(editing&&canSave?'<div class="seat-end-hint">拖至此處移回未分桌</div>':'')+'</div></section></div></details>'+
-        '<div class="seat-review-tools"><label for="seatFile" style="font-weight:700">更新名單／姓名分類／指定換位（JSON・v3）</label><input type="file" id="seatFile" accept=".json,application/json" '+(!canSave?'disabled':'')+' style="max-width:100%">'+(!canSave?'<span class="muted">尚未連接雲端，暫時無法更新</span>':'')+'</div>';
+        (adminAccess?'<details class="seat-pending" open><summary>未分桌名單（'+pending.length+' 位）</summary><div class="seat-cards"><section class="seat-card" data-roster-table="pending"><ul>'+pending.map((p,i)=>!hasSeatFilter()||seatMatchPerson(p)?people(p,i):'').join('')+'</ul><div class="seat-add-slot" data-seat-end="pending">'+(editing&&canSave?'<div class="seat-end-hint">拖至此處移回未分桌</div>':'')+'</div></section></div></details>':'')+
+        (adminAccess?'<div class="seat-review-tools"><label for="seatFile" style="font-weight:700">更新名單／姓名分類／指定換位（JSON・v3）</label><input type="file" id="seatFile" accept=".json,application/json" '+(!canSave?'disabled':'')+' style="max-width:100%">'+(!canSave?'<span class="muted">尚未連接雲端，暫時無法更新</span>':'')+'</div>':'');
       updateSeatSearch(false);
     }
     $('seatReview').addEventListener('change',e=>{
@@ -1464,22 +1467,22 @@ Dear 【行政同工】：
     function renderFloor(mapOnly) {
       const tbls = DATA.floor.tables;
       const svg = `<svg viewBox="0 160 900 370" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="彭園場地圖與桌次">${FP_STATIC}<g id="fpTables">${tbls.map(t => {
-        const n = adminAccess ? seated(t) : 0, r = t.main ? 20 : 14;
-        return `<g class="fp-tbl${t.main ? ' main' : ''}${n >= seatCapacity(t) ? ' full' : ''}${adminAccess&&seatOverflow(t)>0?' over-capacity':''}${t.id === selTable ? ' sel' : ''}${adminAccess && hasSeatFilter() && seatMatch(t) ? ' seat-match'+(seatRoom(t)>0?' seat-vacant':'') : ''}" data-tid="${esc(t.id)}" transform="translate(${t.x} ${t.y})" tabindex="0" role="button" aria-label="${esc(t.label)} 桌，${n} 人">
+        const n = canReadSeats() ? seated(t) : 0, r = t.main ? 20 : 14;
+        return `<g class="fp-tbl${t.main ? ' main' : ''}${n >= seatCapacity(t) ? ' full' : ''}${canReadSeats()&&seatOverflow(t)>0?' over-capacity':''}${t.id === selTable ? ' sel' : ''}${canReadSeats() && hasSeatFilter() && seatMatch(t) ? ' seat-match'+(seatRoom(t)>0?' seat-vacant':'') : ''}" data-tid="${esc(t.id)}" transform="translate(${t.x} ${t.y})" tabindex="0" role="button" aria-label="${esc(t.label)} 桌，${n} 人">
           <circle class="t" r="${r}"/><text class="l" y="0">${esc(t.label)}</text>
           ${n ? `<g class="bd" transform="translate(${r * .75} ${-r * .75})"><circle r="7"/><text>${n}</text></g>` : ''}</g>`; }).join('')}</g></svg>`;
       const wrap = $('fpWrap'), sl = wrap.scrollLeft;
       wrap.innerHTML = svg; wrap.scrollLeft = sl;
       requestAnimationFrame(centerFloor);
       const total = tbls.reduce((a, t) => a + seated(t), 0), cap = tbls.reduce((a, t) => a + (+t.seats || 0), 0);
-      $('fpCount').textContent = adminAccess ? `${tbls.length} 桌・已排 ${total}／${cap} 位${tbls.some(t=>seatOverflow(t)>0)?'・超額 '+tbls.reduce((a,t)=>a+seatOverflow(t),0)+' 位':''}` : '場地示意';
-      $('fpHint').textContent = !adminAccess ? '場地示意圖；實際桌次及名單請向同工確認。' : editing ? '拖曳桌子移動位置；點桌子修改桌號、座位數與名單。' : '點桌子看這一桌的名單；綠色是已坐滿。';
+      $('fpCount').textContent = canReadSeats() ? `${tbls.length} 桌・已排 ${total}／${cap} 位${tbls.some(t=>seatOverflow(t)>0)?'・超額 '+tbls.reduce((a,t)=>a+seatOverflow(t),0)+' 位':''}` : '場地示意';
+      $('fpHint').textContent = !canReadSeats() ? '場地示意圖；實際桌次及名單請向同工確認。' : editing ? '拖曳桌子移動位置；點桌子修改桌號、座位數與名單。' : '點桌子看這一桌的名單；綠色是已坐滿。';
       if (!mapOnly) { renderTablePanel(); renderSeatReview(); renderSeatPopup(); } else { renderSeatReview(); }
     }
     function renderTablePanel() {
       $('tablePanel').hidden=true;
       if($('tablePanel').hidden){$('tablePanel').replaceChildren();return;}
-      if (!adminAccess) { $('tablePanel').innerHTML = '<div class="h2">🪑 桌次</div><p class="muted">實際桌次及名單請向同工確認。</p>'; return; }
+      if (!canReadSeats()) { $('tablePanel').innerHTML = '<div class="h2">🪑 桌次</div><p class="muted">實際桌次及名單請向同工確認。</p>'; return; }
       const t = DATA.floor.tables.find(x => x.id === selTable);
       if (!t) {
         $('tablePanel').innerHTML = `<div class="h2">🪑 桌次</div>
@@ -1509,7 +1512,7 @@ Dear 【行政同工】：
     // 選桌子
     document.addEventListener('click', e => {
       const c = e.target.closest('[data-tsel]');
-      if (c && adminAccess) { selTable = c.dataset.tsel || null; popupTable=null; renderFloor(); }
+      if (c && canReadSeats()) { selTable = c.dataset.tsel || null; popupTable=null; renderFloor(); }
     });
     // 桌子：點選／拖曳（編輯模式才可拖）
     let drag = null;
@@ -1522,7 +1525,7 @@ Dear 【行政同工】：
       drag = { t, g, svg, dx: p.x - t.x, dy: p.y - t.y, moved: false };
       g.classList.add('drag'); g.setPointerCapture(e.pointerId); e.preventDefault();
     });
-    $('fpWrap').addEventListener('click',e=>{if(editing||!adminAccess)return;const g=e.target.closest('.fp-tbl');if(!g)return;selTable=g.dataset.tid;popupTable=selTable;renderFloor();});
+    $('fpWrap').addEventListener('click',e=>{if(editing||!canReadSeats())return;const g=e.target.closest('.fp-tbl');if(!g)return;selTable=g.dataset.tid;popupTable=selTable;renderFloor();});
     $('fpWrap').addEventListener('pointermove', e => {
       if (!drag) return;
       const p = svgPt(drag.svg, e);
@@ -1538,7 +1541,7 @@ Dear 【行政同工】：
     };
     $('fpWrap').addEventListener('pointerup', endDrag);
     $('fpWrap').addEventListener('pointercancel', endDrag);
-    $('fpWrap').addEventListener('keydown', e => { const g = e.target.closest('.fp-tbl'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if(adminAccess){selTable = g.dataset.tid;popupTable=selTable;renderFloor();} } });
+    $('fpWrap').addEventListener('keydown', e => { const g = e.target.closest('.fp-tbl'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if(canReadSeats()){selTable = g.dataset.tid;popupTable=selTable;renderFloor();} } });
     // 編輯桌子欄位
     $('tablePanel').addEventListener('input', e => {
       const t = DATA.floor.tables.find(x => x.id === selTable); if (!t || !editing) return;
@@ -1990,6 +1993,7 @@ Dear 【行政同工】：
       return {json:JSON.stringify({createdAt:new Date().toISOString(),tables,genderByName,layoutVersion:floor.layoutVersion||null}),updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
     }
     async function seatShortUrl(){
+      if(!adminAccess&&seatReadReady)return seatShareLink;
       if(!adminAccess||!canSave||!window.isSuperuser)throw Error('名單尚未完成同步');
       document.activeElement?.blur();
       if(saveTimer||activeSave||saveFailed){const ok=await (saveFailed&&!saveTimer&&!activeSave?save():flushSave());if(!ok)throw Error('名單尚未儲存成功');}
@@ -2010,7 +2014,7 @@ Dear 【行政同工】：
       }
       if(!copied){prompt('請複製網址',seatShareLink);return;}
       // Publishing the authorized read-only roster is separate from clipboard success.
-      seatShortUrl().catch(e=>{console.error('公開名單同步失敗',e);toast('網址已複製，但公開名單同步失敗：'+e.message);});
+      if(adminAccess)seatShortUrl().catch(e=>{console.error('公開名單同步失敗',e);toast('網址已複製，但公開名單同步失敗：'+e.message);});
     });
     const seatPaperCss=`
     @page{size:A3 portrait;margin:0}
@@ -2052,7 +2056,7 @@ Dear 【行政同工】：
     .seat-paper .paper-brother{color:#315F9A}.seat-paper .paper-sister{color:#A33D70}
     `;
     function buildSeatPaper(){
-      if(!adminAccess||!canSave||!window.isSuperuser)throw Error('請先登入並等候雲端同步');
+      if(!canReadSeats()||(adminAccess&&!canSave))throw Error('請先登入並等候雲端同步');
       const ts=DATA.floor.tables;
       if(!ts.some(t=>seated(t)))throw Error('沒有已排桌名單');
       const regions=Object.keys(seatRegions),other='同工及其他',keys=[...regions,other];
@@ -2352,24 +2356,42 @@ Dear 【行政同工】：
 
     /* ================= 權限：只有 SR Superuser ================= */
     renderAll();
+    function stopSeatRead(){if(seatReadUnsub){seatReadUnsub();seatReadUnsub=null;}seatReadUid=null;seatReadReady=false;}
+    function updateSeatReadControls(){const read=canReadSeats();$('seatViewer').hidden=!read;$('seatShareTools').hidden=!read;$('seatPrintActions').hidden=!read;}
+    function startSeatRead(user){
+      if(!user||user.isAnonymous||!window.db)return;
+      const uid=user.uid;if(seatReadUid===uid&&seatReadUnsub)return;
+      stopSeatRead();seatReadUid=uid;
+      $('fpHint').textContent='正在同步桌次及名單…';
+      seatReadUnsub=publicSeatDoc().onSnapshot({includeMetadataChanges:true},snap=>{
+        if(adminAccess||seatReadUid!==uid||window.auth?.currentUser?.uid!==uid)return;
+        if(snap.metadata.fromCache)return;
+        try{if(!snap.exists)throw Error('座位名單尚未發布');const data=JSON.parse(snap.data().json);if(!Array.isArray(data.tables)||!data.tables.length)throw Error('名單格式不正確');
+          DATA.floor={...DATA.floor,tables:data.tables,genderByName:data.genderByName||{},unassigned:[],rosterTotal:null,layoutVersion:data.layoutVersion};seatReadReady=true;updateSeatReadControls();renderFloor();
+        }catch(e){seatReadReady=false;DATA=merge(null);updateSeatReadControls();renderFloor();$('fpHint').textContent=e.message;}
+      },err=>{if(seatReadUid!==uid||adminAccess)return;seatReadReady=false;DATA=merge(null);updateSeatReadControls();renderFloor();$('fpHint').textContent='名單同步失敗，請重新登入或聯絡同工。';});
+    }
     function gate(a) {
-      const ok = !!window.isSuperuser;
+      const user=window.auth?.currentUser;const uid=user&&!user.isAnonymous?user.uid:null;
+      const ok = !!window.isSuperuser&&!!uid;
       adminAccess = ok;
-      $('seatViewer').hidden=!ok;$('seatShareTools').hidden=!ok;$('seatPrintActions').hidden=!ok;
+      if(ok||seatReadUid!==uid)stopSeatRead();
+      updateSeatReadControls();
       $('app').hidden = false; $('tabbar').hidden = false; $('gate').hidden = true; $('editBar').hidden = !ok;
       if (!ok) {
         if (unsub) { unsub(); unsub = null; }
         canSave = false; clearTimeout(saveTimer); saveTimer = null; pendingRemote = null;
         editing = false; document.body.classList.remove('editing');
         $('editToggle').textContent = '✏️ 編輯內容';
-        DATA = merge(null); tables=null;mainPeople=null;selTable = null; seatSearch='';seatSearchIndex=-1;seatUndo=null;clearSeatRange();clearPersonDrag(); Object.keys(seatFilters).forEach(k=>seatFilters[k]=''); renderAll();
+        if(!seatReadReady)DATA = merge(null); tables=null;mainPeople=null;selTable = null; seatSearch='';seatSearchIndex=-1;seatUndo=null;clearSeatRange();clearPersonDrag(); Object.keys(seatFilters).forEach(k=>seatFilters[k]=''); renderAll();
       }
       renderNav(); show(requestedEventTab());
-      if (ok) startSync();
+      if (ok) startSync();else if(uid)startSeatRead(user);
     }
     gate(null);
     if (window.SR && window.SR.onAccess) window.SR.onAccess(gate);
     else window.addEventListener('clc-admin-changed', () => gate({ canView: !!window.canViewAdmin }));
+    if(window.auth)window.auth.onAuthStateChanged(user=>{if(!user||user.isAnonymous){stopSeatRead();gate(null);}else if(!adminAccess)gate(null);});
   })();
   </script>
 </body>
