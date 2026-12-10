@@ -365,7 +365,7 @@
     .ed-row{align-items:center;gap:10px;margin-top:12px;font-size:.85rem;font-weight:800;color:var(--ink-2)}
     .ed-row input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:#fff}
     [hidden]{display:none!important}
-    @media print{.xm-tabbar,.xm-side,#clc-header,.edit-bar{display:none!important}.view{display:block!important}.event-visitor .view:not(#v-program):not(#v-venue){display:none!important}body{background:#fff}}
+    @media print{.xm-tabbar,.xm-side,#clc-header,.edit-bar{display:none!important}.view{display:block!important}.event-visitor #app,.event-visitor #tabbar{display:none!important}body{background:#fff}}
       .venue-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.venue-heading .h1{min-width:0;margin:0}.venue-heading #seatShareTools{flex-shrink:0}.seat-review-header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}.seat-review-header .seat-review-tools{margin:0;gap:5px;flex-wrap:nowrap;min-width:0}.seat-review-header .seat-review-tools .btn{white-space:nowrap;padding:8px 10px;font-size:clamp(.75rem,3.5vw,.95rem)}.seat-print-actions{display:flex;align-items:center;gap:5px;flex-shrink:0;margin:0}.seat-output-icon{display:grid;place-items:center;width:34px;height:34px;padding:7px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}.seat-output-icon svg{width:100%;height:100%}.seat-output-icon:hover{background:var(--snow)}.seat-output-icon:disabled{opacity:.45}
   </style>
 </head>
@@ -387,7 +387,7 @@
       <div class="xm-side-title"><small data-k="t.sideKicker">CHRISTMAS 2026</small><b data-k="t.sideTitle" style="white-space:pre-line">江翠加樂
 聖誕感恩餐會</b></div>
       <nav id="sideNav"></nav>
-      <div class="xm-side-foot" id="accessNote">🔒 總覽、菜單、籌備及報名限 SR Superuser。<br><span data-k="t.sideFoot">資料來源：彭園菜單（11/14）、場地圖、2025 餐會流程表。</span></div>
+      <div class="xm-side-foot" id="accessNote">🔒 所有餐會資訊限已登入的 SR Superuser。<br><span data-k="t.sideFoot">資料來源：彭園菜單（11/14）、場地圖、2025 餐會流程表。</span></div>
     </aside>
 
     <main class="xm-main">
@@ -1053,9 +1053,8 @@ Dear 【行政同工】：
       { id: 'registration', ico: '📝', label: '報名 ↗', href: REG_URL }
     ];
     let adminAccess = false;
-    let visitorSeatReady=false, visitorSeatUnsub=null;
-    const canReadSeats=()=>adminAccess||visitorSeatReady;
-    const publicViews = new Set(['program', 'venue']);
+    const canReadSeats=()=>adminAccess;
+    const publicViews = new Set();
     const navHtml = cls => VIEWS.filter(v => adminAccess || publicViews.has(v.id)).map(v => v.href
       ? `<a class="${cls}" href="${v.href}" target="_blank" rel="noopener noreferrer"><span class="ico" aria-hidden="true">${v.ico}</span><span>${v.label}</span></a>`
       : `<button type="button" class="${cls}" data-view="${v.id}"><span class="ico" aria-hidden="true">${v.ico}</span><span>${v.label}</span></button>`
@@ -1075,11 +1074,11 @@ Dear 【行政同工】：
       const hash=location.hash.slice(1);
       if(validEventTab(hash))return hash;
       try{const saved=sessionStorage.getItem(eventTabKey);if(validEventTab(saved))return saved;}catch(_){}
-      return adminAccess?'overview':'program';
+      return 'overview';
     }
     function show(id, push) {
       if (!validEventTab(id)) id=requestedEventTab();
-      if (!adminAccess && !publicViews.has(id)) id='program';
+      if (!adminAccess) return;
       document.querySelectorAll('.view').forEach(el => el.classList.toggle('on', el.id === 'v-' + id));
       document.querySelectorAll('[data-view]').forEach(b => { if (b.dataset.view === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
       if (push) {
@@ -2005,24 +2004,12 @@ Dear 【行政同工】：
     for(const event of ['pointerup','pointercancel','pointerleave','pointermove'])seatButton.addEventListener(event,stopShareHold);
     document.addEventListener('click',e=>{if(!e.target.closest('#seatShareTools'))seatMenu.hidden=true;});
     document.addEventListener('keydown',e=>{if(e.key==='Escape')seatMenu.hidden=true;if(e.target===seatButton&&(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))){e.preventDefault();openShareMenu();}});
-    const publicSeatDoc=()=>window.db.collection('system_config').doc('christmas2026_public_seats');
     const seatShareLink='https://clc-sr-portal.pages.dev/s';
-    function publicSeatPayload(data){
-      const floor=data.floor;
-      const tables=floor.tables.map(t=>({id:String(t.id),label:String(t.label),x:Number(t.x),y:Number(t.y),seats:Number(t.seats||10),main:!!t.main,people:[...(t.people||[])]}));
-      if(!tables.some(t=>t.people.length))throw Error('目前沒有已排桌名單');
-      const genders=floor.genderByName||{};
-      const genderByName=Object.fromEntries(tables.flatMap(t=>t.people.map(p=>{const n=seatName(p);return [n,['brother','sister','unknown'].includes(genders[n])?genders[n]:(/師母|媽媽|母親|姊$|姊妹$/.test(n)?'sister':/父親|弟兄$/.test(n)?'brother':'unknown')];})));
-      return {json:JSON.stringify({createdAt:new Date().toISOString(),tables,genderByName,layoutVersion:floor.layoutVersion||null}),updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
-    }
     async function seatShortUrl(){
-      if(!adminAccess||!canSave||!window.isSuperuser)throw Error('名單尚未完成同步');
+      if(!adminAccess||!window.isSuperuser)throw Error('請先登入');
       document.activeElement?.blur();
       if(saveTimer||activeSave||saveFailed){const ok=await (saveFailed&&!saveTimer&&!activeSave?save():flushSave());if(!ok)throw Error('名單尚未儲存成功');}
-      if(!adminAccess||!window.isSuperuser)throw Error('名單尚未完成同步');
-      const snap=await DOC().get({source:'server'});
-      if(!snap.exists)throw Error('名單尚未儲存');
-      await publicSeatDoc().set(publicSeatPayload(merge(JSON.parse(snap.data().json))));
+      if(!adminAccess||!window.isSuperuser)throw Error('請先登入');
       return seatShareLink;
     }
     seatButton.addEventListener('click',async()=>{if(seatShareLong){seatShareLong=false;return;}seatMenu.hidden=true;const target=window.open('about:blank','_blank');if(target)target.opener=null;try{const url=await seatShortUrl();if(target)target.location.replace(url);else location.assign(url);}catch(e){target?.close();toast('無法開啟名單：'+e.message);}});
@@ -2035,8 +2022,7 @@ Dear 【行政同工】：
         try{ta.select();ta.setSelectionRange(0,ta.value.length);copied=document.execCommand('copy');}catch(_){}finally{ta.remove();}
       }
       if(!copied){prompt('請複製網址',seatShareLink);return;}
-      // Publishing the authorized read-only roster is separate from clipboard success.
-      seatShortUrl().catch(e=>{console.error('公開名單同步失敗',e);toast('網址已複製，但公開名單同步失敗：'+e.message);});
+      // The shared URL now requires authorized login.
     });
     const seatPaperCss=`
     @page{size:A3 portrait;margin:0}
@@ -2270,6 +2256,7 @@ Dear 【行政同工】：
       }finally{host.remove();style.remove();}
     }
     $('programPrint').addEventListener('click',async()=>{
+      if(!adminAccess||!window.auth?.currentUser)return;
       const b=$('programPrint');b.disabled=true;
       try{await withProgramPaper(async paper=>{
         const frame=document.createElement('iframe');frame.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.append(frame);
@@ -2280,6 +2267,7 @@ Dear 【行政同工】：
       });}catch(e){toast(e.message);}finally{b.disabled=false;}
     });
     $('programPdf').addEventListener('click',async()=>{
+      if(!adminAccess||!window.auth?.currentUser)return;
       const b=$('programPdf');b.disabled=true;b.setAttribute('aria-busy','true');b.title='產生 PDF…';
       try{await loadSeatPdf();await withProgramPaper(async paper=>{
         const canvas=await html2pdf().set({margin:0,html2canvas:{scale:3,useCORS:true,backgroundColor:'#fff',scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:[]}}).from(paper).toCanvas().get('canvas');
@@ -2298,7 +2286,6 @@ Dear 【行政同工】：
       const payload=JSON.stringify(DATA), previous=activeSave;
       const job=(async()=>{if(previous)await previous;try{
         await DOC().set({json:payload,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:window.currentAdminEmail||''});
-        try{const published=await publicSeatDoc().get({source:'server'});if(published.exists)await publicSeatDoc().set(publicSeatPayload(JSON.parse(payload)));}catch(err){console.error('公開座位名單同步失敗',err);toast('管理資料已儲存，公開座位名單同步失敗');}
         saveFailed=false;return true;
       }catch(err){saveFailed=true;console.error(err);toast('儲存失敗（'+(err.code||err.message)+'）');return false;}})();
       activeSave=job;job.then(()=>{if(activeSave===job)activeSave=null;});return job;
@@ -2339,9 +2326,7 @@ Dear 【行政同工】：
           if(!snap.exists)return;
           const raw=JSON.parse(snap.data().json||'{}');
           if(!window.ChristmasVenueLayout.apply(raw.floor))return;
-          const pub=publicSeatDoc(),published=await tx.get(pub);
           tx.update(ref,{json:JSON.stringify(raw),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
-          if(published.exists&&raw.floor.tables.some(t=>(t.people||[]).length))tx.set(pub,publicSeatPayload(raw));
         });
       }catch(err){console.warn('場地桌位升級尚未寫入雲端',err);}
       finally{venueLayoutMigrationRunning=false;}
@@ -2378,43 +2363,23 @@ Dear 【行政同工】：
 
     /* ================= 權限：只有 SR Superuser ================= */
     renderAll();
-    // Visitor reads only the already-published seating snapshot, never the private event document.
-    function stopVisitorSeats(){
-      if(visitorSeatUnsub){visitorSeatUnsub();visitorSeatUnsub=null;}
-      visitorSeatReady=false;
-    }
-    function startVisitorSeats(){
-      if(adminAccess||visitorSeatUnsub||!window.db)return;
-      $('fpHint').textContent='正在讀取桌次名單…';
-      visitorSeatUnsub=publicSeatDoc().onSnapshot({includeMetadataChanges:true},snap=>{
-        if(adminAccess||snap.metadata.fromCache)return;
-        try{
-          if(!snap.exists)throw Error('座位名單尚未發布');
-          const data=JSON.parse(snap.data().json);
-          if(!Array.isArray(data.tables)||!data.tables.length)throw Error('名單格式不正確');
-          DATA.floor={...DATA.floor,tables:data.tables,genderByName:data.genderByName||{},unassigned:[],rosterTotal:null,layoutVersion:data.layoutVersion};
-          visitorSeatReady=true;renderFloor();
-        }catch(e){visitorSeatReady=false;DATA=merge(null);renderFloor();$('fpHint').textContent=e.message;}
-      },err=>{
-        if(adminAccess)return;
-        stopVisitorSeats();DATA=merge(null);renderFloor();$('fpHint').textContent='桌次名單讀取失敗，請重新整理。';
-      });
-    }
     function gate(a) {
-      const ok = !!window.isSuperuser;
+      const ok = !!(window.auth?.currentUser && window.isSuperuser);
       adminAccess = ok;
-      if(ok)stopVisitorSeats();
-      $('seatViewer').hidden=!ok;$('seatShareTools').hidden=!ok;$('seatPrintActions').hidden=!canReadSeats();
-      $('app').hidden = false; $('tabbar').hidden = false; $('gate').hidden = true; $('editBar').hidden = !ok;
+      $('seatViewer').hidden=!ok;$('seatShareTools').hidden=!ok;$('seatPrintActions').hidden=!ok;
+      $('app').hidden=!ok;$('tabbar').hidden=!ok;$('gate').hidden=ok;$('editBar').hidden=!ok;
+      $('gateTitle').textContent='請登入後查看聖誕餐會資訊';
+      $('gateText').textContent=window.auth?.currentUser?'此帳號沒有 SR Superuser 權限，請切換至授權帳號。':'所有餐會資訊、桌次與列印功能均須登入。';
+      $('gateLogin').style.display=window.auth?.currentUser?'none':'';
       if (!ok) {
         if (unsub) { unsub(); unsub = null; }
-        canSave = false; clearTimeout(saveTimer); saveTimer = null; pendingRemote = null;
-        editing = false; document.body.classList.remove('editing');
-        $('editToggle').textContent = '✏️ 編輯內容';
-        if(!visitorSeatReady)DATA = merge(null); tables=null;mainPeople=null;selTable = null; seatSearch='';seatSearchIndex=-1;seatUndo=null;clearSeatRange();clearPersonDrag(); Object.keys(seatFilters).forEach(k=>seatFilters[k]=''); renderAll();
+        canSave=false;clearTimeout(saveTimer);saveTimer=null;pendingRemote=null;
+        editing=false;document.body.classList.remove('editing');
+        $('editToggle').textContent='✏️ 編輯內容';
+        DATA=merge(null);tables=null;mainPeople=null;selTable=null;seatSearch='';seatSearchIndex=-1;seatUndo=null;clearSeatRange();clearPersonDrag();Object.keys(seatFilters).forEach(k=>seatFilters[k]='');closeSeatPopup();$('lb').classList.remove('on');renderAll();
       }
-      renderNav(); show(requestedEventTab());
-      if (ok) startSync(); else startVisitorSeats();
+      renderNav();
+      if(ok){show(requestedEventTab());startSync();}
     }
     gate(null);
     if (window.SR && window.SR.onAccess) window.SR.onAccess(gate);
