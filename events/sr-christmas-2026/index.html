@@ -1031,8 +1031,8 @@ Dear 【行政同工】：
       { id: 'registration', ico: '📝', label: '報名 ↗', href: REG_URL }
     ];
     let adminAccess = false;
-    let seatReadReady=false, seatReadUid=null, seatReadUnsub=null;
-    const canReadSeats=()=>adminAccess||seatReadReady;
+    let visitorSeatReady=false, visitorSeatUnsub=null;
+    const canReadSeats=()=>adminAccess||visitorSeatReady;
     const publicViews = new Set(['program', 'venue']);
     const navHtml = cls => VIEWS.filter(v => adminAccess || publicViews.has(v.id)).map(v => v.href
       ? `<a class="${cls}" href="${v.href}" target="_blank" rel="noopener noreferrer"><span class="ico" aria-hidden="true">${v.ico}</span><span>${v.label}</span></a>`
@@ -1993,7 +1993,6 @@ Dear 【行政同工】：
       return {json:JSON.stringify({createdAt:new Date().toISOString(),tables,genderByName,layoutVersion:floor.layoutVersion||null}),updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
     }
     async function seatShortUrl(){
-      if(!adminAccess&&seatReadReady)return seatShareLink;
       if(!adminAccess||!canSave||!window.isSuperuser)throw Error('名單尚未完成同步');
       document.activeElement?.blur();
       if(saveTimer||activeSave||saveFailed){const ok=await (saveFailed&&!saveTimer&&!activeSave?save():flushSave());if(!ok)throw Error('名單尚未儲存成功');}
@@ -2014,7 +2013,7 @@ Dear 【行政同工】：
       }
       if(!copied){prompt('請複製網址',seatShareLink);return;}
       // Publishing the authorized read-only roster is separate from clipboard success.
-      if(adminAccess)seatShortUrl().catch(e=>{console.error('公開名單同步失敗',e);toast('網址已複製，但公開名單同步失敗：'+e.message);});
+      seatShortUrl().catch(e=>{console.error('公開名單同步失敗',e);toast('網址已複製，但公開名單同步失敗：'+e.message);});
     });
     const seatPaperCss=`
     @page{size:A3 portrait;margin:0}
@@ -2056,7 +2055,7 @@ Dear 【行政同工】：
     .seat-paper .paper-brother{color:#315F9A}.seat-paper .paper-sister{color:#A33D70}
     `;
     function buildSeatPaper(){
-      if(!canReadSeats()||(adminAccess&&!canSave))throw Error('請先登入並等候雲端同步');
+      if(!adminAccess||!canSave||!window.isSuperuser)throw Error('請先登入並等候雲端同步');
       const ts=DATA.floor.tables;
       if(!ts.some(t=>seated(t)))throw Error('沒有已排桌名單');
       const regions=Object.keys(seatRegions),other='同工及其他',keys=[...regions,other];
@@ -2356,42 +2355,47 @@ Dear 【行政同工】：
 
     /* ================= 權限：只有 SR Superuser ================= */
     renderAll();
-    function stopSeatRead(){if(seatReadUnsub){seatReadUnsub();seatReadUnsub=null;}seatReadUid=null;seatReadReady=false;}
-    function updateSeatReadControls(){const read=canReadSeats();$('seatViewer').hidden=!read;$('seatShareTools').hidden=!read;$('seatPrintActions').hidden=!read;}
-    function startSeatRead(user){
-      if(!user||user.isAnonymous||!window.db)return;
-      const uid=user.uid;if(seatReadUid===uid&&seatReadUnsub)return;
-      stopSeatRead();seatReadUid=uid;
-      $('fpHint').textContent='正在同步桌次及名單…';
-      seatReadUnsub=publicSeatDoc().onSnapshot({includeMetadataChanges:true},snap=>{
-        if(adminAccess||seatReadUid!==uid||window.auth?.currentUser?.uid!==uid)return;
-        if(snap.metadata.fromCache)return;
-        try{if(!snap.exists)throw Error('座位名單尚未發布');const data=JSON.parse(snap.data().json);if(!Array.isArray(data.tables)||!data.tables.length)throw Error('名單格式不正確');
-          DATA.floor={...DATA.floor,tables:data.tables,genderByName:data.genderByName||{},unassigned:[],rosterTotal:null,layoutVersion:data.layoutVersion};seatReadReady=true;updateSeatReadControls();renderFloor();
-        }catch(e){seatReadReady=false;DATA=merge(null);updateSeatReadControls();renderFloor();$('fpHint').textContent=e.message;}
-      },err=>{if(seatReadUid!==uid||adminAccess)return;seatReadReady=false;DATA=merge(null);updateSeatReadControls();renderFloor();$('fpHint').textContent='名單同步失敗，請重新登入或聯絡同工。';});
+    // Visitor reads only the already-published seating snapshot, never the private event document.
+    function stopVisitorSeats(){
+      if(visitorSeatUnsub){visitorSeatUnsub();visitorSeatUnsub=null;}
+      visitorSeatReady=false;
+    }
+    function startVisitorSeats(){
+      if(adminAccess||visitorSeatUnsub||!window.db)return;
+      $('fpHint').textContent='正在讀取桌次名單…';
+      visitorSeatUnsub=publicSeatDoc().onSnapshot({includeMetadataChanges:true},snap=>{
+        if(adminAccess||snap.metadata.fromCache)return;
+        try{
+          if(!snap.exists)throw Error('座位名單尚未發布');
+          const data=JSON.parse(snap.data().json);
+          if(!Array.isArray(data.tables)||!data.tables.length)throw Error('名單格式不正確');
+          DATA.floor={...DATA.floor,tables:data.tables,genderByName:data.genderByName||{},unassigned:[],rosterTotal:null,layoutVersion:data.layoutVersion};
+          visitorSeatReady=true;renderFloor();
+        }catch(e){visitorSeatReady=false;DATA=merge(null);renderFloor();$('fpHint').textContent=e.message;}
+      },err=>{
+        if(adminAccess)return;
+        stopVisitorSeats();DATA=merge(null);renderFloor();$('fpHint').textContent='桌次名單讀取失敗，請重新整理。';
+      });
     }
     function gate(a) {
-      const user=window.auth?.currentUser;const uid=user&&!user.isAnonymous?user.uid:null;
-      const ok = !!window.isSuperuser&&!!uid;
+      const ok = !!window.isSuperuser;
       adminAccess = ok;
-      if(ok||seatReadUid!==uid)stopSeatRead();
-      updateSeatReadControls();
+      if(ok)stopVisitorSeats();
+      $('seatViewer').hidden=!ok;$('seatShareTools').hidden=!ok;$('seatPrintActions').hidden=!ok;
       $('app').hidden = false; $('tabbar').hidden = false; $('gate').hidden = true; $('editBar').hidden = !ok;
       if (!ok) {
         if (unsub) { unsub(); unsub = null; }
         canSave = false; clearTimeout(saveTimer); saveTimer = null; pendingRemote = null;
         editing = false; document.body.classList.remove('editing');
         $('editToggle').textContent = '✏️ 編輯內容';
-        if(!seatReadReady)DATA = merge(null); tables=null;mainPeople=null;selTable = null; seatSearch='';seatSearchIndex=-1;seatUndo=null;clearSeatRange();clearPersonDrag(); Object.keys(seatFilters).forEach(k=>seatFilters[k]=''); renderAll();
+        if(!visitorSeatReady)DATA = merge(null); tables=null;mainPeople=null;selTable = null; seatSearch='';seatSearchIndex=-1;seatUndo=null;clearSeatRange();clearPersonDrag(); Object.keys(seatFilters).forEach(k=>seatFilters[k]=''); renderAll();
       }
       renderNav(); show(requestedEventTab());
-      if (ok) startSync();else if(uid)startSeatRead(user);
+      if (ok) startSync(); else startVisitorSeats();
     }
     gate(null);
     if (window.SR && window.SR.onAccess) window.SR.onAccess(gate);
     else window.addEventListener('clc-admin-changed', () => gate({ canView: !!window.canViewAdmin }));
-    if(window.auth)window.auth.onAuthStateChanged(user=>{if(!user||user.isAnonymous){stopSeatRead();gate(null);}else if(!adminAccess)gate(null);});
   })();
   </script>
 </body>
