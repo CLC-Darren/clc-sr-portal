@@ -1358,6 +1358,7 @@ Dear 【行政同工】：
       if(seatPersonDrag)clearPersonDrag();
       const el=$('seatReview');
       el.hidden=!canReadSeats();$('seatReviewShell').hidden=!canReadSeats();
+      $('seatPrintActions').hidden=!canReadSeats();
       if(!canReadSeats()){el.replaceChildren();closeSeatPopup();return;}
       if(!adminAccess)seatView='overview';
       const ts=DATA.floor.tables;
@@ -2055,7 +2056,7 @@ Dear 【行政同工】：
     .seat-paper .paper-brother{color:#315F9A}.seat-paper .paper-sister{color:#A33D70}
     `;
     function buildSeatPaper(){
-      if(!adminAccess||!canSave||!window.isSuperuser)throw Error('請先登入並等候雲端同步');
+      if(!canReadSeats()||(adminAccess&&(!canSave||!window.isSuperuser)))throw Error('請等候桌次名單同步完成');
       const ts=DATA.floor.tables;
       if(!ts.some(t=>seated(t)))throw Error('沒有已排桌名單');
       const regions=Object.keys(seatRegions),other='同工及其他',keys=[...regions,other];
@@ -2381,7 +2382,7 @@ Dear 【行政同工】：
       const ok = !!window.isSuperuser;
       adminAccess = ok;
       if(ok)stopVisitorSeats();
-      $('seatViewer').hidden=!ok;$('seatShareTools').hidden=!ok;$('seatPrintActions').hidden=!ok;
+      $('seatViewer').hidden=!ok;$('seatShareTools').hidden=!ok;$('seatPrintActions').hidden=!canReadSeats();
       $('app').hidden = false; $('tabbar').hidden = false; $('gate').hidden = true; $('editBar').hidden = !ok;
       if (!ok) {
         if (unsub) { unsub(); unsub = null; }
