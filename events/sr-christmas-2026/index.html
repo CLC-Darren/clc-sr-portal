@@ -126,6 +126,11 @@
     .budget-ledger-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0}
     .budget-ledger-row+.budget-ledger-row{border-top:1px solid var(--line)}
     .budget-amount{width:132px;max-width:48%;text-align:right;color:var(--ink);font:inherit;font-weight:800;font-variant-numeric:tabular-nums;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;appearance:textfield}
+    .budget-expense-name{flex:1;min-width:0;width:100%;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px}
+    .budget-expense-name:disabled{background:transparent;border-color:transparent;opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink);padding-left:0}
+    .budget-expense-remove{flex:none;padding:4px 8px;min-height:32px}
+    .budget-expense-row{gap:6px}
+    .budget-expense-row .budget-amount{flex:0 1 132px;min-width:66px}
     .budget-amount:disabled{background:transparent;border-color:transparent;opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink)}
     .budget-amount::-webkit-inner-spin-button,.budget-amount::-webkit-outer-spin-button{appearance:none;margin:0}
     .budget-subtotal{font-weight:800;border-top:1px solid var(--line);padding-top:12px}
@@ -583,8 +588,8 @@
                 </div>
                 <section class="budget-section" aria-label="其他支出">
                   <div class="budget-section-heading">二、其他預估支出</div>
-                  <div class="budget-ledger-row"><label for="budgetRaffle">摸彩金</label><input id="budgetRaffle" class="budget-amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" data-budget-field="raffle" disabled></div>
-                  <div class="budget-ledger-row"><label for="budgetMisc">雜費</label><input id="budgetMisc" class="budget-amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" data-budget-field="misc" disabled></div>
+                  <div id="budgetExpenseRows"></div>
+                  <button id="budgetExpenseAdd" class="btn btn-soft" type="button" hidden style="min-height:32px;margin-top:6px">＋ 新增支出</button>
                   <div class="budget-ledger-row budget-subtotal"><span>其他支出小計</span><strong class="money" id="budgetExtra">—</strong></div>
                   <div class="budget-ledger-row budget-subtotal"><span>預估支出合計</span><strong class="money" id="budgetExpenses">—</strong></div>
                 </section>
@@ -926,6 +931,14 @@ Dear 【行政同工】：
       for(const [amount,plan] of planByAmount)if(!seen.has(amount))out.push([...plan]);
       return out;
     }
+    function normalizeExpenses(budget){
+      // Legacy fixed amounts are migrated only when the array is absent; an empty array means all items were deliberately removed.
+      if(!Array.isArray(budget.expenses))return [{name:'摸彩金',amount:budget.raffle},{name:'雜費',amount:budget.misc}];
+      return budget.expenses.filter(row=>row&&typeof row==='object').map(row=>{
+        const amount=Number(row.amount);
+        return {name:typeof row.name==='string'?row.name.slice(0,100):'支出',amount:Number.isFinite(amount)&&amount>=0?Math.min(100000000,Math.trunc(amount)):0};
+      });
+    }
     const merge = remote => {
       const d = clone(DEFAULTS);
       Object.keys(remote || {}).forEach(k => {
@@ -937,6 +950,7 @@ Dear 【行政同工】：
         const v=d.budget[k];
         d.budget[k]=v===null||v===''||v===undefined? (k==='donation'?null:DEFAULTS.budget[k]):(Number.isFinite(Number(v))&&Number(v)>=0?Math.min(100000000,Math.trunc(Number(v))):DEFAULTS.budget[k]);
       }
+      d.budget.expenses=normalizeExpenses(d.budget);
       if(Array.isArray(remote?.history)&&remote.history.some(r=>Array.isArray(r)&&r.length<5)){
         d.historyLegacy=clone(remote.history);
         d.history=migrateHistory(remote.history);
@@ -1183,8 +1197,26 @@ Dear 【行政同工】：
       return {mainCost,otherCost,total:mainCost+otherCost,equiv:main/10+other,people:main+other*10};
     }
     function budgetTotals(meal,budget){
-      const extra=budget.raffle+budget.misc,expenses=meal+extra,income=budget.donation;
+      const extra=budget.expenses.reduce((sum,row)=>sum+row.amount,0),expenses=meal+extra,income=budget.donation;
       return {extra,expenses,income,net:income===null?null:expenses-income};
+    }
+    function canEditBudget(){return adminAccess&&editing&&canSave;}
+    function renderExpenseRows(){
+      const root=$('budgetExpenseRows'),rows=DATA.budget.expenses,editable=canEditBudget();
+      // Keep the same input elements while typing to preserve focus and the mobile keyboard.
+      if(root.children.length!==rows.length || [...root.children].some((el,i)=>Number(el.dataset.expenseIndex)!==i)){
+        root.innerHTML=rows.map((_,i)=>`<div class="budget-ledger-row budget-expense-row" data-expense-index="${i}"><input class="budget-expense-name" type="text" maxlength="100" data-expense-field="name" aria-label="支出項目名稱" placeholder="支出項目"><input class="budget-amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" data-expense-field="amount" aria-label="支出金額"><button type="button" class="btn btn-soft budget-expense-remove" data-expense-remove aria-label="刪除支出">✕</button></div>`).join('');
+      }
+      [...root.children].forEach((el,i)=>{
+        const row=rows[i];
+        for(const field of ['name','amount']){
+          const input=el.querySelector('[data-expense-field="'+field+'"]');
+          input.disabled=!editable;
+          if(document.activeElement!==input)input.value=row[field];
+        }
+        el.querySelector('[data-expense-remove]').hidden=!editable;
+      });
+      $('budgetExpenseAdd').hidden=!editable;
     }
     function renderBudget(){
       const {main,other}=budgetInputs(),b=calculateBudget(price,main,other);
@@ -1194,6 +1226,7 @@ Dear 【行政同工】：
       $('total').textContent=fmt(b.total);
       $('totalNote').textContent='主桌：'+main+' 人 × '+fmt(price/10)+' = '+fmt(b.mainCost)+'\n其他：'+other+' 桌 × '+fmt(price)+' = '+fmt(b.otherCost)+'\n合計 '+b.equiv.toFixed(1)+' 桌（計費）・預估 '+b.people+' 人';
       const totals=budgetTotals(b.total,DATA.budget);
+      renderExpenseRows();
       for(const input of document.querySelectorAll('[data-budget-field]')){
         const v=DATA.budget[input.dataset.budgetField];
         input.disabled=!(adminAccess&&editing&&canSave);
@@ -1619,6 +1652,35 @@ Dear 【行政同工】：
       });
       input.addEventListener('blur',()=>{input.value=DATA.budget[input.dataset.budgetField]??'';if(pendingRemote)setTimeout(applyRemote,0);});
     }
+    const expenseRoot=$('budgetExpenseRows');
+    function expenseFor(input){
+      const el=input.closest('[data-expense-index]');
+      return el?DATA.budget.expenses[Number(el.dataset.expenseIndex)]:null;
+    }
+    expenseRoot.addEventListener('input',e=>{
+      const input=e.target.closest('[data-expense-field]');
+      if(!input||!canEditBudget())return;
+      const row=expenseFor(input);if(!row)return;
+      if(input.dataset.expenseField==='name')row.name=input.value.slice(0,100);
+      else{const n=Number(input.value);if(input.value===''||!Number.isInteger(n)||n<0||n>100000000)return;row.amount=n;}
+      renderBudget();queueSave();
+    });
+    expenseRoot.addEventListener('focusout',e=>{
+      const input=e.target.closest('[data-expense-field]');if(!input)return;
+      const row=expenseFor(input);if(row)input.value=row[input.dataset.expenseField];
+      if(pendingRemote)setTimeout(applyRemote,0);
+    });
+    expenseRoot.addEventListener('click',e=>{
+      const button=e.target.closest('[data-expense-remove]');if(!button||!canEditBudget())return;
+      const index=Number(button.closest('[data-expense-index]').dataset.expenseIndex);
+      if(!DATA.budget.expenses[index]||!confirm('確定刪除這筆支出？'))return;
+      DATA.budget.expenses.splice(index,1);renderBudget();queueSave();
+    });
+    $('budgetExpenseAdd').addEventListener('click',()=>{
+      if(!canEditBudget())return;
+      DATA.budget.expenses.push({name:'新增支出',amount:0});renderBudget();queueSave();
+      const input=expenseRoot.lastElementChild.querySelector('[data-expense-field="name"]');input.focus();input.select();
+    });
     $('tplSeg').addEventListener('click', e => { const b = e.target.closest('[data-tpl]'); if (b) { tpl = +b.dataset.tpl; renderTpl(); applyEditable(); } });
     $('tplCopy').addEventListener('click', () => copy($('tplText').value));
     $('tplText').addEventListener('input', () => { if (editing) { DATA.templates[tpl].text = $('tplText').value; queueSave(); } });
@@ -2293,7 +2355,7 @@ Dear 【行政同工】：
     function applyRemote() {
       if (!pendingRemote||saveTimer||activeSave||saveFailed||seatPersonDrag) return;
       const a = document.activeElement;
-      if (editing && a && a.closest && (a.closest('[data-k]') || a.closest('#tablePanel') || a.closest('[data-seat-field]') || a.closest('[data-budget-field]') || a.id === 'seatSearch' || a.id === 'tplText')) return; // 正在打字時先不覆蓋
+      if (editing && a && a.closest && (a.closest('[data-k]') || a.closest('#tablePanel') || a.closest('[data-seat-field]') || a.closest('[data-budget-field]') || a.closest('[data-expense-field]') || a.id === 'seatSearch' || a.id === 'tplText')) return; // 正在打字時先不覆蓋
       DATA = merge(pendingRemote); pendingRemote = null; clearSeatRange();clearPersonDrag();
       try { localStorage.setItem(KEY, JSON.stringify(DATA.todoDone || {})); } catch (err) {}
       renderAll();
