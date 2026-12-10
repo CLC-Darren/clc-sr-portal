@@ -668,7 +668,7 @@
       staffingVersion: '20261203',
       programVersion: '20261203-songs',
       seatingVersion: '20261204-round1',
-      prizeVersion: '20261208-attachment',
+      prizeVersion: '20261210-gold-district-v1',
       hero: { year: '2026', title: '加樂聖誕餐會', top: 'MERRY', script: 'Christmas', bottom: 'HAPPY NEW YEAR' },
       start: '2026-12-10T12:00',
       t: {},
@@ -728,9 +728,9 @@
           { t: '12:20', end: '12:40', ttl: '第一階段抽獎', who: '夢凌主持、明玉協助', desc: '', prizes: ['三獎 全聯 $200 ×5（漢威牧師抽）', '金芳區長特別獎 $200 ×10'] },
           { t: '12:40', end: '13:00', ttl: '第二階段・江翠大明星', who: '夢凌主持、尹遴姊獻唱、音控播放詩歌', desc: '歌曲：一翦梅、流水年華',
             links: [['一翦梅', 'https://www.youtube.com/watch?v=oXzAkRY3myE'], ['流水年華', 'https://youtu.be/S7-BB3M2oZw']],
-            prizes: ['二獎 全聯 $500 ×4（麗娟師母抽）', '金芳區長特別獎 $500 ×4', '菡翎區長特別獎 新光三越 $1,000 ×3'] },
+            prizes: ['二獎 全聯 $500 ×4（麗娟師母抽）', '金芳區長特別獎 $500 ×6', '菡翎區長特別獎 新光三越 $1,000 ×3'] },
           { t: '13:00', end: '13:20', ttl: '第三階段・雪人出場', who: '夢凌主持；健誠著雪人裝、榮中協助', desc: '邀請新朋友上台領小禮物、和雪人拍照。',
-            prizes: ['菡翎區長特別獎 陶板屋雙人餐券 ×3（菡翎區長抽）', '金芳區長特別獎 $1,000 ×2', '一獎 全聯 $1,000 ×3（振華牧師抽）'] }
+            prizes: ['菡翎區長特別獎 陶板屋雙人餐券 ×3（菡翎區長抽）', '金芳區長特別獎 $1,000 ×1', '一獎 全聯 $1,000 ×3（振華牧師抽）'] }
         ]},
         { phase: '結束', key: 'end', items: [
           { t: '13:30', end: '', ttl: '用餐結束・撤收', who: '', desc: '背景音樂播放聖誕音樂清單。', links: [['聖誕音樂清單', 'https://www.youtube.com/watch?v=WqKBnAON4zk']] }
@@ -773,8 +773,8 @@
         ['一獎', '全聯禮券 $1,000', '3', '3000', '第三階段'],
         ['二獎', '全聯禮券 $500', '4', '2000', '第二階段'],
         ['三獎', '全聯禮券 $200', '5', '1000', '第一階段'],
-        ['金芳區長獎', '$1,000', '2', '2000', '第三階段'],
-        ['金芳區長獎', '$500', '4', '2000', '第二階段'],
+        ['金芳區長獎', '$1,000', '1', '1000', '第三階段'],
+        ['金芳區長獎', '$500', '6', '3000', '第二階段'],
         ['金芳區長獎', '$200', '10', '2000', '第一階段']
       ],
       todo: [
@@ -904,6 +904,27 @@ Dear 【行政同工】：
       data.recordingTodoVersion='20261209';
       return true;
     }
+    // Targeted migration: keep all other raffle rows and existing drawer/order fields.
+    function updateGoldPrizes(rows) {
+      const plans = [
+        ['金芳區長獎', '$1,000', '1', '1000', '第三階段'],
+        ['金芳區長獎', '$500', '6', '3000', '第二階段'],
+        ['金芳區長獎', '$200', '10', '2000', '第一階段']
+      ];
+      const planByAmount = new Map(plans.map(p=>[Number(p[1].replace(/[^0-9]/g,'')),p]));
+      const seen = new Set(), out=[];
+      for(const row of (Array.isArray(rows)?rows:clone(DEFAULTS.prizes))) {
+        const name=String(row[0]||'').trim();
+        const amount=Number(String(row[1]||'').replace(/[,，]/g,'').match(/(?:NT\$|\$|新臺幣|新台幣)\s*(\d+)|\b(\d+)\s*元|^\s*(\d+)\s*$/)?.slice(1).find(Boolean));
+        const plan=/^金[芳方]區長/.test(name)?planByAmount.get(amount):null;
+        if(!plan){out.push([...row]);continue;}
+        if(seen.has(amount))continue;
+        seen.add(amount);
+        const next=[...row];next[2]=plan[2];next[3]=plan[3];next[4]=plan[4];out.push(next);
+      }
+      for(const [amount,plan] of planByAmount)if(!seen.has(amount))out.push([...plan]);
+      return out;
+    }
     const merge = remote => {
       const d = clone(DEFAULTS);
       Object.keys(remote || {}).forEach(k => {
@@ -996,7 +1017,7 @@ Dear 【行政同工】：
       }
       if (!remote || remote.prizeVersion !== DEFAULTS.prizeVersion) {
         d.prizeVersion = DEFAULTS.prizeVersion;
-        d.prizes = clone(DEFAULTS.prizes);
+        d.prizes = updateGoldPrizes(d.prizes);
       }
       // Extend existing cloud rows without resetting prizes, amounts, counts, or stages.
       d.prizes = (d.prizes||[]).map(p=>{
@@ -2300,7 +2321,7 @@ Dear 【行政同工】：
           if (!snap.exists) return;
           const raw=JSON.parse(snap.data().json || '{}');
           if (raw.prizeVersion === DEFAULTS.prizeVersion) return;
-          raw.prizes=clone(DEFAULTS.prizes);
+          raw.prizes=updateGoldPrizes(raw.prizes);
           raw.prizeVersion=DEFAULTS.prizeVersion;
           tx.update(ref,{json:JSON.stringify(raw),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
         });
