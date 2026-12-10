@@ -204,8 +204,12 @@ service cloud.firestore {
 
     // ---------- 系統設定（首頁背景影片等）：所有人可讀，僅 Admin 可寫 ----------
     match /system_config/{doc} {
-      allow read: if true;
-      allow write: if doc != 'roster_editing' && isAdmin();
+      allow read: if doc != 'christmas2026_public_seats';
+      allow write: if doc != 'roster_editing' && doc != 'christmas2026_public_seats' && isAdmin();
+    }
+    // Retired public roster: only Superuser can read or remove the old snapshot.
+    match /system_config/christmas2026_public_seats {
+      allow get, delete: if bootstrapAdmin();
     }
 
     // ---------- SR 名單資料 ----------
