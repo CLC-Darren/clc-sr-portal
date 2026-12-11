@@ -126,6 +126,11 @@
     .budget-ledger-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0}
     .budget-ledger-row+.budget-ledger-row{border-top:1px solid var(--line)}
     .budget-amount{width:132px;max-width:48%;text-align:right;color:var(--ink);font:inherit;font-weight:800;font-variant-numeric:tabular-nums;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;appearance:textfield}
+    .budget-expense-name{flex:1;min-width:0;width:100%;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px}
+    .budget-expense-name:disabled{background:transparent;border-color:transparent;opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink);padding-left:0}
+    .budget-expense-remove{flex:none;padding:4px 8px;min-height:32px}
+    .budget-expense-row{gap:6px}
+    .budget-expense-row .budget-amount{flex:0 1 132px;min-width:66px}
     .budget-amount:disabled{background:transparent;border-color:transparent;opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink)}
     .budget-amount::-webkit-inner-spin-button,.budget-amount::-webkit-outer-spin-button{appearance:none;margin:0}
     .budget-subtotal{font-weight:800;border-top:1px solid var(--line);padding-top:12px}
@@ -173,7 +178,9 @@
     .tl li{position:relative;display:grid;grid-template-columns:76px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
     .tl li:first-child{border-top:0}
     .tl .t{font-weight:900;color:var(--red);font-variant-numeric:tabular-nums;font-size:.95rem;line-height:1.3}
-    .tl .t small{display:block;color:var(--ink-2);font-weight:700;font-size:.7rem}
+    .tl .t{display:flex;flex-direction:column;align-items:center;align-self:start;white-space:nowrap;text-align:center}
+    .tl .t .time-stem{display:block;width:1px;height:9px;background:currentColor;opacity:.65;flex:none;margin:3px 0}
+    .tl .t .time-end{display:block;color:inherit;font:inherit;white-space:nowrap}
     .tl .ttl{font-weight:900;font-size:1rem}
     .tl .who{font-size:.82rem;color:var(--pine);font-weight:800;margin-top:3px}
     .tl .desc{font-size:.86rem;color:var(--ink-2);margin-top:3px;line-height:1.6}
@@ -363,7 +370,7 @@
     .ed-row{align-items:center;gap:10px;margin-top:12px;font-size:.85rem;font-weight:800;color:var(--ink-2)}
     .ed-row input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:#fff}
     [hidden]{display:none!important}
-    @media print{.xm-tabbar,.xm-side,#clc-header,.edit-bar{display:none!important}.view{display:block!important}.event-visitor .view:not(#v-program):not(#v-venue){display:none!important}body{background:#fff}}
+    @media print{.xm-tabbar,.xm-side,#clc-header,.edit-bar{display:none!important}.view{display:block!important}.event-visitor #app,.event-visitor #tabbar{display:none!important}body{background:#fff}}
       .venue-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.venue-heading .h1{min-width:0;margin:0}.venue-heading #seatShareTools{flex-shrink:0}.seat-review-header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}.seat-review-header .seat-review-tools{margin:0;gap:5px;flex-wrap:nowrap;min-width:0}.seat-review-header .seat-review-tools .btn{white-space:nowrap;padding:8px 10px;font-size:clamp(.75rem,3.5vw,.95rem)}.seat-print-actions{display:flex;align-items:center;gap:5px;flex-shrink:0;margin:0}.seat-output-icon{display:grid;place-items:center;width:34px;height:34px;padding:7px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}.seat-output-icon svg{width:100%;height:100%}.seat-output-icon:hover{background:var(--snow)}.seat-output-icon:disabled{opacity:.45}
   </style>
 </head>
@@ -385,7 +392,7 @@
       <div class="xm-side-title"><small data-k="t.sideKicker">CHRISTMAS 2026</small><b data-k="t.sideTitle" style="white-space:pre-line">江翠加樂
 聖誕感恩餐會</b></div>
       <nav id="sideNav"></nav>
-      <div class="xm-side-foot" id="accessNote">🔒 總覽、菜單、籌備及報名限 SR Superuser。<br><span data-k="t.sideFoot">資料來源：彭園菜單（11/14）、場地圖、2025 餐會流程表。</span></div>
+      <div class="xm-side-foot" id="accessNote">🔒 所有餐會資訊限已登入的 SR Superuser。<br><span data-k="t.sideFoot">資料來源：彭園菜單（11/14）、場地圖、2025 餐會流程表。</span></div>
     </aside>
 
     <main class="xm-main">
@@ -403,6 +410,9 @@
               <h2 class="h2" id="next-year-title">明年餐會籌備檢討</h2>
               <p style="margin:8px 0;line-height:1.6">今年同工報名人數過多，明年起需規劃各組服事同工名額上限及邀請資格，研議是否以核心同工為優先邀請對象，建立更完善的報名與邀請機制。</p>
               <p style="margin:8px 0 0;line-height:1.6">另須一併討論講員等人員是否邀請、邀請對象與原則。以上為待討論事項，尚未定案。</p>
+              <p style="margin:8px 0 0;line-height:1.6"><strong>年度紀念杯：</strong>自 2027 年起，每年聖誕節贈送彩虹媽媽戲劇團員當年度專屬設計的紀念杯。</p>
+              <p style="margin:8px 0 0;line-height:1.6"><strong>幼兒園幼童肖像保護：</strong>自 2027 年起，外來幼兒園小朋友不拍照、不錄影；事前提醒攝影及影音同工，避免將幼童拍入活動紀錄。</p>
+              <p style="margin:8px 0 0;line-height:1.6"><strong>2027 餐會表演必選曲：</strong>《童年》 — <a href="https://www.youtube.com/watch?v=caQzKz4Zi-A&amp;list=RDcaQzKz4Zi-A&amp;start_radio=1" target="_blank" rel="noopener noreferrer">YouTube 參考影片</a>。此曲為必選曲，籌備時須納入表演曲目。</p>
             </section>
             <section class="card" aria-labelledby="raffle-title">
               <h2 class="h2" id="raffle-title">今年的摸彩獎券</h2>
@@ -446,7 +456,7 @@
         <div class="stack">
           <div>
             <div class="kicker" style="color:var(--gold)">PROGRAM</div>
-            <h1 class="h1" id="t-program" data-k="t.pgTitle">當天流程</h1>
+            <div class="venue-heading"><h1 class="h1" id="t-program" data-k="t.pgTitle">當天流程</h1><div id="programPrintActions" class="seat-print-actions"><button class="seat-output-icon" id="programPrint" type="button" title="列印 A4" aria-label="列印 A4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM17 12h1"/></svg></button><button class="seat-output-icon" id="programPdf" type="button" title="下載 PDF" aria-label="下載 PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 11v7m-3-3 3 3 3-3"/></svg></button></div></div>
             <p class="sub" data-k="t.pgSub">抽獎內容依「籌備 → 獎項」即時顯示；抽獎時段依流程安排。</p>
           </div>
           <div class="seg" role="group" aria-label="流程篩選" id="progSeg"></div>
@@ -513,7 +523,7 @@
             </div>
             <div class="card fp-panel" id="tablePanel"></div>
           </div>
-          <div class="card" id="seatReviewShell" hidden><div id="seatReviewHeader" class="seat-review-header"><div id="seatReviewTabs" class="seat-review-tools" role="tablist"></div><div id="seatPrintActions" class="seat-print-actions" hidden><button class="seat-output-icon" id="seatPrint" type="button" title="列印 A3" aria-label="列印 A3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM17 12h1"/></svg></button><button class="seat-output-icon" id="seatPdf" type="button" title="下載 PDF" aria-label="下載 PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 11v7m-3-3 3 3 3-3"/></svg></button></div></div><div id="seatReview" hidden></div></div>
+          <div class="card" id="seatReviewShell" hidden><div id="seatReviewHeader" class="seat-review-header"><div id="seatReviewTabs" class="seat-review-tools" role="tablist"></div><div id="seatPrintActions" class="seat-print-actions" hidden><button class="seat-output-icon" id="seatPrint" type="button" title="列印 A3（2 頁）" aria-label="列印 A3（2 頁）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM17 12h1"/></svg></button><button class="seat-output-icon" id="seatPdf" type="button" title="下載 PDF" aria-label="下載 PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 11v7m-3-3 3 3 3-3"/></svg></button></div></div><div id="seatReview" hidden></div></div>
           <div id="seatPopup" class="seat-popup" hidden><section id="seatPopupPanel" class="seat-popup-panel seat-card" role="dialog" aria-modal="true" aria-label="桌次名單"></section></div>
           <!-- 最下方三個區塊 -->
           <div class="grid3">
@@ -579,8 +589,8 @@
                 </div>
                 <section class="budget-section" aria-label="其他支出">
                   <div class="budget-section-heading">二、其他預估支出</div>
-                  <div class="budget-ledger-row"><label for="budgetRaffle">摸彩金</label><input id="budgetRaffle" class="budget-amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" data-budget-field="raffle" disabled></div>
-                  <div class="budget-ledger-row"><label for="budgetMisc">雜費</label><input id="budgetMisc" class="budget-amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" data-budget-field="misc" disabled></div>
+                  <div id="budgetExpenseRows"></div>
+                  <button id="budgetExpenseAdd" class="btn btn-soft" type="button" hidden style="min-height:32px;margin-top:6px">＋ 新增支出</button>
                   <div class="budget-ledger-row budget-subtotal"><span>其他支出小計</span><strong class="money" id="budgetExtra">—</strong></div>
                   <div class="budget-ledger-row budget-subtotal"><span>預估支出合計</span><strong class="money" id="budgetExpenses">—</strong></div>
                 </section>
@@ -615,10 +625,11 @@
               </div>
               <figure style="margin:12px 0 14px;text-align:center"><img src="./images/raffle-ticket-2026.svg?v=2" alt="2026 江翠加樂聖誕感恩餐會抽獎券示意" width="990" height="284" style="display:block;width:100%;max-width:650px;height:auto;margin:auto;border:1px dashed #a6a6a6;border-radius:0"><figcaption class="muted" style="font-size:.78rem;margin-top:5px">抽獎券樣式</figcaption></figure>
               <div class="scroll-x"><table class="xt" style="margin-top:8px">
-                <thead><tr><th>獎項</th><th>內容</th><th class="r">名額</th><th class="r">小計</th><th>階段</th></tr></thead>
+                <thead><tr><th>獎項</th><th>內容</th><th class="r">名額</th><th class="r">小計</th><th>階段</th><th>抽獎人</th><th class="r">順序</th></tr></thead>
                 <tbody id="prizeRows"></tbody>
               </table></div><button type="button" class="ed rt-add" data-add="prizes">＋ 新增獎項</button>
               <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn btn-soft" type="button" id="raffleTicketPrint">🖨 列印抽獎券</button><button class="btn btn-soft" type="button" id="rafflePrizePrint">🖨 列印獎項紅包</button></div><p class="muted" style="font-size:.78rem">A4 直式・實際大小 100%・關閉頁首及頁尾。抽獎券每頁 5 張，紅包標籤依獎項名額自動展開。可於列印視窗另存 PDF。</p>
+              <p class="muted" style="font-size:.78rem;margin:8px 0">抽獎人與順序直接連動當天流程及 A4 流程表；同階段依順序數字由小到大抽獎（未填順序視為 50）。</p>
               <p class="muted" style="font-size:.78rem;margin:8px 0 0" data-k="t.przNote">抽獎券：「2026 江翠加樂 聖誕感恩餐會｜桌號、姓名」，入場時發放。</p>
             </div>
           </div>
@@ -649,6 +660,7 @@
   <script>window.CLC_PAGE_ROOT = '../../';</script>
   <script src="../../header.js?v=20261203-popup"></script><script src="https://clc-dx04.pages.dev/shared/header/site-header.v1.js?v=7"></script>
   <script src="../../js/sr-data.js?v=20261112-leaders"></script>
+  <script src="./venue-layout.js?v=20261209"></script>
   <script>
   (function () {
     const $ = id => document.getElementById(id);
@@ -663,11 +675,12 @@
       staffingVersion: '20261203',
       programVersion: '20261203-songs',
       seatingVersion: '20261204-round1',
-      prizeVersion: '20261208-attachment',
+      prizeVersion: '20261210-gold-district-v1',
       hero: { year: '2026', title: '加樂聖誕餐會', top: 'MERRY', script: 'Christmas', bottom: 'HAPPY NEW YEAR' },
       start: '2026-12-10T12:00',
       t: {},
       todoDone: {},
+      recordingTodoVersion: null,
       budget: {raffle:6000,misc:3000,donation:null},
       facts: [
         ['日期', '12/10（四）', '午餐・12:00 開席'],
@@ -711,7 +724,7 @@
           { t: '11:00', end: '', ttl: '節目組、音控就位', who: '節目：夢凌、明玉｜音控投影：睿閎', desc: '帶摸彩箱、摸彩券、原子筆；可先支援招待。' },
           { t: '11:30', end: '', ttl: '接駁車出發', who: '振隆、孝明', desc: '載行動不便長輩到彭園；不參加餐會的長輩到彭園後再載回家。' },
           { t: '11:30', end: '12:00', ttl: '彭園 1 樓協助上下車', who: '淑珠、阿忠', desc: '並引導長輩上樓。' },
-          { t: '11:40', end: '', ttl: '路隊出發', who: '帶隊：永健牧師｜壓後：宋傳道、漢威傳道', desc: '小組長協助引導。' },
+          { t: '11:40', end: '', ttl: '路隊出發', who: '帶隊：永健牧師｜壓後：宋傳道、漢威牧師', desc: '小組長協助引導。' },
           { t: '11:50', end: '12:00', ttl: '入場・發摸彩券', who: '夢凌、明玉', desc: '' }
         ]},
         { phase: '開場', key: 'open', items: [
@@ -719,12 +732,12 @@
           { t: '12:10', end: '', ttl: '謝飯禱告', who: '振華牧師', desc: '' }
         ]},
         { phase: '抽獎', key: 'draw', items: [
-          { t: '12:20', end: '12:40', ttl: '第一階段抽獎', who: '夢凌主持、明玉協助', desc: '', prizes: ['三獎 全聯 $200 ×5（漢威傳道抽）', '金芳區長特別獎 $200 ×10'] },
+          { t: '12:20', end: '12:40', ttl: '第一階段抽獎', who: '夢凌主持、明玉協助', desc: '', prizes: ['三獎 全聯 $200 ×5（漢威牧師抽）', '金芳區長特別獎 $200 ×10'] },
           { t: '12:40', end: '13:00', ttl: '第二階段・江翠大明星', who: '夢凌主持、尹遴姊獻唱、音控播放詩歌', desc: '歌曲：一翦梅、流水年華',
             links: [['一翦梅', 'https://www.youtube.com/watch?v=oXzAkRY3myE'], ['流水年華', 'https://youtu.be/S7-BB3M2oZw']],
-            prizes: ['二獎 全聯 $500 ×4（麗娟師母抽）', '金芳區長特別獎 $500 ×4', '菡翎區長特別獎 新光三越 $1,000 ×3'] },
+            prizes: ['二獎 全聯 $500 ×4（麗娟師母抽）', '金芳區長特別獎 $500 ×6', '菡翎區長特別獎 新光三越 $1,000 ×3'] },
           { t: '13:00', end: '13:20', ttl: '第三階段・雪人出場', who: '夢凌主持；健誠著雪人裝、榮中協助', desc: '邀請新朋友上台領小禮物、和雪人拍照。',
-            prizes: ['菡翎區長特別獎 陶板屋雙人餐券 ×3（菡翎區長抽）', '金芳區長特別獎 $1,000 ×2', '一獎 全聯 $1,000 ×3（振華牧師抽）'] }
+            prizes: ['菡翎區長特別獎 陶板屋雙人餐券 ×3（菡翎區長抽）', '金芳區長特別獎 $1,000 ×1', '一獎 全聯 $1,000 ×3（振華牧師抽）'] }
         ]},
         { phase: '結束', key: 'end', items: [
           { t: '13:30', end: '', ttl: '用餐結束・撤收', who: '', desc: '背景音樂播放聖誕音樂清單。', links: [['聖誕音樂清單', 'https://www.youtube.com/watch?v=WqKBnAON4zk']] }
@@ -767,8 +780,8 @@
         ['一獎', '全聯禮券 $1,000', '3', '3000', '第三階段'],
         ['二獎', '全聯禮券 $500', '4', '2000', '第二階段'],
         ['三獎', '全聯禮券 $200', '5', '1000', '第一階段'],
-        ['金芳區長獎', '$1,000', '2', '2000', '第三階段'],
-        ['金芳區長獎', '$500', '4', '2000', '第二階段'],
+        ['金芳區長獎', '$1,000', '1', '1000', '第三階段'],
+        ['金芳區長獎', '$500', '6', '3000', '第二階段'],
         ['金芳區長獎', '$200', '10', '2000', '第一階段']
       ],
       todo: [
@@ -787,6 +800,7 @@
         ['12/07', '新朋友小禮物、雪人裝', ''],
         ['12/07', '安排接駁車與彭園 1 樓協助同工', ''],
         ['12/09', '前一天提醒小組長', '座位表更新在記事本'],
+        ["12/10","彩虹媽媽戲劇演出｜錄影與剪輯","請影音團隊於上午 10:30 聚會開始前開啟錄影，完整錄製整場聚會（10:30–11:30），會後另外剪出彩虹媽媽戲劇表演的完整段落。"],
         ['12/10', '彩媽演出者便當', '中午要預備便當'],
         ['12/10', '帶摸彩箱、摸彩券、原子筆', ''],
         ['12 月中', '核銷（明細表＋奉獻收入）', '']
@@ -850,7 +864,7 @@ Dear 【行政同工】：
     // 新增列時的空白樣板
     const BLANK = {
       facts: ['標題', '內容', ''], confirm: ['項目', '說明'], menu: ['新菜色', ''], venue: ['•', '新備註'],
-      history: ['', '', '', '', ''], prizes: ['獎項', '內容', '1', '', ''], todo: ['', '新事項', ''],
+      history: ['', '', '', '', ''], prizes: ['獎項', '內容', '1', '', '', '', ''], todo: ['', '新事項', ''],
       item: { t: '12:00', end: '', ttl: '新項目', who: '', desc: '' }
     };
 
@@ -887,6 +901,45 @@ Dear 【行政同工】：
       }
       return [...rows.values()].sort((a,b)=>a[0].localeCompare(b[0]));
     }
+    // Append the requested task once to existing cloud checklists without changing prior completion states.
+    function addRecordingTodo(data){
+      if(!Array.isArray(data.todo))return false;
+      const row=["12/10","彩虹媽媽戲劇演出｜錄影與剪輯","請影音團隊於上午 10:30 聚會開始前開啟錄影，完整錄製整場聚會（10:30–11:30），會後另外剪出彩虹媽媽戲劇表演的完整段落。"];
+      if(data.recordingTodoVersion==='20261209'||data.todo.some(r=>r[1]===row[1]))return false;
+      const i=data.todo.findIndex(r=>r[0]==='12/10'||r[0]==='12 月中');
+      data.todo.splice(i<0?data.todo.length:i,0,row);
+      data.recordingTodoVersion='20261209';
+      return true;
+    }
+    // Targeted migration: keep all other raffle rows and existing drawer/order fields.
+    function updateGoldPrizes(rows) {
+      const plans = [
+        ['金芳區長獎', '$1,000', '1', '1000', '第三階段'],
+        ['金芳區長獎', '$500', '6', '3000', '第二階段'],
+        ['金芳區長獎', '$200', '10', '2000', '第一階段']
+      ];
+      const planByAmount = new Map(plans.map(p=>[Number(p[1].replace(/[^0-9]/g,'')),p]));
+      const seen = new Set(), out=[];
+      for(const row of (Array.isArray(rows)?rows:clone(DEFAULTS.prizes))) {
+        const name=String(row[0]||'').trim();
+        const amount=Number(String(row[1]||'').replace(/[,，]/g,'').match(/(?:NT\$|\$|新臺幣|新台幣)\s*(\d+)|\b(\d+)\s*元|^\s*(\d+)\s*$/)?.slice(1).find(Boolean));
+        const plan=/^金[芳方]區長/.test(name)?planByAmount.get(amount):null;
+        if(!plan){out.push([...row]);continue;}
+        if(seen.has(amount))continue;
+        seen.add(amount);
+        const next=[...row];next[2]=plan[2];next[3]=plan[3];next[4]=plan[4];out.push(next);
+      }
+      for(const [amount,plan] of planByAmount)if(!seen.has(amount))out.push([...plan]);
+      return out;
+    }
+    function normalizeExpenses(budget){
+      // Legacy fixed amounts are migrated only when the array is absent; an empty array means all items were deliberately removed.
+      if(!Array.isArray(budget.expenses))return [{name:'摸彩金',amount:budget.raffle},{name:'雜費',amount:budget.misc}];
+      return budget.expenses.filter(row=>row&&typeof row==='object').map(row=>{
+        const amount=Number(row.amount);
+        return {name:typeof row.name==='string'?row.name.slice(0,100):'支出',amount:Number.isFinite(amount)&&amount>=0?Math.min(100000000,Math.trunc(amount)):0};
+      });
+    }
     const merge = remote => {
       const d = clone(DEFAULTS);
       Object.keys(remote || {}).forEach(k => {
@@ -898,6 +951,7 @@ Dear 【行政同工】：
         const v=d.budget[k];
         d.budget[k]=v===null||v===''||v===undefined? (k==='donation'?null:DEFAULTS.budget[k]):(Number.isFinite(Number(v))&&Number(v)>=0?Math.min(100000000,Math.trunc(Number(v))):DEFAULTS.budget[k]);
       }
+      d.budget.expenses=normalizeExpenses(d.budget);
       if(Array.isArray(remote?.history)&&remote.history.some(r=>Array.isArray(r)&&r.length<5)){
         d.historyLegacy=clone(remote.history);
         d.history=migrateHistory(remote.history);
@@ -936,7 +990,7 @@ Dear 【行政同工】：
         const shuttle = find('接駁車出發');
         if (shuttle) add(shuttle, 'who', 'Edison 負責安排');
         const route = find('路隊出發');
-        if (route) route.who = (route.who || '').replace(/、漢威傳道/g, '').replace(/、漢威(?=｜|$)/g, '');
+        if (route) route.who = (route.who || '').replace(/、漢威(?:傳道|牧師)/g, '').replace(/、漢威(?=｜|$)/g, '');
         const show = find('節目組、音控就位');
         if (show) {
           show.ttl = '節目組、音控集合';
@@ -979,8 +1033,18 @@ Dear 【行政同工】：
       }
       if (!remote || remote.prizeVersion !== DEFAULTS.prizeVersion) {
         d.prizeVersion = DEFAULTS.prizeVersion;
-        d.prizes = clone(DEFAULTS.prizes);
+        d.prizes = updateGoldPrizes(d.prizes);
       }
+      // Extend existing cloud rows without resetting prizes, amounts, counts, or stages.
+      d.prizes = (d.prizes||[]).map(p=>{
+        const row=[...p], plan=raffleAssignment(row);
+        if(row[5]==null)row[5]=plan[0];
+        if(typeof row[5]==='string')row[5]=row[5].replace(/漢威傳道/g,'漢威牧師');
+        if(row[6]==null)row[6]=plan[1];
+        return row;
+      });
+      if(remote){d.recordingTodoVersion=remote.recordingTodoVersion||null;addRecordingTodo(d);}
+      window.ChristmasVenueLayout.apply(d.floor);
       return d;
     };
     DATA = merge(null);
@@ -1004,7 +1068,8 @@ Dear 【行政同工】：
       { id: 'registration', ico: '📝', label: '報名 ↗', href: REG_URL }
     ];
     let adminAccess = false;
-    const publicViews = new Set(['program', 'venue']);
+    const canReadSeats=()=>adminAccess;
+    const publicViews = new Set();
     const navHtml = cls => VIEWS.filter(v => adminAccess || publicViews.has(v.id)).map(v => v.href
       ? `<a class="${cls}" href="${v.href}" target="_blank" rel="noopener noreferrer"><span class="ico" aria-hidden="true">${v.ico}</span><span>${v.label}</span></a>`
       : `<button type="button" class="${cls}" data-view="${v.id}"><span class="ico" aria-hidden="true">${v.ico}</span><span>${v.label}</span></button>`
@@ -1024,11 +1089,11 @@ Dear 【行政同工】：
       const hash=location.hash.slice(1);
       if(validEventTab(hash))return hash;
       try{const saved=sessionStorage.getItem(eventTabKey);if(validEventTab(saved))return saved;}catch(_){}
-      return adminAccess?'overview':'program';
+      return 'overview';
     }
     function show(id, push) {
       if (!validEventTab(id)) id=requestedEventTab();
-      if (!adminAccess && !publicViews.has(id)) id='program';
+      if (!adminAccess) return;
       document.querySelectorAll('.view').forEach(el => el.classList.toggle('on', el.id === 'v-' + id));
       document.querySelectorAll('[data-view]').forEach(b => { if (b.dataset.view === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
       if (push) {
@@ -1072,14 +1137,30 @@ Dear 【行政同工】：
       const match=String(item.ttl||'').match(/第([一二三123１２３])階段/);
       return byTime[String(item.t||'').trim()] || (match?({'一':1,'二':2,'三':3,'1':1,'2':2,'3':3,'１':1,'２':2,'３':3})[match[1]]:0);
     }
+    function raffleStage(p){
+      const m=String(p[4]||'').trim().match(/^第?([一二三123１２３])(?:階段|輪|場)?$/);
+      return m?({'一':1,'二':2,'三':3,'1':1,'2':2,'3':3,'１':1,'２':2,'３':3})[m[1]]:0;
+    }
+    function raffleAssignment(p){
+      const stage=raffleStage(p), name=String(p[0]||'').trim().replace(/^教會(?:的)?/,'');
+      const gold=/^金[芳方]區長/.test(name);
+      if(stage===1&&(gold||/^(?:第三大獎|三[獎奬]|第三[獎奬])$/.test(name)))return ['漢威牧師',gold?'20':'10'];
+      if(stage===2&&(gold||/^(?:第二大獎|二[獎奬]|第二[獎奬])$/.test(name)))return ['麗娟師母',gold?'20':'10'];
+      if(stage===3&&gold)return ['金芳區長','90'];
+      if(stage===3&&/^(?:最大獎|第一大獎|一[獎奬]|第一[獎奬])$/.test(name))return ['振華牧師','100'];
+      return ['',''];
+    }
+    function raffleOrder(p){
+      const order=String(p[6]??'').trim();
+      return order&&Number.isFinite(Number(order))?Number(order):50;
+    }
     function programPrizeRows(item,phase){
       if(phase.key!=='draw')return [];
       const stage=programPrizeStage(item);
       if(!stage)return [];
-      return (DATA.prizes||[]).filter(p=>{
-        const m=String(p[4]||'').trim().match(/^第?([一二三123１２３])(?:階段|輪|場)?$/);
-        return m&&({'一':1,'二':2,'三':3,'1':1,'2':2,'3':3,'１':1,'２':2,'３':3})[m[1]]===stage&&String(p[0]||'').trim()&&Number(p[2])>0;
-      }).map(p=>[p[0],p[1], '×'+p[2]+' 名'].filter(Boolean).join(' '));
+      return (DATA.prizes||[]).filter(p=>raffleStage(p)===stage&&String(p[0]||'').trim()&&Number(p[2])>0)
+        .sort((a,b)=>raffleOrder(a)-raffleOrder(b))
+        .map(p=>[p[0],p[1],'×'+p[2]+' 名',String(p[5]||'').trim()?'（'+String(p[5]).trim()+'抽）':''].filter(Boolean).join(' '));
     }
     function renderProgram() {
       const tabs = [['all', '全部'], ...DATA.program.map(p => [p.key, p.phase])];
@@ -1092,7 +1173,7 @@ Dear 【行政同工】：
             const ed = document.body.classList.contains('editing');
             const prizes = programPrizeRows(it,p).map(x => `<span class="pill pill-gold">🎁 ${esc(x)}</span>`).join('');
             return `<li>
-            <div class="t">${E(base + '.t')}${(it.end || ed) ? `<small>– ${E(base + '.end')}</small>` : ''}</div>
+            <div class="t">${E(base + '.t')}${(it.end || ed) ? `<span class="time-stem" aria-hidden="true"></span>${E(base + '.end','span','time-end')}` : ''}</div>
             <div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">
               ${E(base + '.ttl', 'div', 'ttl')}
               ${(it.who || ed) ? E(base + '.who', 'div', 'who') : ''}
@@ -1117,8 +1198,26 @@ Dear 【行政同工】：
       return {mainCost,otherCost,total:mainCost+otherCost,equiv:main/10+other,people:main+other*10};
     }
     function budgetTotals(meal,budget){
-      const extra=budget.raffle+budget.misc,expenses=meal+extra,income=budget.donation;
+      const extra=budget.expenses.reduce((sum,row)=>sum+row.amount,0),expenses=meal+extra,income=budget.donation;
       return {extra,expenses,income,net:income===null?null:expenses-income};
+    }
+    function canEditBudget(){return adminAccess&&editing&&canSave;}
+    function renderExpenseRows(){
+      const root=$('budgetExpenseRows'),rows=DATA.budget.expenses,editable=canEditBudget();
+      // Keep the same input elements while typing to preserve focus and the mobile keyboard.
+      if(root.children.length!==rows.length || [...root.children].some((el,i)=>Number(el.dataset.expenseIndex)!==i)){
+        root.innerHTML=rows.map((_,i)=>`<div class="budget-ledger-row budget-expense-row" data-expense-index="${i}"><input class="budget-expense-name" type="text" maxlength="100" data-expense-field="name" aria-label="支出項目名稱" placeholder="支出項目"><input class="budget-amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" data-expense-field="amount" aria-label="支出金額"><button type="button" class="btn btn-soft budget-expense-remove" data-expense-remove aria-label="刪除支出">✕</button></div>`).join('');
+      }
+      [...root.children].forEach((el,i)=>{
+        const row=rows[i];
+        for(const field of ['name','amount']){
+          const input=el.querySelector('[data-expense-field="'+field+'"]');
+          input.disabled=!editable;
+          if(document.activeElement!==input)input.value=row[field];
+        }
+        el.querySelector('[data-expense-remove]').hidden=!editable;
+      });
+      $('budgetExpenseAdd').hidden=!editable;
     }
     function renderBudget(){
       const {main,other}=budgetInputs(),b=calculateBudget(price,main,other);
@@ -1128,6 +1227,7 @@ Dear 【行政同工】：
       $('total').textContent=fmt(b.total);
       $('totalNote').textContent='主桌：'+main+' 人 × '+fmt(price/10)+' = '+fmt(b.mainCost)+'\n其他：'+other+' 桌 × '+fmt(price)+' = '+fmt(b.otherCost)+'\n合計 '+b.equiv.toFixed(1)+' 桌（計費）・預估 '+b.people+' 人';
       const totals=budgetTotals(b.total,DATA.budget);
+      renderExpenseRows();
       for(const input of document.querySelectorAll('[data-budget-field]')){
         const v=DATA.budget[input.dataset.budgetField];
         input.disabled=!(adminAccess&&editing&&canSave);
@@ -1153,7 +1253,7 @@ Dear 【行政同工】：
       $('historySource').hidden=!legacy.length;
       $('historySourceRows').innerHTML=legacy.map(r=>'<div>'+esc(r[0])+'：'+esc(r[1])+'</div>').join('');
       // 獎項
-      $('prizeRows').innerHTML = DATA.prizes.map((p, i) => `<tr><td style="font-weight:800">${E(`prizes.${i}.0`)}</td><td>${E(`prizes.${i}.1`)}</td><td class="r">${E(`prizes.${i}.2`)}</td><td class="r money">${E(`prizes.${i}.3`)}</td><td><span class="pill pill-red">${E(`prizes.${i}.4`)}</span></td><td style="width:1px">${DEL('prizes.' + i)}</td></tr>`).join('');
+      $('prizeRows').innerHTML = DATA.prizes.map((p,i)=>({p,i})).sort((a,b)=>(raffleStage(a.p)||99)-(raffleStage(b.p)||99)||raffleOrder(a.p)-raffleOrder(b.p)).map(({p,i}) => `<tr><td style="font-weight:800">${E(`prizes.${i}.0`)}</td><td>${E(`prizes.${i}.1`)}</td><td class="r">${E(`prizes.${i}.2`)}</td><td class="r money">${E(`prizes.${i}.3`)}</td><td><span class="pill pill-red">${E(`prizes.${i}.4`)}</span></td><td>${E(`prizes.${i}.5`)}</td><td class="r">${E(`prizes.${i}.6`)}</td><td style="width:1px">${DEL('prizes.' + i)}</td></tr>`).join('');
       updatePrizeSum();
       renderTpl();
     }
@@ -1218,10 +1318,10 @@ Dear 【行政同工】：
         <rect x="0" y="160" width="900" height="370" fill="#FBF7F0"/>
         <line x1="0" y1="171" x2="900" y2="171" stroke="#CDBFA9" stroke-width="5"/><line x1="0" y1="521" x2="900" y2="521" stroke="#CDBFA9" stroke-width="5"/>
         <g fill="none" stroke="#B9AC98" stroke-width="1.4">
-          <path d="M65 218H265V378M265 218V200M155 200V218M330 378H265"/><path d="M560 178V262H900"/><path d="M265 408H330M378 408H448M532 408H820"/>
-          <path d="M545 408V505M265 440V505M60 290V368H122V290Z"/><path d="M122 233H165V290H122Z"/><path d="M810 395V455H828"/>
+          <path d="M65 203H268V376M268 203V200M155 200V203M330 376H268"/><path d="M560 178V262H900"/><path d="M274 406H317M532 414H820"/>
+          <path d="M543 414V521M268 406V521M60 290V368H122V290Z"/><path d="M122 233H165V290H122Z"/><path d="M810 395V455H828"/>
         </g>
-        <g fill="#F2D5DD">${[[57,168],[167,168],[257,168],[459,168],[573,168],[670,168],[770,168],[850,168],[57,212],[157,212],[255,212],[459,212],[573,212],[671,212],[775,212],[877,212],[55,333],[157,333],[459,333],[648,333],[768,333],[877,333],[57,453],[161,453],[255,453],[459,453],[573,453],[671,453],[775,453],[877,453],[57,507],[345,507],[444,507],[557,507],[650,507],[773,507],[845,507]].map(([x,y]) => `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" rx="2"/>`).join('')}</g>
+        <g fill="#F2D5DD">${[[57,168],[167,168],[250,170],[364,176],[456,176],[573,168],[670,168],[770,168],[850,168],[57,212],[157,212],[258,211],[570,213],[671,212],[775,212],[877,212],[55,333],[157,333],[255,331],[360,331],[456,331],[552,331],[648,333],[768,333],[877,333],[57,453],[161,453],[259,451],[548,451],[671,453],[775,453],[877,453],[57,507],[346,501],[443,499],[557,514],[650,507],[773,507],[845,507]].map(([x,y]) => `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" rx="2"/>`).join('')}</g>
         <rect x="370" y="174" width="78" height="17" rx="3" fill="#E5EEDF" stroke="#4F6B48"/><text x="409" y="182.5" style="fill:#3E5838">舞台</text>
         <rect x="271" y="177" width="65" height="12" rx="2" fill="#E8D3A8"/><rect x="488" y="243" width="65" height="12" rx="2" fill="#E8D3A8"/>
         <rect x="690" y="182" width="65" height="45" rx="4" fill="#F1DFB8" stroke="#C9A57A"/><text x="722" y="204">小吃區</text>
@@ -1257,7 +1357,7 @@ Dear 【行政同工】：
       const ordered=[...counts.keys()].sort((a,b)=>counts.get(b)-counts.get(a));
       const groups=ordered.filter(g=>g.endsWith('小組')).map(g=>g.slice(0,-2));
       const services=ordered.filter(g=>!g.endsWith('小組')).map(g=>g.replace(/同工$/,'')||'其他');
-      return [groups.length?groups.join('，')+'小組':'',services.length?services.join('，')+'同工':''].filter(Boolean).join('｜');
+      return [groups.length?groups.join('、')+'小組':'',services.length?services.join('、')+'同工':''].filter(Boolean).join('｜');
     }
     let seatView='overview', seatSearch='', seatSearchIndex=-1, seatUndo=null;
     let popupTable=null;
@@ -1296,7 +1396,7 @@ Dear 【行政同工】：
     window.addEventListener('resize',()=>{if(popupTable)positionSeatPopup();});
     function closeSeatPopup(){popupTable=null;$('seatPopup').hidden=true;$('seatPopupPanel').replaceChildren();}
     function renderSeatPopup(){
-      const t=adminAccess&&DATA.floor.tables.find(x=>x.id===popupTable);
+      const t=canReadSeats()&&DATA.floor.tables.find(x=>x.id===popupTable);
       if(!t){closeSeatPopup();return;}
       const panel=$('seatPopupPanel');
       const sample=$('seatReview').querySelector('.seat-cards > .seat-card');
@@ -1312,8 +1412,10 @@ Dear 【行政同工】：
     function renderSeatReview(){
       if(seatPersonDrag)clearPersonDrag();
       const el=$('seatReview');
-      el.hidden=!adminAccess;$('seatReviewShell').hidden=!adminAccess;
-      if(!adminAccess){el.replaceChildren();closeSeatPopup();return;}
+      el.hidden=!canReadSeats();$('seatReviewShell').hidden=!canReadSeats();
+      $('seatPrintActions').hidden=!canReadSeats();
+      if(!canReadSeats()){el.replaceChildren();closeSeatPopup();return;}
+      if(!adminAccess)seatView='overview';
       const ts=DATA.floor.tables;
       const pending=Array.isArray(DATA.floor.unassigned)?DATA.floor.unassigned:[];
       const groups=[...new Set([...ts.flatMap(t=>t.people||[]),...pending].map(seatGroup).filter(Boolean))];
@@ -1323,7 +1425,7 @@ Dear 【行政同工】：
       const all=[...ts.flatMap(t=>t.people||[]),...pending];
       const duplicates=all.filter((p,i)=>all.indexOf(p)!==i);
       const people=(p,i)=>seatPersonRow(p,i,'pending');
-      $('seatReviewTabs').innerHTML='<button type="button" class="btn btn-soft" data-seat-view="overview" role="tab" aria-selected="'+(seatView==='overview')+'">桌次總覽</button><button type="button" class="btn btn-soft" data-seat-view="stats" role="tab" aria-selected="'+(seatView==='stats')+'">人數統計</button>'; 
+      $('seatReviewTabs').innerHTML='<button type="button" class="btn btn-soft" data-seat-view="overview" role="tab" aria-selected="'+(seatView==='overview')+'">桌次總覽</button>'+(adminAccess?'<button type="button" class="btn btn-soft" data-seat-view="stats" role="tab" aria-selected="'+(seatView==='stats')+'">人數統計</button>':'')+''; 
       const tabs='';
       const counts=Object.create(null); all.forEach(p=>{const g=seatGroup(p)||'未分類';counts[g]=(counts[g]||0)+1;});
       const groupKeys=Object.keys(counts).filter(g=>g.endsWith('小組')), serviceKeys=Object.keys(counts).filter(g=>!g.endsWith('小組')&&g!=='主桌');
@@ -1331,12 +1433,12 @@ Dear 【行政同工】：
       const bars=(ks,color)=>ks.map(k=>'<div style="display:grid;grid-template-columns:minmax(65px,auto) 1fr 32px;align-items:center;gap:8px;margin:8px 0"><span>'+esc(k.replace(/小組$/,''))+'</span><div style="background:#8882;border-radius:8px;overflow:hidden;height:12px"><div style="height:100%;background:'+color+';width:'+(100*counts[k]/Math.max(1,...ks.map(x=>counts[x])))+'%"></div></div><strong>'+counts[k]+'</strong></div>').join('');
       if(seatView==='stats'){el.innerHTML=tabs+'<div class="h2">最新總人數統計</div><div style="font-size:2.5rem;font-weight:800">'+all.length+' 位</div><p>已排 '+n+' 位・未排 '+pending.length+' 位・剩餘 '+ts.reduce((a,t)=>a+seatRoom(t),0)+' 席</p><div style="display:flex;height:12px;border-radius:8px;overflow:hidden">'+[[sum(groupKeys),'#438e7d'],[sum(serviceKeys),'#6298d5'],[counts['主桌']||0,'#daa74e']].map(([v,c])=>'<div style="background:'+c+';flex:'+v+'"></div>').join('')+'</div><p>'+groupKeys.length+' 個小組：'+sum(groupKeys)+' 位　同工及同行親友：'+sum(serviceKeys)+' 位　主桌：'+(counts['主桌']||0)+' 位</p><div class="seat-cards"><section><h3>各小組統計</h3>'+bars(groupKeys,'#438e7d')+'<strong>小計 '+sum(groupKeys)+' 位</strong></section><section><h3>各同工組統計</h3>'+bars(serviceKeys,'#6298d5')+'<strong>小計 '+sum(serviceKeys)+' 位</strong></section></div>';return;}
 
-      el.innerHTML=tabs+'<div class="h2">桌次總覽</div><p class="muted">已排 '+n+' 位・未排 '+pending.length+' 位・合計 '+(n+pending.length)+' 位'+(DATA.floor.rosterTotal?'／原始 '+esc(DATA.floor.rosterTotal)+' 位':'')+'。'+(duplicates.length?' 注意：有重複紀錄！':'')+'</p>'+
+      el.innerHTML=tabs+'<div class="h2">桌次總覽</div><p class="muted">已排 '+n+' 位'+(adminAccess?'・未排 '+pending.length+' 位・合計 '+(n+pending.length)+' 位':'')+(DATA.floor.rosterTotal?'／原始 '+esc(DATA.floor.rosterTotal)+' 位':'')+'。'+(duplicates.length?' 注意：有重複紀錄！':'')+'</p>'+
         '<div class="seat-review-tools"><select aria-label="牧區" data-seat-filter="region">'+opts(Object.keys(seatRegions),seatFilters.region,'所有牧區')+'</select><select aria-label="小組" data-seat-filter="group">'+opts(groups.filter(g=>g.endsWith('小組')).sort(),seatFilters.group,'所有小組')+'</select><select aria-label="服事" data-seat-filter="service">'+opts(groups.filter(g=>!g.endsWith('小組')).sort(),seatFilters.service,'所有服事')+'</select><button type="button" class="btn btn-soft" id="seatReset">清除篩選</button></div>'+
         '<div class="seat-review-tools"><input id="seatSearch" type="search" placeholder="搜尋姓名、小組、桌號" aria-label="搜尋桌次名單" value="'+esc(seatSearch)+'"><button type="button" class="btn btn-soft" id="seatSearchNext">下一筆</button><span id="seatSearchStatus" class="seat-search-status"></span>'+(editing&&canSave?'<button type="button" class="btn btn-soft" id="seatUndo" '+(!seatUndo?'disabled':'')+'>'+ (seatUndo?.move?'復原移位':'復原刪除') +'</button>':'')+'</div>'+'<p class="muted">符合 '+selected.length+' 桌・剩餘 '+selected.reduce((a,t)=>a+seatRoom(t),0)+' 席。金色框表示有空位；紅色表示超出容量。</p>'+ (ts.some(t=>seatOverflow(t)>0)?'<p class="seat-over-summary">⚠ '+ts.filter(t=>seatOverflow(t)>0).length+' 桌超額，共 '+ts.reduce((a,t)=>a+seatOverflow(t),0)+' 位待調整</p>':'')+
         '<div class="seat-cards">'+selected.map(t=>'<section data-roster-table="'+esc(t.id)+'" class="seat-card'+(seatRoom(t)>0?' vacant':'')+(seatOverflow(t)>0?' over-capacity':'')+'">'+seatCardBody(t)+'</section>').join('')+'</div>'+
-        '<details class="seat-pending" open><summary>未分桌名單（'+pending.length+' 位）</summary><div class="seat-cards"><section class="seat-card" data-roster-table="pending"><ul>'+pending.map((p,i)=>!hasSeatFilter()||seatMatchPerson(p)?people(p,i):'').join('')+'</ul><div class="seat-add-slot" data-seat-end="pending">'+(editing&&canSave?'<div class="seat-end-hint">拖至此處移回未分桌</div>':'')+'</div></section></div></details>'+
-        '<div class="seat-review-tools"><label for="seatFile" style="font-weight:700">更新名單／姓名分類／指定換位（JSON・v3）</label><input type="file" id="seatFile" accept=".json,application/json" '+(!canSave?'disabled':'')+' style="max-width:100%">'+(!canSave?'<span class="muted">尚未連接雲端，暫時無法更新</span>':'')+'</div>';
+        (adminAccess?'<details class="seat-pending" open><summary>未分桌名單（'+pending.length+' 位）</summary><div class="seat-cards"><section class="seat-card" data-roster-table="pending"><ul>'+pending.map((p,i)=>!hasSeatFilter()||seatMatchPerson(p)?people(p,i):'').join('')+'</ul><div class="seat-add-slot" data-seat-end="pending">'+(editing&&canSave?'<div class="seat-end-hint">拖至此處移回未分桌</div>':'')+'</div></section></div></details>':'')+
+        (adminAccess?'<div class="seat-review-tools"><label for="seatFile" style="font-weight:700">更新名單／姓名分類／指定換位（JSON・v3）</label><input type="file" id="seatFile" accept=".json,application/json" '+(!canSave?'disabled':'')+' style="max-width:100%">'+(!canSave?'<span class="muted">尚未連接雲端，暫時無法更新</span>':'')+'</div>':'');
       updateSeatSearch(false);
     }
     $('seatReview').addEventListener('change',e=>{
@@ -1421,22 +1523,22 @@ Dear 【行政同工】：
     function renderFloor(mapOnly) {
       const tbls = DATA.floor.tables;
       const svg = `<svg viewBox="0 160 900 370" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="彭園場地圖與桌次">${FP_STATIC}<g id="fpTables">${tbls.map(t => {
-        const n = adminAccess ? seated(t) : 0, r = t.main ? 20 : 14;
-        return `<g class="fp-tbl${t.main ? ' main' : ''}${n >= seatCapacity(t) ? ' full' : ''}${adminAccess&&seatOverflow(t)>0?' over-capacity':''}${t.id === selTable ? ' sel' : ''}${adminAccess && hasSeatFilter() && seatMatch(t) ? ' seat-match'+(seatRoom(t)>0?' seat-vacant':'') : ''}" data-tid="${esc(t.id)}" transform="translate(${t.x} ${t.y})" tabindex="0" role="button" aria-label="${esc(t.label)} 桌，${n} 人">
+        const n = canReadSeats() ? seated(t) : 0, r = t.main ? 20 : 14;
+        return `<g class="fp-tbl${t.main ? ' main' : ''}${n >= seatCapacity(t) ? ' full' : ''}${canReadSeats()&&seatOverflow(t)>0?' over-capacity':''}${t.id === selTable ? ' sel' : ''}${canReadSeats() && hasSeatFilter() && seatMatch(t) ? ' seat-match'+(seatRoom(t)>0?' seat-vacant':'') : ''}" data-tid="${esc(t.id)}" transform="translate(${t.x} ${t.y})" tabindex="0" role="button" aria-label="${esc(t.label)} 桌，${n} 人">
           <circle class="t" r="${r}"/><text class="l" y="0">${esc(t.label)}</text>
           ${n ? `<g class="bd" transform="translate(${r * .75} ${-r * .75})"><circle r="7"/><text>${n}</text></g>` : ''}</g>`; }).join('')}</g></svg>`;
       const wrap = $('fpWrap'), sl = wrap.scrollLeft;
       wrap.innerHTML = svg; wrap.scrollLeft = sl;
       requestAnimationFrame(centerFloor);
       const total = tbls.reduce((a, t) => a + seated(t), 0), cap = tbls.reduce((a, t) => a + (+t.seats || 0), 0);
-      $('fpCount').textContent = adminAccess ? `${tbls.length} 桌・已排 ${total}／${cap} 位${tbls.some(t=>seatOverflow(t)>0)?'・超額 '+tbls.reduce((a,t)=>a+seatOverflow(t),0)+' 位':''}` : '場地示意';
-      $('fpHint').textContent = !adminAccess ? '場地示意圖；實際桌次及名單請向同工確認。' : editing ? '拖曳桌子移動位置；點桌子修改桌號、座位數與名單。' : '點桌子看這一桌的名單；綠色是已坐滿。';
+      $('fpCount').textContent = canReadSeats() ? `${tbls.length} 桌・已排 ${total}／${cap} 位${tbls.some(t=>seatOverflow(t)>0)?'・超額 '+tbls.reduce((a,t)=>a+seatOverflow(t),0)+' 位':''}` : '場地示意';
+      $('fpHint').textContent = !canReadSeats() ? '場地示意圖；實際桌次及名單請向同工確認。' : editing ? '拖曳桌子移動位置；點桌子修改桌號、座位數與名單。' : '點桌子看這一桌的名單；綠色是已坐滿。';
       if (!mapOnly) { renderTablePanel(); renderSeatReview(); renderSeatPopup(); } else { renderSeatReview(); }
     }
     function renderTablePanel() {
       $('tablePanel').hidden=true;
       if($('tablePanel').hidden){$('tablePanel').replaceChildren();return;}
-      if (!adminAccess) { $('tablePanel').innerHTML = '<div class="h2">🪑 桌次</div><p class="muted">實際桌次及名單請向同工確認。</p>'; return; }
+      if (!canReadSeats()) { $('tablePanel').innerHTML = '<div class="h2">🪑 桌次</div><p class="muted">實際桌次及名單請向同工確認。</p>'; return; }
       const t = DATA.floor.tables.find(x => x.id === selTable);
       if (!t) {
         $('tablePanel').innerHTML = `<div class="h2">🪑 桌次</div>
@@ -1466,7 +1568,7 @@ Dear 【行政同工】：
     // 選桌子
     document.addEventListener('click', e => {
       const c = e.target.closest('[data-tsel]');
-      if (c && adminAccess) { selTable = c.dataset.tsel || null; popupTable=null; renderFloor(); }
+      if (c && canReadSeats()) { selTable = c.dataset.tsel || null; popupTable=null; renderFloor(); }
     });
     // 桌子：點選／拖曳（編輯模式才可拖）
     let drag = null;
@@ -1479,7 +1581,7 @@ Dear 【行政同工】：
       drag = { t, g, svg, dx: p.x - t.x, dy: p.y - t.y, moved: false };
       g.classList.add('drag'); g.setPointerCapture(e.pointerId); e.preventDefault();
     });
-    $('fpWrap').addEventListener('click',e=>{if(editing||!adminAccess)return;const g=e.target.closest('.fp-tbl');if(!g)return;selTable=g.dataset.tid;popupTable=selTable;renderFloor();});
+    $('fpWrap').addEventListener('click',e=>{if(editing||!canReadSeats())return;const g=e.target.closest('.fp-tbl');if(!g)return;selTable=g.dataset.tid;popupTable=selTable;renderFloor();});
     $('fpWrap').addEventListener('pointermove', e => {
       if (!drag) return;
       const p = svgPt(drag.svg, e);
@@ -1495,7 +1597,7 @@ Dear 【行政同工】：
     };
     $('fpWrap').addEventListener('pointerup', endDrag);
     $('fpWrap').addEventListener('pointercancel', endDrag);
-    $('fpWrap').addEventListener('keydown', e => { const g = e.target.closest('.fp-tbl'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if(adminAccess){selTable = g.dataset.tid;popupTable=selTable;renderFloor();} } });
+    $('fpWrap').addEventListener('keydown', e => { const g = e.target.closest('.fp-tbl'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if(canReadSeats()){selTable = g.dataset.tid;popupTable=selTable;renderFloor();} } });
     // 編輯桌子欄位
     $('tablePanel').addEventListener('input', e => {
       const t = DATA.floor.tables.find(x => x.id === selTable); if (!t || !editing) return;
@@ -1551,6 +1653,35 @@ Dear 【行政同工】：
       });
       input.addEventListener('blur',()=>{input.value=DATA.budget[input.dataset.budgetField]??'';if(pendingRemote)setTimeout(applyRemote,0);});
     }
+    const expenseRoot=$('budgetExpenseRows');
+    function expenseFor(input){
+      const el=input.closest('[data-expense-index]');
+      return el?DATA.budget.expenses[Number(el.dataset.expenseIndex)]:null;
+    }
+    expenseRoot.addEventListener('input',e=>{
+      const input=e.target.closest('[data-expense-field]');
+      if(!input||!canEditBudget())return;
+      const row=expenseFor(input);if(!row)return;
+      if(input.dataset.expenseField==='name')row.name=input.value.slice(0,100);
+      else{const n=Number(input.value);if(input.value===''||!Number.isInteger(n)||n<0||n>100000000)return;row.amount=n;}
+      renderBudget();queueSave();
+    });
+    expenseRoot.addEventListener('focusout',e=>{
+      const input=e.target.closest('[data-expense-field]');if(!input)return;
+      const row=expenseFor(input);if(row)input.value=row[input.dataset.expenseField];
+      if(pendingRemote)setTimeout(applyRemote,0);
+    });
+    expenseRoot.addEventListener('click',e=>{
+      const button=e.target.closest('[data-expense-remove]');if(!button||!canEditBudget())return;
+      const index=Number(button.closest('[data-expense-index]').dataset.expenseIndex);
+      if(!DATA.budget.expenses[index]||!confirm('確定刪除這筆支出？'))return;
+      DATA.budget.expenses.splice(index,1);renderBudget();queueSave();
+    });
+    $('budgetExpenseAdd').addEventListener('click',()=>{
+      if(!canEditBudget())return;
+      DATA.budget.expenses.push({name:'新增支出',amount:0});renderBudget();queueSave();
+      const input=expenseRoot.lastElementChild.querySelector('[data-expense-field="name"]');input.focus();input.select();
+    });
     $('tplSeg').addEventListener('click', e => { const b = e.target.closest('[data-tpl]'); if (b) { tpl = +b.dataset.tpl; renderTpl(); applyEditable(); } });
     $('tplCopy').addEventListener('click', () => copy($('tplText').value));
     $('tplText').addEventListener('input', () => { if (editing) { DATA.templates[tpl].text = $('tplText').value; queueSave(); } });
@@ -1936,24 +2067,12 @@ Dear 【行政同工】：
     for(const event of ['pointerup','pointercancel','pointerleave','pointermove'])seatButton.addEventListener(event,stopShareHold);
     document.addEventListener('click',e=>{if(!e.target.closest('#seatShareTools'))seatMenu.hidden=true;});
     document.addEventListener('keydown',e=>{if(e.key==='Escape')seatMenu.hidden=true;if(e.target===seatButton&&(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))){e.preventDefault();openShareMenu();}});
-    const publicSeatDoc=()=>window.db.collection('system_config').doc('christmas2026_public_seats');
     const seatShareLink='https://clc-sr-portal.pages.dev/s';
-    function publicSeatPayload(data){
-      const floor=data.floor;
-      const tables=floor.tables.map(t=>({id:String(t.id),label:String(t.label),x:Number(t.x),y:Number(t.y),seats:Number(t.seats||10),main:!!t.main,people:[...(t.people||[])]}));
-      if(!tables.some(t=>t.people.length))throw Error('目前沒有已排桌名單');
-      const genders=floor.genderByName||{};
-      const genderByName=Object.fromEntries(tables.flatMap(t=>t.people.map(p=>{const n=seatName(p);return [n,['brother','sister','unknown'].includes(genders[n])?genders[n]:(/師母|媽媽|母親|姊$|姊妹$/.test(n)?'sister':/父親|弟兄$/.test(n)?'brother':'unknown')];})));
-      return {json:JSON.stringify({createdAt:new Date().toISOString(),tables,genderByName}),updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
-    }
     async function seatShortUrl(){
-      if(!adminAccess||!canSave||!window.isSuperuser)throw Error('名單尚未完成同步');
+      if(!adminAccess||!window.isSuperuser)throw Error('請先登入');
       document.activeElement?.blur();
       if(saveTimer||activeSave||saveFailed){const ok=await (saveFailed&&!saveTimer&&!activeSave?save():flushSave());if(!ok)throw Error('名單尚未儲存成功');}
-      if(!adminAccess||!window.isSuperuser)throw Error('名單尚未完成同步');
-      const snap=await DOC().get({source:'server'});
-      if(!snap.exists)throw Error('名單尚未儲存');
-      await publicSeatDoc().set(publicSeatPayload(merge(JSON.parse(snap.data().json))));
+      if(!adminAccess||!window.isSuperuser)throw Error('請先登入');
       return seatShareLink;
     }
     seatButton.addEventListener('click',async()=>{if(seatShareLong){seatShareLong=false;return;}seatMenu.hidden=true;const target=window.open('about:blank','_blank');if(target)target.opener=null;try{const url=await seatShortUrl();if(target)target.location.replace(url);else location.assign(url);}catch(e){target?.close();toast('無法開啟名單：'+e.message);}});
@@ -1966,40 +2085,49 @@ Dear 【行政同工】：
         try{ta.select();ta.setSelectionRange(0,ta.value.length);copied=document.execCommand('copy');}catch(_){}finally{ta.remove();}
       }
       if(!copied){prompt('請複製網址',seatShareLink);return;}
-      // Publishing the authorized read-only roster is separate from clipboard success.
-      seatShortUrl().catch(e=>{console.error('公開名單同步失敗',e);toast('網址已複製，但公開名單同步失敗：'+e.message);});
+      // The shared URL now requires authorized login.
     });
     const seatPaperCss=`
     @page{size:A3 portrait;margin:0}
     .seat-paper,.seat-paper *{box-sizing:border-box}
-    .seat-paper{font-family:Arial,"Microsoft JhengHei","Noto Sans CJK TC",sans-serif;width:297mm;height:420mm;padding:8mm;background:#fff;color:#222;overflow:hidden;text-align:left;font-size:10pt;line-height:1.2}
+    .seat-paper{font-family:Arial,"Microsoft JhengHei","Noto Sans CJK TC",sans-serif;width:297mm;height:420mm;padding:8mm;background:#fff;color:#222;overflow:hidden;text-align:left;font-size:10pt;line-height:1.2;break-after:page;page-break-after:always;--roster-pt:17pt;--roster-pad:.18mm;--card-gap:1mm}
+    .seat-paper:last-child{break-after:auto;page-break-after:auto}
+    @media print{.seat-paper{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
     .seat-paper h1{font-size:19pt;line-height:1.15;margin:0 0 1.5mm;font-weight:800}
     .seat-paper .meta{font-size:10pt;margin:0 0 3mm;border-bottom:1px solid #aaa;padding-bottom:2mm}
-    .seat-paper .paper-top{display:grid;grid-template-columns:1fr 2.2fr;gap:3mm;height:104mm;margin-bottom:2mm}
-    .seat-paper .paper-map{min-width:0;height:100%;border:1px solid #ccc;border-radius:2mm;overflow:hidden;background:#fff}
-    .seat-paper .paper-map svg{width:100%;height:100%;display:block}
+    .seat-paper .paper-top{display:grid;grid-template-columns:minmax(0,1fr) 78mm;gap:3mm;align-items:center;margin-bottom:2mm;border-bottom:1px solid #aaa;padding-bottom:1mm}
+    .seat-paper .paper-heading{min-width:0}
+    .seat-paper .paper-heading .meta{border-bottom:0;margin:1mm 0;padding:0}
+    .seat-paper .paper-range{font-size:24pt;font-weight:800;line-height:1.2;margin:2mm 0;color:#222}
+    .seat-paper .paper-page{font-size:10pt;color:#555}
+    .seat-paper .paper-map{min-width:0;height:73mm;position:relative;border:1px solid #ccc;border-radius:2mm;overflow:hidden;background:#fff}
+    .seat-paper .paper-map svg{position:absolute;inset:0;width:100%;height:100%;display:block}
     .seat-paper .paper-map text{font-family:Arial,"Microsoft JhengHei",sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central;fill:#333;font-size:11px}
-    .seat-paper .paper-legend{display:flex;flex-wrap:wrap;gap:1mm 4mm;font-size:8pt;margin:1mm 0 2mm}
+    .seat-paper .paper-legend{display:flex;flex-wrap:wrap;gap:1mm 3mm;font-size:9pt;margin:2mm 0 0}
     .seat-paper .paper-legend span{display:flex;align-items:center;gap:1mm}
     .seat-paper .paper-legend i{width:3mm;height:3mm;border:1px solid #aaa;display:inline-block}
-    .seat-paper .paper-columns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1.5mm;align-items:start}
+    .seat-paper .paper-columns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.4mm;align-items:start}
     .seat-paper .paper-column{min-width:0}
-    .seat-paper h2{font-size:9pt;margin:0 0 1mm;padding:1mm;border-radius:1mm;font-weight:800}
-    .seat-paper article{border:.6px solid #b9b9b9;border-radius:1.3mm;overflow:hidden;margin:0 0 1.3mm;background:white;break-inside:avoid}
-    .seat-paper h3{font-size:10pt;margin:0;padding:.8mm 1mm;display:flex;align-items:center;justify-content:space-between;gap:1mm;font-weight:800;line-height:1.15}
-    .seat-paper .paper-count{font-size:7.5pt;font-weight:normal;white-space:nowrap}
-    .seat-paper .paper-title{font-size:7.8pt;font-weight:700;padding:.8mm 1mm;border-bottom:.5px solid #ddd;overflow-wrap:anywhere}
-    .seat-paper .paper-names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45mm 1mm;padding:1mm}
-    .seat-paper .paper-person{font-size:8.5pt;line-height:1.22;overflow-wrap:anywhere;min-width:0}
-    .seat-paper .paper-person small{display:block;font-size:6.5pt;color:#555;line-height:1.15}
-    .seat-paper .paper-main .paper-names{gap:1.1mm 2mm;padding:2mm}
-    .seat-paper .paper-main .paper-person{font-size:10pt}
-    .seat-paper .paper-main h3{font-size:13pt;padding:2mm}
-    .seat-paper .paper-main .paper-person small{font-size:8pt}
+    .seat-paper article{border:.7px solid #c8c8c8;border-radius:2mm;overflow:hidden;margin:0 0 var(--card-gap);background:#fff;break-inside:avoid}
+    .seat-paper article.vacant{border-color:#b99a50}.seat-paper article.over-capacity{border-color:#b71f2d}
+    .seat-paper h3{font-size:10pt;margin:0;padding:1mm 1.5mm;display:flex;align-items:center;justify-content:space-between;gap:1mm;font-weight:800;line-height:1.15}
+    .seat-paper .paper-count{font-size:calc(var(--roster-pt)*.88);font-weight:700;white-space:nowrap}
+    .seat-paper .paper-title{font-size:calc(var(--roster-pt)*.94);font-weight:700;padding:.35mm 1mm;border-bottom:.5px solid #ddd;overflow-wrap:anywhere;line-height:1.12}
+    .seat-paper .paper-names{padding:0 1mm .3mm}
+    .seat-paper .paper-person{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:.6mm;font-size:var(--roster-pt);line-height:1.05;padding:var(--roster-pad) 0;border-bottom:.5px solid #e2e2e2;min-width:0}
+    .seat-paper .paper-person:last-child{border-bottom:0}
+    .seat-paper .paper-vacant{min-height:calc(var(--roster-pt)*1.05 + var(--roster-pad)*2 + .5px)}
+    .seat-paper .paper-vacant strong{color:#888;font-weight:400;font-size:.8em}
+    .seat-paper .paper-group{color:#555;font-size:.9em;min-width:0;overflow-wrap:anywhere}
+    .seat-paper .paper-person strong{font-weight:700;min-width:0;overflow-wrap:anywhere}
+    .seat-paper .paper-main .paper-names{padding:0 1mm .3mm}
+    .seat-paper .paper-main h3{font-size:12pt;padding:1.5mm 2mm}
+    .seat-paper .paper-over-divider{color:#b71f2d;border-top:1px dashed #b71f2d;font-size:calc(var(--roster-pt)*.82);font-weight:700;padding:.2mm 0}
+    .seat-paper .paper-over-person{background:#fff3f3}
     .seat-paper .paper-brother{color:#315F9A}.seat-paper .paper-sister{color:#A33D70}
     `;
     function buildSeatPaper(){
-      if(!adminAccess||!canSave||!window.isSuperuser)throw Error('請先登入並等候雲端同步');
+      if(!canReadSeats()||(adminAccess&&(!canSave||!window.isSuperuser)))throw Error('請等候桌次名單同步完成');
       const ts=DATA.floor.tables;
       if(!ts.some(t=>seated(t)))throw Error('沒有已排桌名單');
       const regions=Object.keys(seatRegions),other='同工及其他',keys=[...regions,other];
@@ -2008,25 +2136,52 @@ Dear 【行政同工】：
       const regionOf=g=>regions.find(k=>seatRegions[k].includes(g));
       const category=t=>{if(t.main)return '主桌';const counts=new Map();for(const p of t.people||[]){const k=regionOf(seatGroup(p))||other;counts.set(k,(counts.get(k)||0)+1);}return [...counts].sort((a,b)=>b[1]-a[1])[0]?.[0]||other;};
       const color=t=>t.main?'#EFE0BD':palette[category(t)]||'#eee';
+      // The export follows seatCardBody/seatPersonRow: same row order, group on the left, name on the right.
       const card=t=>{
-        const groups=new Map();for(const p of t.people||[]){const g=seatGroup(p);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(p);}
-        const sorted=[...groups].sort((a,b)=>b[1].length-a[1].length).flatMap(x=>x[1]);
-        const mixed=groups.size>1||t.main;
-        return '<article class="'+(t.main?'paper-main':'paper-table')+'"><h3 style="background:'+color(t)+'"><span>'+esc(t.main?'主桌':t.label+'桌')+'</span><span class="paper-count">'+seated(t)+'/'+esc(t.seats)+'</span></h3>'+(!t.main?'<div class="paper-title">'+esc(tableName(t)||'尚未安排')+'</div>':'')+'<div class="paper-names">'+sorted.map(p=>'<div class="paper-person paper-'+seatGender(p)+'">'+esc(seatName(p))+(mixed?'<small>'+esc(seatGroup(p))+'</small>':'')+'</div>').join('')+'</div></article>';
+        const cap=seatCapacity(t),n=seated(t),over=seatOverflow(t);
+        const rows=(t.people||[]).filter(p=>String(p).trim()).map((p,i)=>
+          (i===cap?'<div class="paper-over-divider">超出容量 '+over+' 位｜以下暫排</div>':'')+
+          '<div class="paper-person'+(i>=cap?' paper-over-person':'')+'"><span class="paper-group">'+esc(seatGroup(p)||'未分類')+'</span><strong class="paper-'+seatGender(p)+'">'+esc(seatName(p))+'</strong></div>').join('')+'<div class="paper-person paper-vacant"><span>&nbsp;</span><strong>空位</strong></div>'.repeat(Math.max(0,cap-n));
+        return '<article class="'+(t.main?'paper-main':'paper-table')+(over?' over-capacity':seatRoom(t)>0?' vacant':'')+'"><h3 style="background:'+color(t)+'"><span>'+esc(t.main?'主桌':t.label+'桌')+'</span><span class="paper-count">'+n+'/'+cap+(over?' 超'+over:seatRoom(t)>0?' 空'+seatRoom(t):' 滿')+'</span></h3>'+(!t.main?'<div class="paper-title">'+esc(tableName(t)||'尚未安排')+'</div>':'')+'<div class="paper-names">'+rows+'</div></article>';
       };
-      const main=ts.find(t=>t.main),rest=ts.filter(t=>!t.main);
+      const ordered=[...ts].sort((a,b)=>Number(!!b.main)-Number(!!a.main)||String(a.label).localeCompare(String(b.label),'zh-Hant',{numeric:true}));
       const left=Math.min(265,...ts.map(t=>Number(t.x)-24)),right=Math.max(560,...ts.map(t=>Number(t.x)+24)),top=Math.min(160,...ts.map(t=>Number(t.y)-24)),bottom=Math.max(482,...ts.map(t=>Number(t.y)+24));
       const map='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[left,top,right-left,bottom-top].join(' ')+'" preserveAspectRatio="xMidYMid meet">'+FP_STATIC+ts.map(t=>'<g transform="translate('+Number(t.x)+' '+Number(t.y)+')"><circle r="'+(t.main?20:14)+'" fill="'+color(t)+'" stroke="#888" stroke-width="1.2"/><text font-size="11" y="0">'+esc(t.label)+'</text></g>').join('')+'</svg>';
-      const paper=document.createElement('section');paper.className='seat-paper';
       const total=ts.reduce((a,t)=>a+seated(t),0),cap=ts.reduce((a,t)=>a+Number(t.seats||10),0),pending=(DATA.floor.unassigned||[]).length;
-      paper.innerHTML='<h1>2026 加樂聖誕感恩餐會｜桌次分配</h1><div class="meta">12/10（四）・彭園會館 4 樓　｜　'+ts.length+' 桌・已排 '+total+'/'+cap+' 位'+(pending?'・未排 '+pending+' 位':'')+'</div><div class="paper-top"><div>'+(main?card(main):'')+'</div><div class="paper-map">'+map+'</div></div><div class="paper-legend">'+keys.map(k=>'<span><i style="background:'+palette[k]+'"></i>'+esc(k)+'</span>').join('')+'</div><div class="paper-columns"></div>';
-      const grid=paper.querySelector('.paper-columns');
-      const ordered=keys.flatMap(k=>rest.filter(t=>category(t)===k).sort((a,b)=>tableName(a).localeCompare(tableName(b),'zh-Hant')||Number(a.label)-Number(b.label)).map(t=>({k,t})));
-      const per=Math.ceil(ordered.length/6);
-      for(let ci=0;ci<6;ci++){const col=document.createElement('div');col.className='paper-column';grid.append(col);let last='';for(const {k,t} of ordered.slice(ci*per,(ci+1)*per)){if(k!==last){const h=document.createElement('h2');h.textContent=k;h.style.background=palette[k];col.append(h);last=k;}col.insertAdjacentHTML('beforeend',card(t));}}
-      return paper;
+      const legend='<div class="paper-legend">'+keys.map(k=>'<span><i style="background:'+palette[k]+'"></i>'+esc(k)+'</span>').join('')+'</div>';
+      const pages=[1,2].map(page=>{
+        const paper=document.createElement('section');paper.className='seat-paper';
+        paper.innerHTML='<div class="paper-top"><div class="paper-heading"><h1>2026 加樂聖誕感恩餐會｜桌次分配</h1><div class="paper-range">桌次範圍</div><div class="meta">12/10（四）・彭園會館 4 樓</div><div class="meta">'+ts.length+' 桌・已排 '+total+'/'+cap+' 位'+(pending?'・未排 '+pending+' 位':'')+'</div><div class="paper-page">第 '+page+' / 2 頁</div>'+legend+'</div><div class="paper-map">'+map+'</div></div><div class="paper-columns"></div>';
+        return paper;
+      });
+      return {pages,cards:ordered.map(card),ordered};
     }
-    // Rasterize the cropped SVG independently before html2canvas clones the paper.
+    function seatRangeLabel(tables){
+      const main=tables.some(t=>t.main),regular=tables.filter(t=>!t.main);
+      const label=t=>String(t.label).replace(/桌$/,'');
+      const range=regular.length===0?'':regular.length===1?'第 '+label(regular[0])+' 桌':'第 '+label(regular[0])+' 桌至第 '+label(regular[regular.length-1])+' 桌';
+      return [main?'主桌':'',range].filter(Boolean).join('、')||'無桌次';
+    }
+    // Partition consecutive table cards into columns without splitting any table.
+    // Prefer balanced page breaks and balanced column heights.
+    function seatColumnPlan(heights,limits){
+      const n=heights.length,m=limits.length,prefix=[0];
+      for(const h of heights)prefix.push(prefix[prefix.length-1]+h);
+      const dp=Array.from({length:m+1},()=>Array(n+1).fill(Infinity)),prev=Array.from({length:m+1},()=>Array(n+1).fill(-1));
+      dp[0][0]=0;
+      const target=prefix[n]/m;
+      for(let c=1;c<=m;c++)for(let j=0;j<=n;j++)for(let i=0;i<=j;i++){
+        const h=prefix[j]-prefix[i];
+        if(h>limits[c-1]+.5||!Number.isFinite(dp[c-1][i]))continue;
+        const cost=dp[c-1][i]+Math.pow(h-target,2);
+        if(cost<dp[c][j]){dp[c][j]=cost;prev[c][j]=i;}
+      }
+      if(!Number.isFinite(dp[m][n]))return null;
+      const columns=Array(m);let j=n;
+      for(let c=m;c>0;c--){const i=prev[c][j];columns[c-1]=Array.from({length:j-i},(_,k)=>i+k);j=i;}
+      return columns;
+    }
+    // Rasterize the cropped central seating SVG independently on each page.
     // Explicit intrinsic dimensions and inline typography prevent viewBox loss on mobile.
     async function prepareSeatPaperMap(paper){
       const svg=paper.querySelector('.paper-map svg');if(!svg)throw Error('找不到桌次圖');
@@ -2067,27 +2222,123 @@ Dear 【行政同工】：
     async function withSeatPaper(action){
       const style=document.createElement('style');style.textContent=seatPaperCss;
       const host=document.createElement('div');host.style.cssText='position:fixed;left:0;top:0;z-index:-1;pointer-events:none;width:297mm;';
-      const paper=buildSeatPaper();host.append(paper);document.head.append(style);document.body.append(host);
-      try{await document.fonts?.ready;const grid=paper.querySelector('.paper-columns'),top=paper.querySelector('.paper-top');
-        const fits=()=>grid.getBoundingClientRect().bottom<=paper.getBoundingClientRect().bottom-8*96/25.4&&top.firstElementChild.scrollHeight<=top.clientHeight+1;
-        let pt=8.5;while(!fits()&&pt>7){pt-=.25;paper.querySelectorAll('.paper-person').forEach(x=>x.style.fontSize=pt+'pt');paper.querySelectorAll('.paper-person small').forEach(x=>x.style.fontSize=Math.max(5.5,pt-2)+'pt');paper.querySelectorAll('.paper-table').forEach(x=>x.style.marginBottom='.8mm');}
-        if(!fits())throw Error('名單超出一張 A3，請檢查名單長度');
-        await prepareSeatPaperMap(paper);
+      const {pages,cards,ordered}=buildSeatPaper();host.append(...pages);document.head.append(style);document.body.append(host);
+      try{
+        await document.fonts?.ready;
+        const grids=pages.map(p=>p.querySelector('.paper-columns'));
+        const available=(p,g)=>p.getBoundingClientRect().bottom-8*96/25.4-g.getBoundingClientRect().top-2;
+        let fitted=false;
+        // First try the full 2x font, then tighten spacing before reducing type.
+        const attempts=[[17,.7,1.7],[17,.5,1.4],[17,.3,1.1],[17,.12,.8],[17,0,.55],[16.5,.3,1],[16.5,0,.55],[16,0,.55],[15.5,0,.55],[15,0,.55],[14.5,0,.55],[14,0,.55]];
+        for(const [pt,pad,gap] of attempts){
+          for(const p of pages){p.style.setProperty('--roster-pt',pt+'pt');p.style.setProperty('--roster-pad',pad+'mm');p.style.setProperty('--card-gap',gap+'mm');}
+          for(const g of grids){g.replaceChildren();for(let i=0;i<4;i++){const col=document.createElement('div');col.className='paper-column';g.append(col);}}
+          const measure=grids[0].firstElementChild;measure.innerHTML=cards.join('');
+          const heights=[...measure.children].map(el=>el.getBoundingClientRect().height+parseFloat(getComputedStyle(el).marginBottom));
+          measure.replaceChildren();
+          const limits=pages.flatMap((p,i)=>Array(4).fill(available(p,grids[i])));
+          const plan=seatColumnPlan(heights,limits);
+          if(!plan)continue;
+          const cols=grids.flatMap(g=>[...g.children]);
+          for(let c=0;c<cols.length;c++)cols[c].innerHTML=plan[c].map(i=>cards[i]).join('');
+          for(let i=0;i<pages.length;i++){
+            const indices=plan.slice(i*4,(i+1)*4).flat();
+            pages[i].querySelector('.paper-range').textContent=seatRangeLabel(indices.map(k=>ordered[k]));
+          }
+          if(pages.every((p,i)=>grids[i].getBoundingClientRect().height<=available(p,grids[i])+1)){fitted=true;break;}
+        }
+        if(!fitted)throw Error('名單超出兩張 A3 大字版，請檢查超額或過長的名單');
+        for(const paper of pages)await prepareSeatPaperMap(paper);
+        await action(pages);
+      }finally{host.remove();style.remove();}
+    }
+    $('seatPrint').addEventListener('click',async()=>{const b=$('seatPrint');b.disabled=true;try{await withSeatPaper(async pages=>{
+      const frame=document.createElement('iframe');frame.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.append(frame);
+      try{
+        const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>加樂聖誕餐會桌次名單（雙頁大字版）</title><style>html,body{margin:0;padding:0;background:#fff}'+seatPaperCss+'</style></head><body>'+pages.map(p=>p.outerHTML).join('')+'</body></html>');doc.close();await doc.fonts?.ready;await Promise.all([...doc.images].map(img=>img.decode()));frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});frame.contentWindow.focus();frame.contentWindow.print();
+      }catch(e){frame.remove();throw e;}
+    });}catch(e){toast(e.message);}finally{b.disabled=false;}});
+    let seatPdfLoader=null;
+    function loadSeatPdf(){if(typeof html2pdf==='function')return Promise.resolve();if(!seatPdfLoader)seatPdfLoader=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';script.onload=resolve;script.onerror=()=>{seatPdfLoader=null;script.remove();reject(Error('PDF 套件載入失敗'));};document.head.append(script);});return seatPdfLoader;}
+    $('seatPdf').addEventListener('click',async()=>{const b=$('seatPdf');b.disabled=true;b.setAttribute('aria-busy','true');b.title='產生雙頁 PDF…';try{await loadSeatPdf();await withSeatPaper(async pages=>{
+      const options={margin:0,html2canvas:{scale:2.5,useCORS:true,backgroundColor:'#fff',scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a3',orientation:'portrait'},pagebreak:{mode:[]}};
+      let pdf=null;
+      for(const paper of pages){
+        const canvas=await html2pdf().set(options).from(paper).toCanvas().get('canvas');
+        if(!pdf){
+          pdf=await html2pdf().set(options).from(canvas).toPdf().get('pdf');
+          pdf.addPage('a3','portrait');for(let i=pdf.getNumberOfPages()-1;i>=1;i--)pdf.deletePage(i);
+        }else pdf.addPage('a3','portrait');
+        pdf.addImage(canvas.toDataURL('image/jpeg',.98),'JPEG',0,0,297,420);
+        canvas.width=0;canvas.height=0;
+      }
+      if(pdf.getNumberOfPages()!==2)throw Error('PDF 頁數不正確');
+      pdf.save('2026加樂聖誕餐會_桌次圖與名單_A3雙頁大字版.pdf');
+    });}catch(e){toast('PDF 匯出失敗：'+e.message);}finally{b.disabled=false;b.removeAttribute('aria-busy');b.title='下載 PDF';}});
+
+    // Complete program export (independent of the active on-screen phase filter).
+    const programPaperCss=`
+    .program-paper,.program-paper *{box-sizing:border-box}
+    .program-paper{font-family:Arial,"Microsoft JhengHei","Noto Sans CJK TC",sans-serif;width:210mm;height:297mm;padding:10mm;background:#fff;color:#222;overflow:hidden;text-align:left;font-size:var(--program-pt,10.5pt);line-height:1.25}
+    .program-paper h1{font-size:19pt;margin:0 0 1.4mm;line-height:1.2;color:#244b42}
+    .program-paper .program-meta{font-size:10pt;color:#555;margin:0 0 3mm}
+    .program-paper table{width:100%;border-collapse:collapse;table-layout:fixed}
+    .program-paper th,.program-paper td{vertical-align:top;text-align:left;border-bottom:.5px solid #d2d9d5;padding:var(--program-pad,1.2mm) 1.7mm;overflow-wrap:anywhere}
+    .program-paper thead th{background:#244b42;color:#fff;font-weight:700}
+    .program-paper .program-phase th{background:#edf2ee;color:#244b42;padding:.8mm 1.7mm;font-weight:800}
+    .program-paper .program-time{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:center;vertical-align:middle;line-height:1.05}
+    .program-paper .program-time .time-stem{display:block;width:1px;height:2mm;background:#777;margin:.4mm auto}
+    .program-paper .program-time .time-end{display:block;white-space:nowrap}
+    .program-paper .program-item{font-weight:800}
+    .program-paper .program-who{font-weight:700;color:#334c45}
+    .program-paper .program-desc,.program-paper .program-links{color:#454545}
+    .program-paper .program-prizes{color:#76551d;font-size:.94em;margin-top:.4mm}
+    `;
+    function buildProgramPaper(){
+      const paper=document.createElement('section');paper.className='program-paper';
+      const rows=(DATA.program||[]).map((phase,i)=>'<tr class="program-phase"><th colspan="3">'+(i+1)+'　'+esc(phase.phase)+'</th></tr>'+
+        (phase.items||[]).map(it=>{
+          const prizes=programPrizeRows(it,phase);
+          const details=[it.who?'<div class="program-who">'+esc(it.who)+'</div>':'',it.desc?'<div class="program-desc">'+esc(it.desc)+'</div>':'',(it.links||[]).length?'<div class="program-links">播放：'+it.links.map(l=>esc(l[0])).join('、')+'</div>':'',prizes.length?'<div class="program-prizes">抽獎：'+prizes.map(esc).join('、')+'</div>':''].join('');
+          return '<tr><td class="program-time">'+'<span>'+esc(it.t)+'</span>'+(it.end?'<span class="time-stem" aria-hidden="true"></span><span class="time-end">'+esc(it.end)+'</span>':'')+'</td><td class="program-item">'+esc(it.ttl)+'</td><td>'+details+'</td></tr>';
+        }).join('')).join('');
+      paper.innerHTML='<h1>2026 加樂聖誕感恩餐會｜當天流程</h1><p class="program-meta">12/10（四）・彭園會館 4 樓</p><table><colgroup><col style="width:23mm"><col style="width:47mm"><col></colgroup><thead><tr><th>時間</th><th>流程</th><th>負責同工／執行內容</th></tr></thead><tbody>'+rows+'</tbody></table>';
+      return paper;
+    }
+    async function withProgramPaper(action){
+      const style=document.createElement('style');style.textContent=programPaperCss;
+      const host=document.createElement('div');host.style.cssText='position:fixed;left:0;top:0;z-index:-1;pointer-events:none;width:210mm;';
+      const paper=buildProgramPaper();host.append(paper);document.head.append(style);document.body.append(host);
+      try{
+        await document.fonts?.ready;
+        const table=paper.querySelector('table'),fits=()=>table.getBoundingClientRect().bottom<=paper.getBoundingClientRect().bottom-10*96/25.4+1;
+        let pt=10.5;
+        while(!fits()&&pt>8){pt-=.25;paper.style.setProperty('--program-pt',pt+'pt');paper.style.setProperty('--program-pad',Math.max(.45,1.2-(10.5-pt)*.3)+'mm');}
+        if(!fits())throw Error('流程內容超出一張 A4，請先縮短備註');
         await action(paper);
       }finally{host.remove();style.remove();}
     }
-    $('seatPrint').addEventListener('click',async()=>{try{await withSeatPaper(async paper=>{
-      const frame=document.createElement('iframe');frame.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.append(frame);
-      const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>加樂聖誕餐會桌次名單</title><style>html,body{margin:0;padding:0;background:#fff}'+seatPaperCss+'</style></head><body>'+paper.outerHTML+'</body></html>');doc.close();await doc.fonts?.ready;await Promise.all([...doc.images].map(img=>img.decode()));frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});frame.contentWindow.focus();frame.contentWindow.print();
-    });}catch(e){toast(e.message);}});
-    let seatPdfLoader=null;
-    function loadSeatPdf(){if(typeof html2pdf==='function')return Promise.resolve();if(!seatPdfLoader)seatPdfLoader=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';script.onload=resolve;script.onerror=()=>{seatPdfLoader=null;script.remove();reject(Error('PDF 套件載入失敗'));};document.head.append(script);});return seatPdfLoader;}
-    $('seatPdf').addEventListener('click',async()=>{const b=$('seatPdf');b.disabled=true;b.setAttribute('aria-busy','true');b.title='產生 PDF…';try{await loadSeatPdf();await withSeatPaper(async paper=>{
-      const canvas=await html2pdf().set({margin:0,html2canvas:{scale:2,useCORS:true,backgroundColor:'#fff',scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a3',orientation:'portrait'},pagebreak:{mode:[]}}).from(paper).toCanvas().get('canvas');
-      const pdf=await html2pdf().set({margin:0,jsPDF:{unit:'mm',format:'a3',orientation:'portrait'}}).from(canvas).toPdf().get('pdf');
-      pdf.addPage('a3','portrait');for(let i=pdf.getNumberOfPages()-1;i>=1;i--)pdf.deletePage(i);
-      pdf.addImage(canvas.toDataURL('image/jpeg',.98),'JPEG',0,0,297,420);pdf.save('2026加樂聖誕餐會_桌次圖與名單_A3.pdf');
-    });}catch(e){toast('PDF 匯出失敗：'+e.message);}finally{b.disabled=false;b.removeAttribute('aria-busy');b.title='下載 PDF';}});
+    $('programPrint').addEventListener('click',async()=>{
+      if(!adminAccess||!window.auth?.currentUser)return;
+      const b=$('programPrint');b.disabled=true;
+      try{await withProgramPaper(async paper=>{
+        const frame=document.createElement('iframe');frame.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.append(frame);
+        try{
+          const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>加樂聖誕餐會當天流程</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff}'+programPaperCss+'</style></head><body>'+paper.outerHTML+'</body></html>');doc.close();await doc.fonts?.ready;
+          frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});frame.contentWindow.focus();frame.contentWindow.print();
+        }catch(e){frame.remove();throw e;}
+      });}catch(e){toast(e.message);}finally{b.disabled=false;}
+    });
+    $('programPdf').addEventListener('click',async()=>{
+      if(!adminAccess||!window.auth?.currentUser)return;
+      const b=$('programPdf');b.disabled=true;b.setAttribute('aria-busy','true');b.title='產生 PDF…';
+      try{await loadSeatPdf();await withProgramPaper(async paper=>{
+        const canvas=await html2pdf().set({margin:0,html2canvas:{scale:3,useCORS:true,backgroundColor:'#fff',scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:[]}}).from(paper).toCanvas().get('canvas');
+        const pdf=await html2pdf().set({margin:0,jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(canvas).toPdf().get('pdf');
+        pdf.addPage('a4','portrait');for(let i=pdf.getNumberOfPages()-1;i>=1;i--)pdf.deletePage(i);
+        pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,210,297);pdf.save('2026加樂聖誕餐會_當天流程_A4.pdf');
+      });}catch(e){toast('PDF 匯出失敗：'+e.message);}finally{b.disabled=false;b.removeAttribute('aria-busy');b.title='下載 PDF';}
+    });
     function queueSave() { if (!canSave) return; clearTimeout(saveTimer); saveTimer = setTimeout(save, 700); }
     function flushSave() { if (saveTimer) { clearTimeout(saveTimer); return save(); } return activeSave||Promise.resolve(true); }
     let activeSave=null;
@@ -2098,7 +2349,6 @@ Dear 【行政同工】：
       const payload=JSON.stringify(DATA), previous=activeSave;
       const job=(async()=>{if(previous)await previous;try{
         await DOC().set({json:payload,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:window.currentAdminEmail||''});
-        try{const published=await publicSeatDoc().get({source:'server'});if(published.exists)await publicSeatDoc().set(publicSeatPayload(JSON.parse(payload)));}catch(err){console.error('公開座位名單同步失敗',err);toast('管理資料已儲存，公開座位名單同步失敗');}
         saveFailed=false;return true;
       }catch(err){saveFailed=true;console.error(err);toast('儲存失敗（'+(err.code||err.message)+'）');return false;}})();
       activeSave=job;job.then(()=>{if(activeSave===job)activeSave=null;});return job;
@@ -2106,7 +2356,7 @@ Dear 【行政同工】：
     function applyRemote() {
       if (!pendingRemote||saveTimer||activeSave||saveFailed||seatPersonDrag) return;
       const a = document.activeElement;
-      if (editing && a && a.closest && (a.closest('[data-k]') || a.closest('#tablePanel') || a.closest('[data-seat-field]') || a.closest('[data-budget-field]') || a.id === 'seatSearch' || a.id === 'tplText')) return; // 正在打字時先不覆蓋
+      if (editing && a && a.closest && (a.closest('[data-k]') || a.closest('#tablePanel') || a.closest('[data-seat-field]') || a.closest('[data-budget-field]') || a.closest('[data-expense-field]') || a.id === 'seatSearch' || a.id === 'tplText')) return; // 正在打字時先不覆蓋
       DATA = merge(pendingRemote); pendingRemote = null; clearSeatRange();clearPersonDrag();
       try { localStorage.setItem(KEY, JSON.stringify(DATA.todoDone || {})); } catch (err) {}
       renderAll();
@@ -2122,12 +2372,42 @@ Dear 【行政同工】：
           if (!snap.exists) return;
           const raw=JSON.parse(snap.data().json || '{}');
           if (raw.prizeVersion === DEFAULTS.prizeVersion) return;
-          raw.prizes=clone(DEFAULTS.prizes);
+          raw.prizes=updateGoldPrizes(raw.prizes);
           raw.prizeVersion=DEFAULTS.prizeVersion;
           tx.update(ref,{json:JSON.stringify(raw),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
         });
       } catch(err) { console.warn('獎項資料升級未儲存',err); toast('獎項雲端更新失敗，請重新整理後確認'); }
       finally { prizeMigrationRunning=false; }
+    }
+    let venueLayoutMigrationRunning=false;
+    async function persistVenueLayout(){
+      if(!adminAccess||venueLayoutMigrationRunning||saveTimer||activeSave||editing)return;
+      venueLayoutMigrationRunning=true;
+      try{
+        await window.db.runTransaction(async tx=>{
+          const ref=DOC(),snap=await tx.get(ref);
+          if(!snap.exists)return;
+          const raw=JSON.parse(snap.data().json||'{}');
+          if(!window.ChristmasVenueLayout.apply(raw.floor))return;
+          tx.update(ref,{json:JSON.stringify(raw),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+        });
+      }catch(err){console.warn('場地桌位升級尚未寫入雲端',err);}
+      finally{venueLayoutMigrationRunning=false;}
+    }
+    let recordingTodoMigrationRunning=false;
+    async function persistRecordingTodo(){
+      if(!adminAccess||recordingTodoMigrationRunning||saveTimer||activeSave||editing)return;
+      recordingTodoMigrationRunning=true;
+      try{
+        await window.db.runTransaction(async tx=>{
+          const ref=DOC(),snap=await tx.get(ref);
+          if(!snap.exists)return;
+          const raw=JSON.parse(snap.data().json||'{}');
+          if(!addRecordingTodo(raw))return;
+          tx.update(ref,{json:JSON.stringify(raw),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+        });
+      }catch(err){console.warn('錄影待辦雲端更新失敗',err);}
+      finally{recordingTodoMigrationRunning=false;}
     }
     function startSync() {
       if (unsub || !window.db) return;
@@ -2135,7 +2415,7 @@ Dear 【行政同工】：
         if (!adminAccess || snap.metadata.hasPendingWrites) return;
         try {
           if (snap.exists) { pendingRemote = JSON.parse(snap.data().json || '{}'); applyRemote(); }
-          if (!snap.metadata.fromCache) { const wasReady=canSave; canSave = true; if(!wasReady) renderSeatReview(); if(snap.exists && JSON.parse(snap.data().json || '{}').prizeVersion !== DEFAULTS.prizeVersion) persistPrizeMigration(); }
+          if (!snap.metadata.fromCache) { const wasReady=canSave; canSave = true; if(!wasReady) renderSeatReview(); if(snap.exists && JSON.parse(snap.data().json || '{}').prizeVersion !== DEFAULTS.prizeVersion) persistPrizeMigration(); if(snap.exists && JSON.parse(snap.data().json || '{}').floor?.layoutVersion !== window.ChristmasVenueLayout.version) persistVenueLayout(); if(snap.exists && JSON.parse(snap.data().json || '{}').recordingTodoVersion !== '20261209') persistRecordingTodo(); }
         } catch (e) { canSave = false; console.warn('讀取聖誕頁內容失敗', e); toast('雲端資料格式錯誤，已停用儲存'); }
       }, err => {
         console.warn('讀取聖誕頁內容失敗', err);
@@ -2147,19 +2427,22 @@ Dear 【行政同工】：
     /* ================= 權限：只有 SR Superuser ================= */
     renderAll();
     function gate(a) {
-      const ok = !!window.isSuperuser;
+      const ok = !!(window.auth?.currentUser && window.isSuperuser);
       adminAccess = ok;
       $('seatViewer').hidden=!ok;$('seatShareTools').hidden=!ok;$('seatPrintActions').hidden=!ok;
-      $('app').hidden = false; $('tabbar').hidden = false; $('gate').hidden = true; $('editBar').hidden = !ok;
+      $('app').hidden=!ok;$('tabbar').hidden=!ok;$('gate').hidden=ok;$('editBar').hidden=!ok;
+      $('gateTitle').textContent='請登入後查看聖誕餐會資訊';
+      $('gateText').textContent=window.auth?.currentUser?'此帳號沒有 SR Superuser 權限，請切換至授權帳號。':'所有餐會資訊、桌次與列印功能均須登入。';
+      $('gateLogin').style.display=window.auth?.currentUser?'none':'';
       if (!ok) {
         if (unsub) { unsub(); unsub = null; }
-        canSave = false; clearTimeout(saveTimer); saveTimer = null; pendingRemote = null;
-        editing = false; document.body.classList.remove('editing');
-        $('editToggle').textContent = '✏️ 編輯內容';
-        DATA = merge(null); tables=null;mainPeople=null;selTable = null; seatSearch='';seatSearchIndex=-1;seatUndo=null;clearSeatRange();clearPersonDrag(); Object.keys(seatFilters).forEach(k=>seatFilters[k]=''); renderAll();
+        canSave=false;clearTimeout(saveTimer);saveTimer=null;pendingRemote=null;
+        editing=false;document.body.classList.remove('editing');
+        $('editToggle').textContent='✏️ 編輯內容';
+        DATA=merge(null);tables=null;mainPeople=null;selTable=null;seatSearch='';seatSearchIndex=-1;seatUndo=null;clearSeatRange();clearPersonDrag();Object.keys(seatFilters).forEach(k=>seatFilters[k]='');closeSeatPopup();$('lb').classList.remove('on');renderAll();
       }
-      renderNav(); show(requestedEventTab());
-      if (ok) startSync();
+      renderNav();
+      if(ok){show(requestedEventTab());startSync();}
     }
     gate(null);
     if (window.SR && window.SR.onAccess) window.SR.onAccess(gate);
