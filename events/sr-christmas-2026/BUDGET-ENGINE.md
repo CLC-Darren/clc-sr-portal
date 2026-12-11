@@ -1,0 +1,4 @@
+# Budget Engine integration candidate
+Vendor: DX04L/shared-engines@ec1e267dbcd7e5f9203bdcee4b2851a8145461d1 / engines/budget/budget.v1.js (blob 2734db355ed7ffd9c40d3d74abb926c3374ca414).
+Do not merge before site migration is reconciled with latest main. No Firebase schema/rules change; budget map retains existing fields. Actuals default null and manual amounts are protected from bulk copy. Advance means sponsor funds already received, not a cost or donation. No per-person claims ledger. 
+Acceptance: verify existing table/meal estimator and table reset, custom expense add/delete, donation persistence, edit/read-only permissions, cloud refresh across devices, zero vs blank, copy arrows, missing actual/advance, fee + donation, deficit/refund/balance, mobile layout, prior event features. In-turn engine arithmetic assertions, vendor blob parity and inline script syntax passed; live browser/Firebase tests pending. Reconcile branch with migrated repo before merge.
