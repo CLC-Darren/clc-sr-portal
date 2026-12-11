@@ -131,6 +131,8 @@
     .budget-expense-remove{flex:none;padding:4px 8px;min-height:32px}
     .budget-expense-row{gap:6px}
     .budget-expense-row .budget-amount{flex:0 1 132px;min-width:66px}
+    .budget-compare{display:grid;grid-template-columns:minmax(86px,1.25fr) minmax(64px,1fr) 28px minmax(64px,1fr) minmax(48px,.65fr) 30px;align-items:center;gap:5px;padding:8px 0}
+    .budget-compare .budget-amount{width:100%;max-width:none;min-width:0;padding:7px 3px}.budget-compare .budget-expense-name{padding:7px 3px}.budget-compare .btn{min-width:0;padding:3px;min-height:32px}.budget-compare .money{text-align:right;font-size:.8rem;overflow-wrap:anywhere}.budget-compare-head{font-size:.72rem;color:var(--ink-2);font-weight:800}.budget-compare-wrap{overflow-x:auto}.budget-compare-wrap>div{min-width:340px}.budget-compare+ .budget-compare{border-top:1px solid var(--line)}
     .budget-amount:disabled{background:transparent;border-color:transparent;opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink)}
     .budget-amount::-webkit-inner-spin-button,.budget-amount::-webkit-outer-spin-button{appearance:none;margin:0}
     .budget-subtotal{font-weight:800;border-top:1px solid var(--line);padding-top:12px}
@@ -588,22 +590,32 @@
                   <div style="font-size:.78rem;line-height:1.7;white-space:pre-line;color:var(--ink-2)" id="totalNote"></div>
                 </div>
                 <section class="budget-section" aria-label="其他支出">
-                  <div class="budget-section-heading">二、其他預估支出</div>
-                  <div id="budgetExpenseRows"></div>
+                  <div class="budget-section-heading">二、預估與實際支出</div>
+                  <div class="budget-compare-wrap"><div>
+                    <div class="budget-compare budget-compare-head"><span>項目</span><span style="text-align:right">預估</span><button id="budgetCopyAll" class="btn btn-soft" type="button" title="帶入所有未填實支" aria-label="帶入所有未填實支">→</button><span style="text-align:right">實際</span><span style="text-align:right">差額</span><span></span></div>
+                    <div class="budget-compare"><span>餐費</span><strong class="money" id="budgetMealEstimate"></strong><button id="budgetCopyMeal" class="btn btn-soft" type="button" aria-label="帶入預估餐費">→</button><input class="budget-amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" placeholder="—" data-budget-field="mealActual" aria-label="實際餐費"><span class="money" id="budgetMealVariance"></span><span></span></div>
+                    <div id="budgetExpenseRows"></div>
+                  </div></div>
+                  <p class="muted" style="font-size:.78rem">箭頭帶入預估；實際可手動修改。空白表示未結算，0 表示確定無支出。差額＝實際－預估。</p>
                   <button id="budgetExpenseAdd" class="btn btn-soft" type="button" hidden style="min-height:32px;margin-top:6px">＋ 新增支出</button>
                   <div class="budget-ledger-row budget-subtotal"><span>其他支出小計</span><strong class="money" id="budgetExtra">—</strong></div>
                   <div class="budget-ledger-row budget-subtotal"><span>預估支出合計</span><strong class="money" id="budgetExpenses">—</strong></div>
+                  <div class="budget-ledger-row"><span>實際支出合計</span><strong class="money" id="budgetActual">—</strong></div><div class="budget-ledger-row"><span>支出差額</span><strong class="money" id="budgetVariance">—</strong></div>
                 </section>
                 <section class="budget-section" aria-label="收入">
                   <div class="budget-section-heading">三、收入</div>
                   <div class="budget-ledger-row"><label for="budgetDonation">今年收到奉獻</label><input id="budgetDonation" class="budget-amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" placeholder="待填寫" data-budget-field="donation" disabled></div>
-                  <p class="muted" style="font-size:.78rem;margin:2px 0">按「編輯內容」填寫實收金額；尚未確認請留白。</p>
+                  <div class="budget-ledger-row"><span>實收費用（選用）</span><input class="budget-amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" placeholder="—" data-budget-field="fees" aria-label="實收費用"></div>
+                  <p class="muted" style="font-size:.78rem;margin:2px 0">未使用的收入類型可留白；兩項皆空白表示收入尚未確認。無收入請填 0。</p>
+                </section>
+                <section class="budget-section" aria-label="預支"><div class="budget-section-heading">四、預支（選用）</div><div class="budget-ledger-row"><label for="budgetAdvanceEnabled">已向教會領取預支款</label><input type="checkbox" id="budgetAdvanceEnabled"></div><div id="budgetAdvanceRow" class="budget-ledger-row" hidden><span>已領預支金額</span><input class="budget-amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" placeholder="—" data-budget-field="advance" aria-label="已領預支金額"></div><p class="muted" style="font-size:.78rem">預支不計入收入；用於結算補付或退回款項。</p>
                 </section>
                 <section class="budget-summary" aria-label="預算總結">
-                  <div style="font-size:.9rem;font-weight:800;margin-bottom:4px">四、預算總結</div>
+                  <div style="font-size:.9rem;font-weight:800;margin-bottom:4px">五、預算與實際結算</div>
                   <div class="budget-ledger-row"><span>預估支出合計</span><strong class="money" id="budgetSummaryExpense">—</strong></div>
-                  <div class="budget-ledger-row"><span>減：收到奉獻</span><strong class="money" id="budgetSummaryIncome">—</strong></div>
+                  <div class="budget-ledger-row"><span>減：實收費用與奉獻</span><strong class="money" id="budgetSummaryIncome">—</strong></div>
                   <div class="budget-result"><div id="budgetResultLabel" style="font-size:.85rem;font-weight:700">教會預計墊付</div><div id="budgetResult" class="money" style="font-size:2rem;font-weight:900">—</div><div id="budgetResultNote" style="font-size:.78rem;line-height:1.5;opacity:.9"></div></div>
+                  <div class="budget-ledger-row"><span>實際支出</span><strong id="budgetSummaryActual">—</strong></div><div class="budget-ledger-row"><span>實際收支（收入－支出）</span><strong id="budgetActualBalance">—</strong></div><div class="budget-ledger-row"><span>已領預支</span><strong id="budgetSummaryAdvance">—</strong></div><div class="budget-result"><div id="budgetSettlementLabel">結算待確認</div><div id="budgetSettlement" class="money" style="font-size:1.7rem;font-weight:900">—</div><div id="budgetSettlementNote" style="font-size:.78rem"></div></div>
                 </section>
               </div>
               <div class="card">
@@ -661,6 +673,7 @@
   <script src="../../header.js?v=20261203-popup"></script><script src="https://clc-dx04.pages.dev/shared/header/site-header.v1.js?v=7"></script>
   <script src="../../js/sr-data.js?v=20261112-leaders"></script>
   <script src="./venue-layout.js?v=20261209"></script>
+  <script src="../../js/vendor/budget.v1.js"></script>
   <script>
   (function () {
     const $ = id => document.getElementById(id);
@@ -932,14 +945,6 @@ Dear 【行政同工】：
       for(const [amount,plan] of planByAmount)if(!seen.has(amount))out.push([...plan]);
       return out;
     }
-    function normalizeExpenses(budget){
-      // Legacy fixed amounts are migrated only when the array is absent; an empty array means all items were deliberately removed.
-      if(!Array.isArray(budget.expenses))return [{name:'摸彩金',amount:budget.raffle},{name:'雜費',amount:budget.misc}];
-      return budget.expenses.filter(row=>row&&typeof row==='object').map(row=>{
-        const amount=Number(row.amount);
-        return {name:typeof row.name==='string'?row.name.slice(0,100):'支出',amount:Number.isFinite(amount)&&amount>=0?Math.min(100000000,Math.trunc(amount)):0};
-      });
-    }
     const merge = remote => {
       const d = clone(DEFAULTS);
       Object.keys(remote || {}).forEach(k => {
@@ -951,7 +956,7 @@ Dear 【行政同工】：
         const v=d.budget[k];
         d.budget[k]=v===null||v===''||v===undefined? (k==='donation'?null:DEFAULTS.budget[k]):(Number.isFinite(Number(v))&&Number(v)>=0?Math.min(100000000,Math.trunc(Number(v))):DEFAULTS.budget[k]);
       }
-      d.budget.expenses=normalizeExpenses(d.budget);
+      d.budget=BudgetEngine.normalize(d.budget);
       if(Array.isArray(remote?.history)&&remote.history.some(r=>Array.isArray(r)&&r.length<5)){
         d.historyLegacy=clone(remote.history);
         d.history=migrateHistory(remote.history);
@@ -1197,24 +1202,23 @@ Dear 【行政同工】：
       const mainCost=Math.round(unit*main/10),otherCost=unit*other;
       return {mainCost,otherCost,total:mainCost+otherCost,equiv:main/10+other,people:main+other*10};
     }
-    function budgetTotals(meal,budget){
-      const extra=budget.expenses.reduce((sum,row)=>sum+row.amount,0),expenses=meal+extra,income=budget.donation;
-      return {extra,expenses,income,net:income===null?null:expenses-income};
-    }
+    function budgetTotals(meal,budget){return BudgetEngine.summarize(meal,budget);}
     function canEditBudget(){return adminAccess&&editing&&canSave;}
+    function varianceText(n){return n===null?'—':(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));}
     function renderExpenseRows(){
       const root=$('budgetExpenseRows'),rows=DATA.budget.expenses,editable=canEditBudget();
-      // Keep the same input elements while typing to preserve focus and the mobile keyboard.
       if(root.children.length!==rows.length || [...root.children].some((el,i)=>Number(el.dataset.expenseIndex)!==i)){
-        root.innerHTML=rows.map((_,i)=>`<div class="budget-ledger-row budget-expense-row" data-expense-index="${i}"><input class="budget-expense-name" type="text" maxlength="100" data-expense-field="name" aria-label="支出項目名稱" placeholder="支出項目"><input class="budget-amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" data-expense-field="amount" aria-label="支出金額"><button type="button" class="btn btn-soft budget-expense-remove" data-expense-remove aria-label="刪除支出">✕</button></div>`).join('');
+        root.innerHTML=rows.map((_,i)=>`<div class="budget-compare" data-expense-index="${i}"><input class="budget-expense-name" type="text" maxlength="100" data-expense-field="name" aria-label="支出項目名稱" placeholder="支出項目"><input class="budget-amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" data-expense-field="amount" aria-label="預估金額"><button type="button" class="btn btn-soft" data-expense-copy aria-label="帶入預估金額">→</button><input class="budget-amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" data-expense-field="actual" aria-label="實際金額" placeholder="—"><span class="money" data-expense-variance></span><button type="button" class="btn btn-soft" data-expense-remove aria-label="刪除支出">✕</button></div>`).join('');
       }
       [...root.children].forEach((el,i)=>{
         const row=rows[i];
-        for(const field of ['name','amount']){
-          const input=el.querySelector('[data-expense-field="'+field+'"]');
-          input.disabled=!editable;
-          if(document.activeElement!==input)input.value=row[field];
+        for(const field of ['name','amount','actual']){
+          const input=el.querySelector('[data-expense-field="'+field+'"]');input.disabled=!editable;
+          if(document.activeElement!==input)input.value=row[field]??'';
         }
+        const variance=el.querySelector('[data-expense-variance]');variance.textContent=varianceText(row.actual===null?null:row.actual-row.amount);
+        variance.style.color=row.actual===null||row.actual===row.amount?'':row.actual>row.amount?'#a12b35':'#27714c';
+        el.querySelector('[data-expense-copy]').disabled=!editable;
         el.querySelector('[data-expense-remove]').hidden=!editable;
       });
       $('budgetExpenseAdd').hidden=!editable;
@@ -1233,6 +1237,20 @@ Dear 【行政同工】：
         input.disabled=!(adminAccess&&editing&&canSave);
         if(document.activeElement!==input)input.value=v??'';
       }
+      $('budgetCopyAll').disabled=$('budgetCopyMeal').disabled=!canEditBudget();
+      $('budgetAdvanceEnabled').checked=DATA.budget.advanceEnabled;$('budgetAdvanceEnabled').disabled=!canEditBudget();
+      $('budgetAdvanceRow').hidden=!DATA.budget.advanceEnabled;$('budgetAdvanceRow').style.display=DATA.budget.advanceEnabled?'':'none';
+      $('budgetMealEstimate').textContent=fmt(b.total);
+      $('budgetMealVariance').textContent=varianceText(DATA.budget.mealActual===null?null:DATA.budget.mealActual-b.total);
+      $('budgetActual').textContent=fmt(totals.actual)+(totals.complete?'':'（已填 '+totals.filled+'/'+totals.count+'）');
+      $('budgetVariance').textContent=varianceText(totals.variance);
+      $('budgetSummaryActual').textContent=$('budgetActual').textContent;
+      $('budgetActualBalance').textContent=varianceText(totals.actualNet===null?null:-totals.actualNet);
+      $('budgetSummaryAdvance').textContent=totals.advance===null?'待填寫':fmt(totals.advance);
+      const settled=totals.settlement;
+      $('budgetSettlementLabel').textContent=settled===null?'結算待確認':settled>0?'尚需補付／代墊核銷':settled===0?'結算平衡':DATA.budget.advanceEnabled?'應退回款項':'活動結餘';
+      $('budgetSettlement').textContent=settled===null?'—':fmt(Math.abs(settled));
+      $('budgetSettlementNote').textContent=settled===null?'請完成所有實際支出、收入及適用的預支金額。':'實際支出 − 實收收入 − 已領預支；正值需補付，負值為餘款。';
       $('budgetExtra').textContent=fmt(totals.extra);
       $('budgetExpenses').textContent=fmt(totals.expenses);
       $('budgetSummaryExpense').textContent=fmt(totals.expenses);
@@ -1647,12 +1665,16 @@ Dear 【行政同工】：
       input.addEventListener('input',()=>{
         if(!adminAccess||!editing||!canSave)return;
         const k=input.dataset.budgetField;
-        if(input.value===''){if(k!=='donation')return;DATA.budget[k]=null;}
+        if(input.value===''){DATA.budget[k]=null;}
         else{const n=Number(input.value);if(!Number.isFinite(n)||n<0||n>100000000||!Number.isInteger(n))return;DATA.budget[k]=n;}
         renderBudget();queueSave();
       });
       input.addEventListener('blur',()=>{input.value=DATA.budget[input.dataset.budgetField]??'';if(pendingRemote)setTimeout(applyRemote,0);});
     }
+    $('budgetAdvanceEnabled').addEventListener('change',()=>{if(!canEditBudget())return;DATA.budget.advanceEnabled=$('budgetAdvanceEnabled').checked;renderBudget();queueSave();});
+    function currentMealEstimate(){const {main,other}=budgetInputs();return calculateBudget(price,main,other).total;}
+    $('budgetCopyAll').addEventListener('click',()=>{if(!canEditBudget())return;BudgetEngine.copyMissing(DATA.budget,currentMealEstimate());renderBudget();queueSave();});
+    $('budgetCopyMeal').addEventListener('click',()=>{if(!canEditBudget()||(DATA.budget.mealActual!==null&&!confirm('以預估餐費覆蓋實際餐費？')))return;DATA.budget.mealActual=currentMealEstimate();renderBudget();queueSave();});
     const expenseRoot=$('budgetExpenseRows');
     function expenseFor(input){
       const el=input.closest('[data-expense-index]');
@@ -1663,15 +1685,16 @@ Dear 【行政同工】：
       if(!input||!canEditBudget())return;
       const row=expenseFor(input);if(!row)return;
       if(input.dataset.expenseField==='name')row.name=input.value.slice(0,100);
-      else{const n=Number(input.value);if(input.value===''||!Number.isInteger(n)||n<0||n>100000000)return;row.amount=n;}
+      else{const field=input.dataset.expenseField;if(field==='actual'&&input.value==='')row.actual=null;else{const n=BudgetEngine.amount(input.value);if(n===null)return;row[field]=n;}}
       renderBudget();queueSave();
     });
     expenseRoot.addEventListener('focusout',e=>{
       const input=e.target.closest('[data-expense-field]');if(!input)return;
-      const row=expenseFor(input);if(row)input.value=row[input.dataset.expenseField];
+      const row=expenseFor(input);if(row)input.value=row[input.dataset.expenseField]??'';
       if(pendingRemote)setTimeout(applyRemote,0);
     });
     expenseRoot.addEventListener('click',e=>{
+      const copyButton=e.target.closest('[data-expense-copy]');if(copyButton&&canEditBudget()){const row=expenseFor(copyButton);if(row&&(row.actual===null||confirm('以預估金額覆蓋實際金額？'))){row.actual=row.amount;renderBudget();queueSave();}return;}
       const button=e.target.closest('[data-expense-remove]');if(!button||!canEditBudget())return;
       const index=Number(button.closest('[data-expense-index]').dataset.expenseIndex);
       if(!DATA.budget.expenses[index]||!confirm('確定刪除這筆支出？'))return;
@@ -1679,7 +1702,7 @@ Dear 【行政同工】：
     });
     $('budgetExpenseAdd').addEventListener('click',()=>{
       if(!canEditBudget())return;
-      DATA.budget.expenses.push({name:'新增支出',amount:0});renderBudget();queueSave();
+      DATA.budget.expenses.push({name:'新增支出',amount:0,actual:null});renderBudget();queueSave();
       const input=expenseRoot.lastElementChild.querySelector('[data-expense-field="name"]');input.focus();input.select();
     });
     $('tplSeg').addEventListener('click', e => { const b = e.target.closest('[data-tpl]'); if (b) { tpl = +b.dataset.tpl; renderTpl(); applyEditable(); } });
