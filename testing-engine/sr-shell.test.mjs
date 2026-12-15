@@ -36,6 +36,42 @@ test('SR local script references and current cell editor adapter exist',()=>{
  assert.match(read('sr-serve/serve-editbar.js'),/CLCCellEditor\.mount/);
 });
 
+
+test('groups: hidden toast cannot leave a visible strip',()=>{
+ const css=read('css/sr-ui.css');
+ assert.match(css,/\.sr-toast\s*\{[^}]*opacity:\s*0;\s*visibility:\s*hidden/);
+ assert.match(css,/\.sr-toast\.show\s*\{[^}]*opacity:\s*1;\s*visibility:\s*visible/);
+});
+test('groups: show pending until atomic group and scope commit; warn on leave and report failure',async()=>{
+ const script=read('groups.html').match(/<script>\s*(\(function \(\) \{[\s\S]*?)<\/script>/)[1];
+ const nodes={}; const node=id=>nodes[id] ||= {value:'',events:{},classList:{add(){},toggle(){}},querySelector(){return node('addButton')},addEventListener(k,v){this.events[k]=v}};
+ let groupWatch,districtWatch,access,leave,release,reject,staged=[],commits=0;
+ const batch={update(ref,data){staged.push([ref,data])},commit(){commits++;return new Promise((res,rej)=>{release=res;reject=rej})}};
+ const SR={onAccess(fn){access=fn},watchGroups(fn){groupWatch=fn;return ()=>{}},watchDistricts(fn){districtWatch=fn;return ()=>{}},isStaffGroup:()=>false,esc:String,stamp:()=>({}),toast(){},async recomputeAllScopes(groups,shared){assert.equal(shared,batch);assert.equal(groups[0].districtId,'d2');shared.update('scope',{scopeGroups:['g1']})}};
+ const window={SR,db:{batch:()=>batch,collection:n=>({doc:id=>n+'/'+id})},addEventListener(k,fn){if(k==='beforeunload')leave=fn}};
+ runInNewContext(script,{window,document:{getElementById:node,querySelectorAll:()=>[]},console:{error(){},warn(){}}});
+ access({canView:true,isAdmin:true,isStaff:false}); groupWatch([{id:'g1',name:'G',districtId:'d1'}]);districtWatch([{id:'d1',name:'D1'},{id:'d2',name:'D2'}]);
+ const event={target:{dataset:{gdistrict:'g1'},value:'d2'}};
+ const op=node('groupList').events.change(event);
+ assert.match(node('saveStatus').textContent,/儲存中/);
+ let prevented=false;leave({preventDefault(){prevented=true}});assert.equal(prevented,true);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(commits,1);assert.equal(staged.length,2);
+ release();await op;assert.match(node('saveStatus').textContent,/已儲存/);
+ prevented=false;leave({preventDefault(){prevented=true}});assert.equal(prevented,false);
+ const op2=node('groupList').events.change(event);await new Promise(resolve=>setImmediate(resolve));
+ reject(new Error('offline'));await op2;assert.match(node('saveStatus').textContent,/儲存失敗/);
+});
+test('scope recomputation can stage writes without committing the caller batch',async()=>{
+ const fn=read('js/sr-data.js').match(/SR\.recomputeAllScopes = async function \(groups, sharedBatch\) \{[\s\S]*?\n  \};/)[0];
+ let commits=0,updates=0;const batch={update(){updates++},async commit(){commits++}};
+ const SR={computeScope:()=>['g1'],serverTime:()=>0};
+ const window={db:{batch:()=>batch,collection:()=>({get:async()=>({docs:[{data:()=>({leadGroups:['g1'],scopeGroups:[]})}]})})}};
+ runInNewContext(fn,{SR,window});
+ assert.equal(await SR.recomputeAllScopes([],batch),1);assert.equal(updates,1);assert.equal(commits,0);
+ assert.equal(await SR.recomputeAllScopes([]),1);assert.equal(updates,2);assert.equal(commits,1);
+});
+
 test('attendance stable QR identity and display codes round-trip',()=>{
  const ctx={};runInNewContext(read('js/attendance-identity.js'),ctx);
  const I=ctx.SRAttendanceIdentity;
