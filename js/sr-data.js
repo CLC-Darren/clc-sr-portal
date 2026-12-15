@@ -288,7 +288,7 @@
   // ---------- 相片：在瀏覽器裡裁切壓縮，不必另外開檔案儲存空間 ----------
   // thumb：128px 正方形，存在組員資料裡（列表直接顯示，每張約 5KB）
   // full：最長邊 720px，存在 personPhotos/{id}（打開個人資料才讀取）
-  SR.makePhoto = async function (file) {
+  SR.makePhoto = async function (file, maxLength = 850000) {
     if (!file || !/^image\//.test(file.type)) throw new Error('請選擇照片檔案');
     const url = URL.createObjectURL(file);
     try {
@@ -304,7 +304,11 @@
       const scale = Math.min(1, 720 / Math.max(img.naturalWidth, img.naturalHeight));
       const fw = Math.round(img.naturalWidth * scale), fh = Math.round(img.naturalHeight * scale);
       let full = draw(fw, fh, 0, 0, img.naturalWidth, img.naturalHeight, 0.82);
-      if (full.length > 850000) full = draw(fw, fh, 0, 0, img.naturalWidth, img.naturalHeight, 0.6);
+      if (full.length > maxLength) full = draw(fw, fh, 0, 0, img.naturalWidth, img.naturalHeight, 0.6);
+      for (let ratio=0.85; full.length > maxLength && ratio >= 0.2; ratio*=0.8) {
+        full = draw(Math.max(1,Math.round(fw*ratio)),Math.max(1,Math.round(fh*ratio)),0,0,img.naturalWidth,img.naturalHeight,0.65);
+      }
+      if (full.length > maxLength) throw new Error('照片過大，請選擇其他照片');
       return { thumb, full };
     } finally { URL.revokeObjectURL(url); }
   };

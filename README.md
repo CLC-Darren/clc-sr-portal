@@ -128,3 +128,11 @@ DX 內的 SR 由同源 iframe 載入；iframe 自身 VisualViewport 不代表外
 - 新增或修改分享入口時，先讀 [Core AI｜Native Short Share URLs](https://github.com/DX04L/core-AI/blob/main/KNOWLEDGE-GOVERNANCE.md#native-short-share-urls)。本站短路徑優先，直接複製，不另建短網址服務或改動既有權限。開發及驗收規則見本站開發指引。
 - 本站案例：`https://clc-sr-portal.pages.dev/s?openExternalBrowser=1` → `/events/sr-christmas-2026/view/`（原有 `/seats/` 保留）；Copy link 不經 94s、不依賴 SEAT_SHARES KV。公開座位投影與管理名單分離，僅發布必要桌次欄位，原管理資料權限不變。程式提交 `f34f12c`、`808c638`、`0e86c81`，正式站、剪貼簿、資料同步與 LINE 實機驗收待確認。
 
+
+
+## 2026-12-15｜組員通訊錄：多選、相機與三張相片
+- 組員通訊錄的小組及狀態選單可多選、全選、清除及套用，亦可升冪／降冪排序；維持預設「聚會小組」與原本搜尋、下載、單一小組資料欄位。新朋友名單維持原有操作。
+- 有編輯權限且尚無相片的組員，列表最右側顯示相機捷徑，使用原生相機優先；取消拍照時可選擇裝置圖片。儲存成功才隱藏圖示。個人資料頂部可檢閱最多三張相片，支援左右控制及觸控滑動。第一張為列表縮圖；刪除第一張時下一張遞補。
+- 保留舊 `personPhotos/{id}.data`，額外相片用同文件 `extra`（最多兩張，每張含 data、thumb）。只將縮圖存在 persons，完整相片按需讀取。權限沿用組員可讀／可改範圍，新增組員與照片可原子提交。
+- **上線順序**：先備份並核對 SR 線上的 Firestore Rules；使用 Emulator 或測試專案驗證舊單張、新三張、範圍外拒絕、區長／小組長權限、Viewer 唯讀及未授權拒絕，再發布新版 `firestore.rules`，最後合併及部署前端。驗收獨立站與 DX 子路徑的手機相機、取消後上傳、照片容量及排序。GitHub 提交不代表 Firebase 規則已發布。
+- 本地回歸測試：`node --test tests/migration/sr-member-directory.test.cjs`。
