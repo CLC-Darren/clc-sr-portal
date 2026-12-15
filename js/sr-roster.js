@@ -354,6 +354,7 @@
           ${g2 ? `<div class="m-group">${g2}</div>` : ''}
           <div class="m-group">${g3}</div>
           ${g4 ? `<div class="m-group">${g4}</div>` : ''}
+          ${!IS_INTAKE && window.SRAttendanceIdentity ? window.SRAttendanceIdentity.profile(p,window.qrcode) : ''}
           ${p.note ? `<div class="m-group">${row(IS_INTAKE ? '需要幫助或代禱的事項' : '備註', p.note)}</div>` : ''}
           ${p.updatedBy ? `<p style="font-size:13px;color:rgba(235,235,245,.45);text-align:center">最後修改：${SR.esc(p.updatedBy)}</p>` : ''}
         </div>`;
@@ -447,6 +448,7 @@
           ${field('faith', '信仰', text('faith', (d.faith || []).join('、'), ' maxlength="200"'), '多項用「、」隔開')}
           ${field('intent', '希望', text('intent', (d.intent || []).join('、'), ' maxlength="200"'))}
         </div>` : ''}
+        ${!IS_INTAKE && !isNew && window.SRAttendanceIdentity ? window.SRAttendanceIdentity.profile(persons.find(p=>p.id===editor.id)||d,window.qrcode) : ''}
         <div class="m-group">${field('note', IS_INTAKE ? '需要幫助或代禱的事項' : '備註', `<textarea class="m-in" id="f_note" name="note" rows="3" maxlength="2000">${SR.esc(d.note || '')}</textarea>`)}</div>
         <div style="display:flex;gap:8px;position:sticky;bottom:0;padding:8px 0" data-foot>
           <button type="button" class="m-btn m-btn-white" style="flex:1" data-cancel>取消</button>

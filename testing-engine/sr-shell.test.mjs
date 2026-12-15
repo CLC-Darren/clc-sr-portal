@@ -35,3 +35,29 @@ test('SR local script references and current cell editor adapter exist',()=>{
  }
  assert.match(read('sr-serve/serve-editbar.js'),/CLCCellEditor\.mount/);
 });
+
+test('attendance stable QR identity and display codes round-trip',()=>{
+ const ctx={};runInNewContext(read('js/attendance-identity.js'),ctx);
+ const I=ctx.SRAttendanceIdentity;
+ assert.equal(I.memberCode({memberNo:'*123',gender:'男'}),'M.0123');
+ assert.equal(I.memberCode({memberNo:'123',gender:'女'}),'F.0123');
+ assert.equal(I.memberCode({memberNo:'123',gender:'男'}),'');
+ assert.equal(I.memberCode({memberNo:''}),'');
+ assert.equal(I.memberCode({memberNo:'10000'}),'');
+ assert.equal(I.parse(I.payload('PersonAbc123')),'PersonAbc123');
+ assert.equal(I.parse('M.0123'),null);
+ assert.equal(I.parse('CLC-SR:1:../invalid'),null);
+ const qr=runInNewContext(read('js/vendor/qrcode.js')+'\nqrcode',{})(0,'M');
+ qr.addData(I.payload('PersonAbc123'));qr.make();
+ const module={exports:{}};
+ runInNewContext(read('js/vendor/jsQR.js'),{module,exports:module.exports});
+ const decoder=module.exports;
+ const scale=5, margin=4, dim=(qr.getModuleCount()+margin*2)*scale;
+ const rgba=new Uint8ClampedArray(dim*dim*4);
+ for(let y=0;y<dim;y++)for(let x=0;x<dim;x++){
+   const r=Math.floor(y/scale)-margin,c=Math.floor(x/scale)-margin;
+   const dark=r>=0&&c>=0&&r<qr.getModuleCount()&&c<qr.getModuleCount()&&qr.isDark(r,c);
+   const pos=(y*dim+x)*4;rgba[pos]=rgba[pos+1]=rgba[pos+2]=dark?0:255;rgba[pos+3]=255;
+ }
+ assert.equal(decoder(rgba,dim,dim,{inversionAttempts:'dontInvert'}).data,I.payload('PersonAbc123'));
+});
