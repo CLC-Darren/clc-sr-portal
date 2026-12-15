@@ -46,38 +46,41 @@
         <button id="tab-history" type="button" role="tab" aria-selected="false" aria-controls="panel-history" data-tab="history" tabindex="-1">出席紀錄</button>
         <button id="tab-labels" type="button" role="tab" aria-selected="false" aria-controls="panel-labels" data-tab="labels" tabindex="-1">名牌製作</button>
       </div>
-      <p class="at-note" role="status">目前為介面預覽，尚未啟用掃碼、出席寫入及貼紙產生。</p>
+      <p class="at-note" id="at-status" role="status">正在確認資料與權限。</p>
       <section id="panel-scan" role="tabpanel" aria-labelledby="tab-scan" class="at-panel">
         <div class="sr-card p-4 space-y-2">
+          <label for="at-meeting" class="font-bold">聚會場次</label>
+          <select id="at-meeting" class="sr-field" aria-label="聚會場次"></select>
           <label for="meeting-date" class="font-bold">聚會日期</label>
           <input type="date" id="meeting-date" class="sr-field">
           <div class="grid grid-cols-2 gap-3 pt-2">
-            <div><p class="at-note">已出席</p><p class="text-2xl font-bold">—</p></div>
-            <div><p class="at-note">尚未點名</p><p class="text-2xl font-bold">—</p></div>
+            <div><p class="at-note">已出席</p><p class="text-2xl font-bold" id="at-present">—</p></div>
+            <div><p class="at-note">通訊錄未點名</p><p class="text-2xl font-bold" id="at-missing">—</p></div>
           </div>
         </div>
         <div class="at-scan">
           <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M8 30V8h22M70 8h22v22M92 70v22H70M30 92H8V70"/><path d="M14 50h72" stroke="#007e8a"/></svg>
           <p class="font-bold">掃描名牌背面的 QR Code</p>
-          <button type="button" class="sr-btn sr-btn-primary at-disabled" disabled>開始掃碼</button>
+          <video id="at-video" hidden muted playsinline style="width:100%;max-height:360px;border-radius:10px"></video><button id="at-start" type="button" class="sr-btn sr-btn-primary" disabled>開始掃碼</button><button id="at-stop" type="button" hidden class="sr-btn">停止掃碼</button>
         </div>
         <div class="sr-card p-4 space-y-2">
           <label for="manual-name" class="font-bold">手動點名</label>
-          <input id="manual-name" type="search" class="sr-field" placeholder="搜尋組員姓名（尚未開放）" disabled>
-          <p class="at-note">未帶名牌的組員，可於正式版以姓名補登。</p>
+          <input id="manual-name" type="search" class="sr-field" placeholder="搜尋姓名或會員編號" disabled>
+          <div id="manual-results" class="grid gap-2"></div><p class="at-note">未帶名牌的組員，可搜尋姓名後手動點名。</p>
         </div>
-      </section>
+      <div id="at-recent" class="grid gap-2"></div></section>
       <section id="panel-history" role="tabpanel" aria-labelledby="tab-history" class="at-panel" hidden>
         <div class="sr-card p-4 space-y-3">
           <h2 class="font-bold">出席查詢</h2>
+          <label class="at-note">聚會場次<select id="at-history-meeting" class="sr-field mt-1"></select></label>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label class="at-note">開始日期<input type="date" id="history-from" class="sr-field mt-1"></label>
             <label class="at-note">結束日期<input type="date" id="history-to" class="sr-field mt-1"></label>
           </div>
-          <label class="at-note">查詢方式<select class="sr-field mt-1"><option>依聚會日期</option><option>依個人</option><option>依小組</option></select></label>
-          <button type="button" class="sr-btn sr-btn-primary at-disabled" disabled>查詢出席紀錄</button>
+          <label class="at-note">查詢方式<select id="at-history-mode" class="sr-field mt-1"><option value="date">依聚會日期</option><option value="person">依個人</option><option value="group">依小組</option></select><select id="at-history-filter" aria-label="篩選個人或小組" class="sr-field mt-1" hidden></select></label>
+          <button id="at-query" type="button" class="sr-btn sr-btn-primary" disabled>查詢出席紀錄</button>
         </div>
-        <div class="sr-card p-8 text-center at-note">尚未串接出席資料</div>
+        <div id="at-history-results" class="grid gap-2"></div>
       </section>
       <section id="panel-labels" role="tabpanel" aria-labelledby="tab-labels" class="at-panel" hidden>
         <div class="sr-card p-4 space-y-3">
@@ -114,5 +117,9 @@
   <script src="header.js?v=20261203-popup"></script><script src="https://clc-dx04.pages.dev/shared/header/site-header.v1.js?v=7"></script>
   <script src="js/sr-data.js?v=20261112-leaders"></script>
   <script src="js/attendance-shell.js?v=1"></script>
+  <script src="js/vendor/jsQR.js?v=1"></script>
+  <script src="js/attendance-identity.js?v=1"></script>
+  <script src="js/attendance-camera.js?v=1"></script>
+  <script src="js/attendance-app.js?v=2"></script>
 </body>
 </html>
