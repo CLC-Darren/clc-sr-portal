@@ -212,9 +212,9 @@
     return [...out].sort();
   };
   /** 牧區或小組變動後，重算所有有範圍的帳號（只有管理員可以寫）。回傳更新筆數。 */
-  SR.recomputeAllScopes = async function (groups) {
+  SR.recomputeAllScopes = async function (groups, sharedBatch) {
     const snap = await window.db.collection('admin_users').get();
-    const batch = window.db.batch();
+    const batch = sharedBatch || window.db.batch();
     let n = 0;
     snap.docs.forEach(d => {
       const v = d.data() || {};
@@ -225,7 +225,7 @@
       batch.update(d.ref, { scopeGroups: next, updatedAt: SR.serverTime() });
       n++;
     });
-    if (n) await batch.commit();
+    if (n && !sharedBatch) await batch.commit();
     return n;
   };
 
