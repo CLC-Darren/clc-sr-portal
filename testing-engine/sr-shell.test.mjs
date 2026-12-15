@@ -101,3 +101,11 @@ test('Thursday morning default, per-meeting record path, duplicate guard and his
  await scan(ctx.SRAttendanceIdentity.payload('p1'));assert.equal(writes.length,1);
  assert.match(read('firestore.rules'),/knownAttendanceMeeting\(meetingId\).*?thursday-am/);
 });
+
+test('attendance rules insertion preserves unique existing matches and complete date regex',()=>{
+ const rules=read('firestore.rules');
+ assert.equal((rules.match(/match \/intakes\/\{docId\}/g)||[]).length,1);
+ assert.equal((rules.match(/match \/careRecords\/\{docId\}/g)||[]).length,1);
+ assert.ok(rules.includes("day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')"));
+ assert.equal((rules.match(/match \/attendanceMeetings\/\{meetingId\}\/days\/\{day\}\/records\/\{personId\}/g)||[]).length,1);
+});

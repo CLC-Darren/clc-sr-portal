@@ -18,3 +18,5 @@ Base: f79a40d661635ecca1b48dd7c68997f004305f0d. 獨立開發分支，不改正�
 以合成 ID 在 JS runtime 驗證四碼轉換、舊編號衝突拒絕、QR 編碼→jsQR 解碼一致、所有候選 JS 語法：通過。另用模擬 Firestore/DOM 驗證主管範圍、跨組拒絕、同一天重複掃描僅寫一次、即時人數、Viewer 禁止寫入、登出停止：通過。此非 Firebase Rules emulator／真實瀏覽器或手機相機驗收。現有完整 Testing Engine suites 待可信 runner 執行。
 
 2026-12-16 追加：以合成資料執行單一預設場次初始化、場次路徑、跨組與重複掃碼拒絕、出席查詢同場次及未知場次拒絕測試，通過；測試已納入既有 sr-shell suite。正式 Firestore Rules emulator 與真機門禁仍未完成。
+
+2026-12-16 合併前逐字比對 main Rules，修復候選版日期 Regex 字串替換造成的重複尾段；原 main 374 行完整保留，僅新增點名區塊 19 行。新增回歸測試驗證日期正則與既有集合不重複。Owner 明確要求合併 main 並自行發布完整 Rules；Firebase emulator 與手機實機尚未驗證。
