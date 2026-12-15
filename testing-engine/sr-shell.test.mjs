@@ -61,3 +61,43 @@ test('attendance stable QR identity and display codes round-trip',()=>{
  }
  assert.equal(decoder(rgba,dim,dim,{inversionAttempts:'dontInvert'}).data,I.payload('PersonAbc123'));
 });
+
+test('Thursday morning default, per-meeting record path, duplicate guard and history',async()=>{
+ const nodes=new Map();
+ const node=()=>({value:'',hidden:false,disabled:false,style:{},children:[],handlers:{},
+  addEventListener(k,v){this.handlers[k]=v},replaceChildren(...c){this.children=c},append(...c){this.children.push(...c)}});
+ const $=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)};
+ $('meeting-date').value=$('history-from').value=$('history-to').value='2026-12-17';
+ const doc={getElementById:$,createElement:node,addEventListener(){}};
+ const members=[{id:'p1',data:()=>({name:'測試一',groupId:'g1',memberNo:'*123',gender:'男'})},{id:'p2',data:()=>({name:'測試二',groupId:'g2'})}];
+ const groups=[{id:'g1',data:()=>({name:'甲組'})},{id:'g2',data:()=>({name:'乙組'})}];
+ const rows=new Map(), reads=[],writes=[],listeners=[];
+ let onAccess,scan;
+ function query(path,scope){
+  const docs=()=>path==='persons'?members:path==='groups'?groups:[...(rows.get(path)||[])];
+  const snap=()=>({docs:docs().filter(d=>!scope||d.data().groupId===scope),metadata:{fromCache:false,hasPendingWrites:false}});
+  return {where(k,op,v){return query(path,v)},get:async()=>{reads.push(path);return snap()},
+   onSnapshot(opts,cb){const fn=()=>cb(snap());listeners.push(fn);fn();return ()=>{const n=listeners.indexOf(fn);if(n>=0)listeners.splice(n,1);}},
+   doc(id){return {collection:n=>query(path+'/'+id+'/'+n),set:async data=>{
+     const records=rows.get(path)||[];if(records.some(d=>d.id===id))throw Error('duplicate');
+     writes.push(path+'/'+id);records.push({id,data:()=>data});rows.set(path,records);listeners.slice().forEach(fn=>fn());
+   }}}
+  };
+ }
+ const ctx={};runInNewContext(read('js/attendance-identity.js'),ctx);
+ const win={SRAttendanceIdentity:ctx.SRAttendanceIdentity,SRCamera:class{constructor(v,cb){scan=cb}stop(){}async start(){return true}},
+  db:{collection:n=>query(n)},SR:{onAccess:cb=>onAccess=cb,serverTime:()=>123},auth:{currentUser:{uid:'mock'}},addEventListener(){}};
+ runInNewContext(read('js/attendance-app.js'),{document:doc,window:win,MutationObserver:class{observe(){}},Date});
+ assert.equal($('at-meeting').value,'thursday-am');assert.equal($('at-meeting').children.length,1);
+ assert.equal($('at-meeting').children[0].textContent,'週四早上聚會');assert.equal($('at-history-meeting').value,'thursday-am');
+ await onAccess({canView:true,isAdmin:false,isViewer:false,scopeGroups:['g1']});
+ await scan(ctx.SRAttendanceIdentity.payload('p2'));assert.equal(writes.length,0);
+ await scan(ctx.SRAttendanceIdentity.payload('p1'));await scan(ctx.SRAttendanceIdentity.payload('p1'));
+ assert.equal(writes.length,1);assert.equal(writes[0],'attendanceMeetings/thursday-am/days/2026-12-17/records/p1');
+ assert.equal($('at-present').textContent,'1');
+ await $('at-query').handlers.click();assert.ok(reads.includes('attendanceMeetings/thursday-am/days/2026-12-17/records'));
+ assert.match($('at-history-results').children[0].children[0].textContent,/週四早上聚會/);
+ $('at-meeting').value='not-approved';$('at-meeting').handlers.change();assert.equal($('at-start').disabled,true);
+ await scan(ctx.SRAttendanceIdentity.payload('p1'));assert.equal(writes.length,1);
+ assert.match(read('firestore.rules'),/knownAttendanceMeeting\(meetingId\).*?thursday-am/);
+});

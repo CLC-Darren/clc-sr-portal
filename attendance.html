@@ -49,6 +49,8 @@
       <p class="at-note" id="at-status" role="status">正在確認資料與權限。</p>
       <section id="panel-scan" role="tabpanel" aria-labelledby="tab-scan" class="at-panel">
         <div class="sr-card p-4 space-y-2">
+          <label for="at-meeting" class="font-bold">聚會場次</label>
+          <select id="at-meeting" class="sr-field" aria-label="聚會場次"></select>
           <label for="meeting-date" class="font-bold">聚會日期</label>
           <input type="date" id="meeting-date" class="sr-field">
           <div class="grid grid-cols-2 gap-3 pt-2">
@@ -70,6 +72,7 @@
       <section id="panel-history" role="tabpanel" aria-labelledby="tab-history" class="at-panel" hidden>
         <div class="sr-card p-4 space-y-3">
           <h2 class="font-bold">出席查詢</h2>
+          <label class="at-note">聚會場次<select id="at-history-meeting" class="sr-field mt-1"></select></label>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label class="at-note">開始日期<input type="date" id="history-from" class="sr-field mt-1"></label>
             <label class="at-note">結束日期<input type="date" id="history-to" class="sr-field mt-1"></label>
@@ -117,6 +120,6 @@
   <script src="js/vendor/jsQR.js?v=1"></script>
   <script src="js/attendance-identity.js?v=1"></script>
   <script src="js/attendance-camera.js?v=1"></script>
-  <script src="js/attendance-app.js?v=1"></script>
+  <script src="js/attendance-app.js?v=2"></script>
 </body>
 </html>

@@ -1,7 +1,14 @@
-/* Candidate v1: one meeting per local calendar date. Existing SR access + persons only. */
+/* Candidate v1: attendance indexed by meeting type + local date + person. Existing SR access + persons only. */
 (function(){
  'use strict';
  const $=id=>document.getElementById(id), I=window.SRAttendanceIdentity;
+ // Add future meeting types here and to the Firestore rules allowlist; existing IDs are immutable.
+ const MEETING_TYPES=Object.freeze([{id:'thursday-am',label:'週四早上聚會'}]);
+ const defaultMeeting=MEETING_TYPES[0].id;
+ const knownMeeting=id=>MEETING_TYPES.some(m=>m.id===id);
+ const meetingLabel=id=>MEETING_TYPES.find(m=>m.id===id)?.label||'';
+ const meeting=()=>$('at-meeting').value;
+ function initMeetings(){for(const id of ['at-meeting','at-history-meeting']){const select=$(id);select.replaceChildren(...MEETING_TYPES.map(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.label;return o;}));select.value=defaultMeeting;}}
  let access={scopeGroups:[]}, people=[], groups={}, records=[], epoch=0, dayEpoch=0, unsub=[], ready=false, pending=new Set();
  const date=()=>$('meeting-date').value;
  const dateOk=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!Number.isNaN(Date.parse(d+'T00:00:00Z'));
@@ -10,7 +17,7 @@
  const anyWrite=()=>!!(access.canView&&(access.isAdmin||access.scopeGroups.length));
  const canReadAll=()=>access.isAdmin||access.isViewer;
  const queries=c=>canReadAll()?[c]:access.scopeGroups.map(id=>c.where('groupId','==',id));
- const dayRef=d=>window.db.collection('attendanceDays').doc(d).collection('records');
+ const dayRef=(m,d)=>window.db.collection('attendanceMeetings').doc(m).collection('days').doc(d).collection('records');
  function clearSubs(){unsub.forEach(fn=>fn());unsub=[];}
  const camera=new window.SRCamera($('at-video'),value=>{
    const id=I.parse(value);
@@ -20,7 +27,7 @@
  },e=>{status('相機無法開啟：'+(e.name==='NotAllowedError'?'請允許相機權限':e.message)+'。可手動點名。',true);stopCamera();});
  function stopCamera(){camera.stop();$('at-start').hidden=false;$('at-stop').hidden=true;}
  function controls(){
-   $('at-start').disabled=!ready||!anyWrite()||!dateOk(date());
+   $('at-start').disabled=!ready||!anyWrite()||!dateOk(date())||!knownMeeting(meeting());
    $('manual-name').disabled=!ready||!anyWrite();
    $('at-query').disabled=!ready;
  }
@@ -60,9 +67,9 @@
    if(!matches.length)$('manual-results').textContent='找不到符合的組員。';
  }
  function watchDay(){
-   clearDay();const t=dayEpoch, d=date();
-   if(!access.canView||!dateOk(d))return;
-   const qs=queries(dayRef(d)), parts=new Map();
+   clearDay();const t=dayEpoch, d=date(), m=meeting();
+   if(!access.canView||!dateOk(d)||!knownMeeting(m))return;
+   const qs=queries(dayRef(m,d)), parts=new Map();
    if(!qs.length){ready=true;controls();renderDay();return;}
    qs.forEach((q,i)=>unsub.push(q.onSnapshot({includeMetadataChanges:true},snap=>{
      if(t!==dayEpoch||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
@@ -71,23 +78,23 @@
    },e=>{if(t===dayEpoch){ready=false;controls();status('出席資料讀取失敗：'+(e.code||e.message),true);stopCamera();}})));
  }
  async function checkIn(p,method){
-   if(!ready||!canWrite(p)||!dateOk(date()))return;
+   if(!ready||!canWrite(p)||!dateOk(date())||!knownMeeting(meeting()))return;
    if(records.some(r=>r.id===p.id)||pending.has(p.id)){status(p.name+' 已點名，不重複登記。');return;}
-   const d=date(), t=dayEpoch;pending.add(p.id);renderManual();
+   const d=date(), m=meeting(), t=dayEpoch;pending.add(p.id);renderManual();
    try{
-     const ref=dayRef(d).doc(p.id);
+     const ref=dayRef(m,d).doc(p.id);
      await ref.set({groupId:p.groupId||'',method,recordedAt:window.SR.serverTime(),recordedBy:window.auth.currentUser.uid});
      if(t===dayEpoch){status(p.name+' ✓ 點名成功');}
    }catch(e){
      if(t!==dayEpoch)return;
      try{
-       const existing=await refetch(d,p.id);
+       const existing=await refetch(m,d,p.id);
        if(t===dayEpoch&&existing){status(p.name+' 已點名，不重複登記。');return;}
      }catch(_){}
      if(t===dayEpoch)status('沒有確認寫入，請檢查網路或權限再試。',true);
    }finally{if(t===dayEpoch){pending.delete(p.id);renderManual();}}
  }
- async function refetch(d,id){return (await readAll(dayRef(d))).some(r=>r.id===id);}
+ async function refetch(m,d,id){return (await readAll(dayRef(m,d))).some(r=>r.id===id);}
  async function refreshAccess(a){
    const t=++epoch;access={...a,scopeGroups:a.scopeGroups||[]};
    clearDay();people=[];groups={};$('at-history-results').replaceChildren();$('at-history-filter').replaceChildren();
@@ -114,18 +121,19 @@
  }
  async function history(){
    const t=epoch, from=$('history-from').value,to=$('history-to').value, out=$('at-history-results');
-   const mode=$('at-history-mode').value,filter=$('at-history-filter').value;
+   const mode=$('at-history-mode').value,filter=$('at-history-filter').value,m=$('at-history-meeting').value;
+   if(!knownMeeting(m)){out.textContent='請選擇聚會場次。';return;}
    if(!dateOk(from)||!dateOk(to)||from>to){out.textContent='請選擇有效的日期區間。';return;}
    const ds=[], end=Date.parse(to+'T00:00:00Z');
    for(let n=Date.parse(from+'T00:00:00Z');n<=end&&ds.length<32;n+=86400000)ds.push(new Date(n).toISOString().slice(0,10));
    if(ds.length>31){out.textContent='一次最多查詢 31 天，請縮小日期範圍。';return;}
    $('at-query').disabled=true;out.textContent='查詢中…';
    try{
-     const rows=(await Promise.all(ds.map(async d=>(await readAll(dayRef(d))).map(r=>({...r,date:d}))))).flat().filter(r=>!filter||(mode==='person'?r.id===filter:r.groupId===filter));
+     const rows=(await Promise.all(ds.map(async d=>(await readAll(dayRef(m,d))).map(r=>({...r,date:d}))))).flat().filter(r=>!filter||(mode==='person'?r.id===filter:r.groupId===filter));
      if(t!==epoch)return;
      const totals=new Map();
      rows.forEach(r=>{const key=mode==='person'?r.id:mode==='group'?r.groupId:r.date;totals.set(key,(totals.get(key)||0)+1);});
-     const summary=line('出席人次 '+rows.length,'此區間有紀錄的日期 '+new Set(rows.map(r=>r.date)).size+' 天；不是出席率。');
+     const summary=line(meetingLabel(m)+' · 出席人次 '+rows.length,'此區間有紀錄的日期 '+new Set(rows.map(r=>r.date)).size+' 天；不是出席率。');
      out.replaceChildren(summary,...[...totals].sort().map(([k,n])=>line(mode==='person'?safeName(k):mode==='group'?groupName(k):k,n+' 人次')), ...rows.map(r=>line(safeName(r.id),r.date+' · '+groupName(r.groupId))));
    }catch(e){if(t===epoch)out.textContent='查詢失敗：'+(e.code||e.message);}
    finally{if(t===epoch)controls();}
@@ -136,9 +144,12 @@
    const ok=await camera.start();if(!ok&&!camera.running&&!camera.stream)stopCamera();
  });
  $('at-stop').addEventListener('click',stopCamera);
+ initMeetings();
+ $('at-meeting').addEventListener('change',watchDay);
  $('meeting-date').addEventListener('change',watchDay);
  $('manual-name').addEventListener('input',renderManual);
  $('at-history-mode').addEventListener('change',renderFilter);
+ $('at-history-meeting').addEventListener('change',()=>{$('at-history-results').replaceChildren();});
  $('at-query').addEventListener('click',history);
  new MutationObserver(()=>{if($('panel-scan').hidden)stopCamera();}).observe($('panel-scan'),{attributes:true,attributeFilter:['hidden']});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCamera();});
