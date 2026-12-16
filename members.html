@@ -102,6 +102,11 @@
     <input type="file" id="photoInput" accept="image/*" class="hidden">
     <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
     <h2>加入照片</h2>
+    <div id="cameraPilot" hidden>
+      <video muted playsinline aria-label="相機預覽" style="display:block;width:100%;max-height:50dvh;background:#111"></video>
+      <p role="status"></p>
+      <button type="button" class="m-btn m-btn-teal" data-camera-shoot disabled>拍照</button>
+    </div>
     <p>如果沒有拍照，可以從裝置選擇照片。</p>
     <button type="button" class="m-btn m-btn-teal" data-retry-camera>開啟相機</button>
     <button type="button" class="m-btn m-btn-white" data-upload-photo>上傳圖片</button>
@@ -113,6 +118,7 @@
   <script src="js/sr-export.js?v=20261112"></script>
   <script src="js/vendor/qrcode.js?v=1"></script>
   <script src="js/attendance-identity.js?v=1"></script>
-  <script src="js/sr-roster.js?v=20261216-members-qr"></script>
+  <script src="shared/camera/camera.v1.js?v=1"></script>
+  <script src="js/sr-roster.js?v=20261216-members-camera"></script>
 </body>
 </html>

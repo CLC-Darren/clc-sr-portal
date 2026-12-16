@@ -4,7 +4,7 @@ import {chromium} from 'playwright';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const html=read('attendance.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*>/gi,'');
 const source=read('js/attendance-shell.js');
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
 try{
  for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
   const context=await browser.newContext({viewport});const page=await context.newPage();let errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -26,4 +26,52 @@ try{
   await page.evaluate(()=>window.mockAccess({canView:false}));assert.equal(await page.locator('#app').isVisible(),false);
   assert.equal(errors.length,0);await context.close();console.log('PASS attendance shell '+viewport.width+'x'+viewport.height);
  }
+
+ const context = await browser.newContext({viewport:{width:1280,height:800},permissions:['camera']});
+ const page = await context.newPage();
+ const directory = read('members.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*>/gi,'');
+ await page.route('https://sr.test/members.html*', route => route.fulfill({contentType:'text/html',body:directory}));
+ for (const pilot of [false,true]) {
+  const errors=[];
+  const onError=error=>errors.push(error.message);
+  page.on('pageerror',onError);
+  await page.goto('https://sr.test/members.html'+(pilot?'?camera=1':''));
+  await page.evaluate(()=>{
+   const unsubscribe=()=>{};
+   window.SR={
+    DEFAULT_OPTIONS:{statuses:[],marital:[],living:[]},
+    onAccess(fn){window.mockAccess=fn;},
+    watchOptions:()=>unsubscribe,watchGroups:()=>unsubscribe,groupsFor:()=>[],
+    esc:value=>String(value??''),phoneDigits:()=>'',formatRoc:()=>'',statusOf:()=>'',avatarHtml:()=>'<span>avatar</span>',
+    makePhoto:async blob=>{window.photoSize=blob.size;return {thumb:'fixture',full:'fixture'};},
+    toast:message=>{window.photoToast=message;}
+   };
+   window.db={collection:()=>({onSnapshot:()=>unsubscribe})};
+  });
+  await page.addScriptTag({content:read('shared/camera/camera.v1.js')});
+  await page.addScriptTag({content:read('js/sr-roster.js')});
+  await page.evaluate(()=>window.mockAccess({canView:true,isAdmin:true,isStaff:true,scopeGroups:[],leadDistricts:[]}));
+  assert.equal(await page.locator('#cameraPilot').isVisible(),false);
+  if (!pilot) {
+   assert.deepEqual(errors,[]);
+   page.off('pageerror',onError);
+   continue;
+  }
+  await page.locator('[data-new]').first().click();
+  assert.deepEqual(errors,[]);
+  page.off('pageerror',onError);
+  const launch=page.locator('.m-gallery-edit [data-photo]');
+  await launch.click();
+  await page.waitForFunction(()=>document.querySelector('#photoFallback video').readyState>=2);
+  const dialog=page.locator('#photoFallback');
+  await dialog.locator('[data-camera-shoot]').click();
+  await page.waitForFunction(()=>window.photoSize>0&&window.photoToast.includes('儲存'));
+  assert.equal(await dialog.evaluate(d=>d.open),false);
+  assert.equal(await dialog.locator('video').evaluate(v=>v.srcObject===null),true);
+  await launch.click();
+  await dialog.locator('[data-close-camera]').click();
+  assert.equal(await dialog.locator('video').evaluate(v=>v.srcObject===null),true);
+ }
+ await context.close();
+ console.log('PASS gated SR directory capture and cleanup');
 }finally{await browser.close()}

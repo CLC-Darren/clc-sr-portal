@@ -51,9 +51,14 @@
     const canJoin = p => !!p && IS_INTAKE && !p.personId && (access.isAdmin || inScope(p.groupId));
     // 只讀得到自己範圍的人（不是管理員、也不是檢視者）
     const scopedOnly = () => !IS_INTAKE && !access.isStaff;
+    const pilotPreview = !IS_INTAKE && window.CLCCameraV1 && new URLSearchParams(window.location.search).get('camera') === '1'
+      ? $('cameraPilot') : null;
+    const camera = pilotPreview
+      ? window.CLCCameraV1.createSession(pilotPreview.querySelector('video')) : null;
     let scopeKey = '';
     SR.onAccess(a => {
       access = a;
+      if (camera && (!a.canView || !a.isAdmin) && !pilotPreview.hidden) $('photoFallback').close();
       $('gateChecking').classList.add('hidden');
       $('gateLogin').classList.toggle('hidden', a.canView);
       $('app').classList.toggle('hidden', !a.canView);
@@ -689,14 +694,70 @@
       if (captureBusy || captureTarget) return;
       captureTarget = target;
       $('photoFallback').showModal();
-      $('cameraInput').click();
+      if (camera && access.isAdmin && target.editor) {
+        void previewCapture(target);
+      } else {
+        $('cameraInput').click();
+      }
+    }
+    async function previewCapture(target) {
+      const shoot = pilotPreview.querySelector('[data-camera-shoot]');
+      const status = pilotPreview.querySelector('[role=status]');
+      pilotPreview.hidden = false;
+      shoot.disabled = true;
+      status.textContent = '等待相機權限…';
+      shoot.onclick = async () => {
+        shoot.disabled = true;
+        try {
+          const file = await camera.capture();
+          if ($('photoFallback').open && captureTarget === target && access.isAdmin && access.canView) {
+            await captureSelected(file);
+          }
+        } catch (err) {
+          status.textContent = err.message;
+          shoot.disabled = false;
+        }
+      };
+      try {
+        if (await camera.start() && captureTarget === target) {
+          shoot.disabled = false;
+          status.textContent = '';
+        }
+      } catch (err) {
+        status.textContent = err.name === 'NotAllowedError'
+          ? '請允許相機權限，或選擇照片。'
+          : '無法預覽相機，可使用「開啟相機」或「上傳圖片」。';
+      }
     }
     if (!IS_INTAKE) {
-      $('photoFallback').addEventListener('close', () => { if (!captureBusy) captureTarget = null; });
+      const fallback = $('photoFallback');
+      fallback.addEventListener('close', () => {
+        camera?.stop();
+        if (pilotPreview) pilotPreview.hidden = true;
+        if (!captureBusy) captureTarget = null;
+      });
+      if (camera) {
+        const closePreview = () => {
+          if (!pilotPreview.hidden && fallback.open) {
+            camera.stop();
+            fallback.close();
+          }
+        };
+        document.addEventListener('visibilitychange', () => { if (document.hidden) closePreview(); });
+        window.addEventListener('pagehide', closePreview);
+      }
       $('photoFallback').addEventListener('click', e => {
-        if (e.target.closest('[data-retry-camera]')) $('cameraInput').click();
-        if (e.target.closest('[data-upload-photo]')) $('photoInput').click();
-        if (e.target.closest('[data-close-camera]')) $('photoFallback').close();
+        const retry = e.target.closest('[data-retry-camera]');
+        const upload = e.target.closest('[data-upload-photo]');
+        if (retry || upload) {
+          camera?.stop();
+          if (pilotPreview) pilotPreview.hidden = true;
+          $(retry ? 'cameraInput' : 'photoInput').click();
+        }
+        if (e.target.closest('[data-close-camera]')) {
+          camera?.stop();
+          fallback.close();
+        }
       });
       document.addEventListener('click', e => {
         const b = e.target.closest('[data-quick-photo]');
@@ -708,7 +769,9 @@
     async function captureSelected(file) {
       const target = captureTarget;
       if (!file || !target || captureBusy) return;
-      captureBusy = true; $('photoFallback').close();
+      captureBusy = true;
+      camera?.stop();
+      $('photoFallback').close();
       try {
         const photo = await SR.makePhoto(file,220000);
         if (target.editor) {
@@ -935,5 +998,5 @@
       if (!p || !canEditRec(p)) return;
       startEditor(p, 'sheet'); $('sheetBody').innerHTML = formHtml(); $('sheetEdit').classList.add('hidden'); $('sheet').scrollTop = 0;
     });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').classList.contains('hidden') && !(editor && editor.dirty)) closeSheet(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('photoFallback')?.open && !$('sheet').classList.contains('hidden') && !(editor && editor.dirty)) closeSheet(); });
   })();
