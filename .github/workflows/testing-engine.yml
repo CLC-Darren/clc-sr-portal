@@ -48,9 +48,6 @@ jobs:
       - name: Run browser fixtures
         run: |
           node testing-engine/runner.mjs browser L3
-      - name: Diagnose attendance and camera fixture on failure
-        if: failure()
-        run: node testing-engine/sr-browser.test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
