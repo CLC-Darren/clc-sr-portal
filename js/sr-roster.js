@@ -47,9 +47,14 @@
     const canJoin = p => !!p && IS_INTAKE && !p.personId && (access.isAdmin || inScope(p.groupId));
     // 只讀得到自己範圍的人（不是管理員、也不是檢視者）
     const scopedOnly = () => !IS_INTAKE && !access.isStaff;
+    const cameraDialog = !IS_INTAKE && new URLSearchParams(location.search).get('camera') === '1'
+      ? $('memberCamera') : null;
+    const camera = cameraDialog && window.CLCCameraV1 && typeof cameraDialog.showModal === 'function'
+      ? window.CLCCameraV1.createSession(cameraDialog.querySelector('video')) : null;
     let scopeKey = '';
     SR.onAccess(a => {
       access = a;
+      if (!a.isAdmin || !a.canView) closeCamera();
       $('gateChecking').classList.add('hidden');
       $('gateLogin').classList.toggle('hidden', a.canView);
       $('app').classList.toggle('hidden', !a.canView);
@@ -410,6 +415,7 @@
             ${IS_INTAKE && !isNew ? `<div style="font-size:13px;color:#6E6E73">填表日期 ${fmtDate(createdMs(d)) || '—'}</div>` : ''}
             <div style="display:flex;gap:10px;margin-top:2px">
               <button type="button" data-photo class="m-link" style="font-size:14px;padding:0;color:#007E8A">${preview.photoThumb ? '更換相片' : '加入相片'}</button>
+              ${camera && access.isAdmin ? '<button type="button" data-photo-camera class="m-link" style="font-size:14px;padding:0;color:#007E8A">拍照測試</button>' : ''}
               ${preview.photoThumb ? '<button type="button" data-photo-remove class="m-link" style="font-size:14px;padding:0;color:#D70015">移除</button>' : ''}
             </div>
           </div>
@@ -510,6 +516,7 @@
           const gs = root.querySelector('#f_groupId');
           if (gs) { const keep = gs.value; gs.innerHTML = groupOptions(editor.draft.gender, ''); gs.value = [...gs.options].some(o => o.value === keep) ? keep : ''; }
         }
+        if (e.target.closest('[data-photo-camera]')) void openCamera();
         if (e.target.closest('[data-photo]')) $('photoInput').click();
         if (e.target.closest('[data-photo-remove]')) { readForm(); editor.photo = null; editor.removePhoto = true; editor.dirty = true; root.innerHTML = formHtml(); }
         if (e.target.closest('[data-cancel]')) {
@@ -524,18 +531,76 @@
       root.addEventListener('submit', e => { e.preventDefault(); save(); });
     });
 
-    $('photoInput').addEventListener('change', async e => {
-      const file = e.target.files[0];
-      e.target.value = '';
-      if (!file || !editor) return;
+    async function stagePhoto(file, target = editor) {
+      if (!file || !target || target !== editor) return;
       try {
+        const photo = await SR.makePhoto(file);
+        if (editor !== target) return;
         readForm();
-        editor.photo = await SR.makePhoto(file);
-        editor.removePhoto = false; editor.dirty = true;
+        target.photo = photo;
+        target.removePhoto = false; target.dirty = true;
         formRoot().innerHTML = formHtml();
         SR.toast('相片已放上，記得按「儲存」');
-      } catch (err) { SR.toast(err.message, 'error'); }
+      } catch (err) { if (editor === target) SR.toast(err.message, 'error'); }
+    }
+
+    $('photoInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      void stagePhoto(file);
     });
+
+    function closeCamera() {
+      if (!cameraDialog?.open) return;
+      camera.stop();
+      cameraDialog.close();
+    }
+
+    async function openCamera() {
+      if (!camera || !access.isAdmin || !access.canView || !editor || cameraDialog.open) return;
+      const target = editor;
+      const shoot = cameraDialog.querySelector('[data-camera-shoot]');
+      const status = cameraDialog.querySelector('[role=status]');
+      shoot.disabled = true;
+      status.textContent = '等待相機權限…';
+      cameraDialog.showModal();
+      shoot.onclick = async () => {
+        shoot.disabled = true;
+        try {
+          const photo = await camera.capture();
+          if (!cameraDialog.open || editor !== target || !access.isAdmin || !access.canView) return;
+          closeCamera();
+          await stagePhoto(photo, target);
+        } catch (error) {
+          status.textContent = error.message;
+          shoot.disabled = false;
+        }
+      };
+      try {
+        if (await camera.start()) {
+          status.textContent = '';
+          shoot.disabled = false;
+        }
+      } catch (error) {
+        status.textContent = error.name === 'NotAllowedError'
+          ? '請允許相機權限，或選擇相片。'
+          : '相機無法開啟，請選擇相片。';
+      }
+    }
+
+    if (camera) {
+      cameraDialog.querySelector('[data-camera-close]').onclick = closeCamera;
+      cameraDialog.querySelector('[data-camera-picker]').onclick = () => {
+        closeCamera();
+        $('photoInput').click();
+      };
+      cameraDialog.addEventListener('cancel', event => {
+        event.preventDefault();
+        closeCamera();
+      });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) closeCamera(); });
+      window.addEventListener('pagehide', closeCamera);
+    }
 
     function normalize(key, raw) {
       const v = String(raw ?? '').trim();
