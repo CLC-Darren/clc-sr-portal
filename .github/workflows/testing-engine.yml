@@ -55,3 +55,25 @@ jobs:
           path: testing-engine/report-browser.json
           if-no-files-found: warn
           retention-days: 14
+  windows-system-clipboard:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated pinned Playwright dependency
+        run: npm install --no-save --ignore-scripts playwright@1.58.2
+      - name: Verify actual Windows system clipboard in installed Chrome and Edge
+        shell: pwsh
+        env:
+          SR_WINDOWS_CLIPBOARD: '1'
+        run: |
+          foreach ($channel in @('chrome', 'msedge')) {
+            $env:SR_BROWSER_CHANNEL = $channel
+            node tests/sr-serve/clipboard.browser.cjs
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

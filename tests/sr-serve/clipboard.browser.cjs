@@ -1,5 +1,13 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const osClipboard = process.platform === 'win32' && process.env.SR_WINDOWS_CLIPBOARD === '1';
+const channel = process.env.SR_BROWSER_CHANNEL;
+function readWindowsClipboard() {
+  const r = spawnSync('powershell.exe', ['-NoProfile','-NonInteractive','-STA','-Command','[Console]::OutputEncoding=[Text.Encoding]::UTF8; [Console]::Write((Get-Clipboard -Raw))'], {encoding:'utf8', timeout:5000});
+  if (r.error || r.status !== 0) throw new Error('Windows clipboard read failed');
+  return r.stdout.replace(/\r\n/g,'\n');
+}
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -31,12 +39,19 @@ const server = http.createServer((req,res)=>{
 (async()=>{
   await new Promise(r=>server.listen(0,'0.0.0.0',r));
   const port=server.address().port, origin='http://127.0.0.1:'+port;
-  const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+  const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),...(channel?{channel}:{}),headless:!osClipboard,args:['--no-sandbox']});
   try{
     const context=await browser.newContext();
     const page=await context.newPage(), paste=await context.newPage();
     await paste.goto(origin+'/paste');
     async function pasted(expected){
+      if(osClipboard){
+        for(let i=0;i<8;i++){
+          if(readWindowsClipboard()===expected)break;
+          await new Promise(r=>setTimeout(r,100));
+        }
+        assert.equal(readWindowsClipboard(),expected,'Windows OS clipboard (Get-Clipboard)');
+      }
       await paste.bringToFront();
       const el=paste.locator('#outside'); await el.fill(''); await el.focus();
       await paste.keyboard.press('Control+v');
@@ -47,6 +62,9 @@ const server = http.createServer((req,res)=>{
       await page.goto(origin+(embedded?'/host':'/fixture'));
       const frame=embedded?page.frames().find(f=>f!==page.mainFrame()):page.mainFrame();
       await frame.locator('#desktop-table-section').focus();
+      // Exercise the normal, unmodified Clipboard API before forcing its denial.
+      await page.keyboard.press('Control+c');
+      await pasted('甲\t乙\n丙\t丁');
       // Deliberately deny the Async Clipboard API to force actual native copy.
       await frame.evaluate(()=>{Object.defineProperty(navigator.clipboard,'writeText',{configurable:true,value:async()=>{throw new DOMException('Denied','NotAllowedError')}})});
       await page.keyboard.press('Control+c');
@@ -59,7 +77,7 @@ const server = http.createServer((req,res)=>{
       await frame.locator('#cell-ctx-copy').click(); await pasted('乙');
       await frame.locator('#native').selectText(); await page.keyboard.press('Control+c'); await pasted('原生文字');
       await frame.locator('#editor').focus(); await page.keyboard.press('Control+a'); await page.keyboard.press('Control+c'); await pasted('編輯文字');
-      console.log('PASS '+(embedded?'cross-origin iframe':'direct')+': rectangle, non-contiguous, context copy, native input and contenteditable, all pasted into separate page');
+      console.log('PASS '+(osClipboard?'Windows OS clipboard '+channel+'; ':'')+(embedded?'cross-origin iframe':'direct')+': rectangle, non-contiguous, context copy, native input and contenteditable, all pasted into separate page');
       // Clipboard failure must be explicit, but still retain the SR clipboard.
       await frame.evaluate(()=>{document.execCommand=()=>false;document.getElementById('cell-context-menu').hidden=false;});
       await frame.locator('#cell-ctx-copy').click();
