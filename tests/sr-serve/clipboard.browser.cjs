@@ -20,7 +20,7 @@ const fixture = `<!doctype html><meta charset="utf-8"><div id="desktop-table-sec
 <script>
 let selectionRange={startR:0,startC:0,endR:1,endC:1}, extraRanges=[], internalClipboardTsv='';
 let GRID_COLS=[{type:'editable',key:'a',maxRow:6},{type:'editable',key:'b',maxRow:6}];
-let data={weeks:[{a:['甲','丙'],b:['乙','丁']}]};
+let data={weeks:[{a:['甲','丙'],b:['乙','丁'],songs:{fast:'快歌甲',slow1:'慢歌乙',slow2:'慢歌丙'}}]};
 const quarter=()=>data, rosterSchedule=()=>[{realIdx:0}], canEditRoster=()=>false, canEditCol=()=>false;
 const showToast=t=>window.lastToast=t;
 const saveRosterDraft=()=>{}, renderDesktopTable=()=>{}, renderMobileCards=()=>{};
@@ -75,6 +75,16 @@ const server = http.createServer((req,res)=>{
       await pasted('甲\t\n\t丁');
       await frame.evaluate(()=>{selectionRange={startR:0,startC:1,endR:0,endC:1};extraRanges=[];document.getElementById('cell-context-menu').hidden=false;});
       await frame.locator('#cell-ctx-copy').click(); await pasted('乙');
+      await frame.evaluate(()=>{selectionRange={startR:3,startC:0,endR:5,endC:0};extraRanges=[];});
+      await frame.locator('#desktop-table-section').focus(); await page.keyboard.press('Control+c');
+      await pasted('快歌甲\n慢歌乙\n慢歌丙');
+      await frame.evaluate(()=>{document.getElementById('cell-context-menu').hidden=false;});
+      await frame.locator('#cell-ctx-copy').click(); await pasted('快歌甲\n慢歌乙\n慢歌丙');
+      await frame.evaluate(()=>{selectionRange={startR:2,startC:0,endR:2,endC:1};});
+      await frame.locator('#desktop-table-section').focus(); await page.keyboard.press('Control+c');
+      await frame.waitForFunction(()=>lastToast.includes('沒有可複製的文字'));
+      await pasted('快歌甲\n慢歌乙\n慢歌丙');
+      await frame.evaluate(()=>{selectionRange={startR:0,startC:1,endR:0,endC:1};});
       await frame.locator('#native').selectText(); await page.keyboard.press('Control+c'); await pasted('原生文字');
       await frame.locator('#editor').focus(); await page.keyboard.press('Control+a'); await page.keyboard.press('Control+c'); await pasted('編輯文字');
       console.log('PASS '+(osClipboard?'Windows OS clipboard '+(channel||'brave')+'; ':'')+(embedded?'cross-origin iframe':'direct')+': rectangle, non-contiguous, context copy, native input and contenteditable, all pasted into separate page');

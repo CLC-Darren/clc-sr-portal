@@ -624,17 +624,34 @@
     function buildSelectedRangeTsv() {
       const allRanges = getAllNormalizedRanges();
       const weeks = quarter().weeks;
+      const visibleItems = rosterSchedule().filter(item => !item.announcement);
+      const songKeys = { 3: 'fast', 4: 'slow1', 5: 'slow2' };
+
+      function rowReader(r) {
+        const displayItem = visibleItems[Math.floor(r / 6)];
+        const songKey = songKeys[r % 6];
+        let includedSong = false;
+        return (c) => {
+          // The four-column merged song cell has one value, not four assignment slots.
+          if (songKey && c >= 0 && c <= 3) {
+            if (includedSong) return '';
+            includedSong = true;
+            const song = displayItem && weeks[displayItem.realIdx]?.songs?.[songKey];
+            return String(song || '').trim().replace(/[\t\r\n]+/g, ' ');
+          }
+          const target = resolveGridCoordinate(r, c);
+          return target ? (weeks[target.weekIdx]?.[target.colKey]?.[target.rowIdx] || '') : '';
+        };
+      }
 
       // Single rectangular range (standard behavior)
       if (allRanges.length === 1) {
         const { minR, maxR, minC, maxC } = allRanges[0];
         const tsvRows = [];
         for (let r = minR; r <= maxR; r++) {
+          const read = rowReader(r);
           const rowVals = [];
-          for (let c = minC; c <= maxC; c++) {
-            const target = resolveGridCoordinate(r, c);
-            rowVals.push(target ? (weeks[target.weekIdx][target.colKey][target.rowIdx] || '') : '');
-          }
+          for (let c = minC; c <= maxC; c++) rowVals.push(read(c));
           tsvRows.push(rowVals.join('\t'));
         }
         return {
@@ -665,14 +682,14 @@
       const tsvRows = [];
 
       for (const r of sortedRows) {
+        const read = rowReader(r);
         const rowVals = [];
         for (const c of sortedCols) {
           if (!pickedCoords.has(`${r}:${c}`)) {
             rowVals.push('');
             continue;
           }
-          const target = resolveGridCoordinate(r, c);
-          rowVals.push(target ? (weeks[target.weekIdx][target.colKey][target.rowIdx] || '') : '');
+          rowVals.push(read(c));
         }
         tsvRows.push(rowVals.join('\t'));
       }
@@ -697,6 +714,10 @@
     }
 
     function openManualSelectionCopy(text = buildSelectedRangeTsv().tsvText) {
+      if (!text.trim()) {
+        showToast('選取範圍沒有可複製的文字');
+        return;
+      }
       const dialog = document.getElementById('serve-copy-dialog');
       const field = document.getElementById('serve-copy-text');
       if (!dialog || !field) return;
@@ -708,8 +729,12 @@
     }
 
     let keyboardCopyAttempt = null;
-    async function performSelectionCopy({ keyboard = false } = {}) {
-      const { tsvText, rowCount, colCount, selectedCount } = buildSelectedRangeTsv();
+    async function performSelectionCopy({ keyboard = false, selection = buildSelectedRangeTsv() } = {}) {
+      const { tsvText, rowCount, colCount, selectedCount } = selection;
+      if (!tsvText.trim()) {
+        showToast('選取範圍沒有可複製的文字');
+        return;
+      }
       internalClipboardTsv = tsvText;
       const attempt = keyboard ? { nativeEvent: false } : null;
       if (attempt) keyboardCopyAttempt = attempt;
@@ -899,6 +924,11 @@
       if (nativeTextMode() || hasNativeSelection() || isNativeTextControl(document.activeElement) || document.querySelector('dialog[open]')) return;
 
       const { tsvText } = buildSelectedRangeTsv();
+      if (!tsvText.trim()) {
+        e.preventDefault();
+        showToast('選取範圍沒有可複製的文字');
+        return;
+      }
       internalClipboardTsv = tsvText;
       if (e.clipboardData) {
         try {
@@ -942,7 +972,9 @@
       // Use all available clipboard paths without cancelling the native key.
       // Read-only viewers may copy; only paste/clear/edit require permissions.
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
-        if (!e.repeat) performSelectionCopy({ keyboard: true });
+        const selection = buildSelectedRangeTsv();
+        if (!selection.tsvText.trim()) e.preventDefault();
+        if (!e.repeat) performSelectionCopy({ keyboard: true, selection });
         return;
       }
 
