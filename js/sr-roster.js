@@ -51,9 +51,9 @@
     const canJoin = p => !!p && IS_INTAKE && !p.personId && (access.isAdmin || inScope(p.groupId));
     // 只讀得到自己範圍的人（不是管理員、也不是檢視者）
     const scopedOnly = () => !IS_INTAKE && !access.isStaff;
-    const pilotPreview = !IS_INTAKE && new URLSearchParams(location.search).get('camera') === '1'
+    const pilotPreview = !IS_INTAKE && window.CLCCameraV1 && new URLSearchParams(window.location.search).get('camera') === '1'
       ? $('cameraPilot') : null;
-    const camera = pilotPreview && window.CLCCameraV1
+    const camera = pilotPreview
       ? window.CLCCameraV1.createSession(pilotPreview.querySelector('video')) : null;
     let scopeKey = '';
     SR.onAccess(a => {
