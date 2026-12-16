@@ -32,6 +32,9 @@ try{
  const directory = read('members.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*>/gi,'');
  await page.route('https://sr.test/members.html*', route => route.fulfill({contentType:'text/html',body:directory}));
  for (const pilot of [false,true]) {
+  const errors=[];
+  const onError=error=>errors.push(error.message);
+  page.on('pageerror',onError);
   await page.goto('https://sr.test/members.html'+(pilot?'?camera=1':''));
   await page.evaluate(()=>{
    const unsubscribe=()=>{};
@@ -39,7 +42,7 @@ try{
     DEFAULT_OPTIONS:{statuses:[],marital:[],living:[]},
     onAccess(fn){window.mockAccess=fn;},
     watchOptions:()=>unsubscribe,watchGroups:()=>unsubscribe,groupsFor:()=>[],
-    esc:value=>String(value??''),phoneDigits:()=>'',formatRoc:()=>'',avatarHtml:()=>'<span>avatar</span>',
+    esc:value=>String(value??''),phoneDigits:()=>'',formatRoc:()=>'',statusOf:()=>'',avatarHtml:()=>'<span>avatar</span>',
     makePhoto:async blob=>{window.photoSize=blob.size;return {thumb:'fixture',full:'fixture'};},
     toast:message=>{window.photoToast=message;}
    };
@@ -50,7 +53,9 @@ try{
   await page.evaluate(()=>window.mockAccess({canView:true,isAdmin:true,isStaff:true,scopeGroups:[],leadDistricts:[]}));
   await page.locator('[data-new]').first().click();
   const launch=page.locator('[data-photo-camera]');
+  assert.deepEqual(errors,[]);
   assert.equal(await launch.count(),Number(pilot));
+  page.off('pageerror',onError);
   if (!pilot) continue;
   await launch.click();
   await page.waitForFunction(()=>document.querySelector('#memberCamera video').readyState>=2);
