@@ -7,12 +7,13 @@ const dir = process.argv[2] || 'sr-serve';
 const source = fs.readFileSync(path.resolve(dir, 'serve-grid.js'), 'utf8');
 const fixture = `<!doctype html><meta charset="utf-8"><div id="desktop-table-section" style="padding:20px" tabindex="0">選取表格</div>
 <input id="native" value="原生文字"><div contenteditable="true" id="editor">編輯文字</div>
-<div id="cell-context-menu">${['copy','text','paste','undo','redo','clear'].map(id=>'<button id="cell-ctx-'+id+'">'+id+'</button>').join('')}</div>
+<div id="cell-context-menu">${['copy','manual-copy','text','paste','undo','redo','clear'].map(id=>'<button id="cell-ctx-'+id+'">'+id+'</button>').join('')}</div>
+<dialog id="serve-copy-dialog"><textarea id="serve-copy-text" readonly></textarea><button id="serve-copy-select">Select text</button></dialog>
 <script>
 let selectionRange={startR:0,startC:0,endR:1,endC:1}, extraRanges=[], internalClipboardTsv='';
 let GRID_COLS=[{type:'editable',key:'a',maxRow:6},{type:'editable',key:'b',maxRow:6}];
 let data={weeks:[{a:['甲','丙'],b:['乙','丁']}]};
-const quarter=()=>data, rosterSchedule=()=>[{realIdx:0}], canEditRoster=()=>true, canEditCol=()=>true;
+const quarter=()=>data, rosterSchedule=()=>[{realIdx:0}], canEditRoster=()=>false, canEditCol=()=>false;
 const showToast=t=>window.lastToast=t;
 const saveRosterDraft=()=>{}, renderDesktopTable=()=>{}, renderMobileCards=()=>{};
 let isDraggingSelection=false;
@@ -30,7 +31,7 @@ const server = http.createServer((req,res)=>{
 (async()=>{
   await new Promise(r=>server.listen(0,'0.0.0.0',r));
   const port=server.address().port, origin='http://127.0.0.1:'+port;
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+  const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
   try{
     const context=await browser.newContext();
     const page=await context.newPage(), paste=await context.newPage();
@@ -49,7 +50,7 @@ const server = http.createServer((req,res)=>{
       // Deliberately deny the Async Clipboard API to force actual native copy.
       await frame.evaluate(()=>{Object.defineProperty(navigator.clipboard,'writeText',{configurable:true,value:async()=>{throw new DOMException('Denied','NotAllowedError')}})});
       await page.keyboard.press('Control+c');
-      assert.equal(await frame.evaluate(()=>nativeCopies),1,'keyboard must invoke exactly one native copy event');
+      assert.ok(await frame.evaluate(()=>nativeCopies)>0,'keyboard must invoke native copy');
       await pasted('甲\t乙\n丙\t丁');
       await frame.evaluate(()=>{selectionRange={startR:1,startC:1,endR:1,endC:1};extraRanges=[{startR:0,startC:0,endR:0,endC:0}]});
       await frame.locator('#desktop-table-section').focus(); await page.keyboard.press('Control+c');
@@ -62,8 +63,10 @@ const server = http.createServer((req,res)=>{
       // Clipboard failure must be explicit, but still retain the SR clipboard.
       await frame.evaluate(()=>{document.execCommand=()=>false;document.getElementById('cell-context-menu').hidden=false;});
       await frame.locator('#cell-ctx-copy').click();
-      await frame.waitForFunction(()=>lastToast.includes('未能寫入系統剪貼簿'));
+      await frame.waitForFunction(()=>lastToast.includes('無法自動寫入剪貼簿'));
       assert.equal(await frame.evaluate(()=>internalClipboardTsv),'乙');
+      assert.equal(await frame.locator('#serve-copy-text').inputValue(),'乙');
+      await frame.locator('#serve-copy-text').selectText(); await page.keyboard.press('Control+c'); await pasted('乙');
       console.log('PASS '+(embedded?'iframe':'direct')+': failure is explicit and internal TSV retained');
     }
   }finally{await browser.close();server.close();}

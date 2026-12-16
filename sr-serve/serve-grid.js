@@ -685,18 +685,53 @@
       };
     }
 
-    async function performSelectionCopy() {
+    // Start the modern write inside the actual click/keydown. Do not wait for
+    // its permission result before attempting the native fallback.
+    function writeSelectionToClipboard(text) {
+      try {
+        if (navigator.clipboard?.writeText) {
+          return Promise.resolve(navigator.clipboard.writeText(text)).then(() => true, () => false);
+        }
+      } catch (_) {}
+      return Promise.resolve(false);
+    }
+
+    function openManualSelectionCopy(text = buildSelectedRangeTsv().tsvText) {
+      const dialog = document.getElementById('serve-copy-dialog');
+      const field = document.getElementById('serve-copy-text');
+      if (!dialog || !field) return;
+      if (document.querySelector('dialog[open]') && !dialog.open) return;
+      field.value = text;
+      if (!dialog.open) dialog.showModal();
+      field.focus();
+      field.select();
+    }
+
+    let keyboardCopyAttempt = null;
+    async function performSelectionCopy({ keyboard = false } = {}) {
       const { tsvText, rowCount, colCount, selectedCount } = buildSelectedRangeTsv();
       internalClipboardTsv = tsvText;
-      // The menu click is a real user gesture. Try native copy synchronously
-      // before an async permission check can lose that gesture in a PWA/iframe.
-      let copied = copyTextFallback(tsvText);
-      if (!copied) {
-        try {
-          if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(tsvText); copied = true; }
-        } catch (_) {}
+      const attempt = keyboard ? { nativeEvent: false } : null;
+      if (attempt) keyboardCopyAttempt = attempt;
+      const apiWrite = writeSelectionToClipboard(tsvText);
+      // The keyboard keeps its own trusted copy event as a third path. The
+      // synchronous fallback also covers browsers where that event never fires.
+      const nativeCopied = copyTextFallback(tsvText);
+      const apiCopied = await apiWrite;
+      // Let the browser dispatch the native default copy after keydown.
+      if (attempt && !apiCopied && !nativeCopied) await new Promise(resolve => setTimeout(resolve, 0));
+      if (attempt && keyboardCopyAttempt === attempt) keyboardCopyAttempt = null;
+      const size = selectedCount ? `${selectedCount} 格` : `${rowCount} 列 × ${colCount} 欄`;
+      if (apiCopied) {
+        showToast(`已送出系統剪貼簿寫入（${size}）；若貼不上，右鍵選「手動複製」`);
+      } else if (nativeCopied || attempt?.nativeEvent) {
+        // execCommand/copy event only signal that a browser accepted the
+        // request; they cannot certify that another Windows app can paste it.
+        showToast('已送出原生複製指令；若貼不上，右鍵選「手動複製」');
+      } else {
+        showToast('無法自動寫入剪貼簿，請手動複製');
+        openManualSelectionCopy(tsvText);
       }
-      showToast(copied ? (selectedCount ? `已複製 ${selectedCount} 格多選資料` : `已複製 ${rowCount} 列 × ${colCount} 欄矩形資料`) : '未能寫入系統剪貼簿；仍可在服事表內貼上');
     }
 
     async function performSelectionPaste() {
@@ -790,6 +825,20 @@
       performSelectionCopy();
     });
 
+    document.getElementById('cell-ctx-manual-copy').addEventListener('click', () => {
+      closeCellContextMenu();
+      openManualSelectionCopy();
+    });
+    const serveCopyDialog = document.getElementById('serve-copy-dialog');
+    document.getElementById('serve-copy-select').addEventListener('click', () => {
+      const field = document.getElementById('serve-copy-text');
+      field.focus();
+      field.select();
+    });
+    serveCopyDialog.addEventListener('close', () => {
+      document.getElementById('serve-copy-text').value = '';
+    });
+
     document.getElementById('cell-ctx-text').addEventListener('click', () => {
       const td = menuTextCell;
       closeCellContextMenu();
@@ -849,14 +898,17 @@
 
       if (nativeTextMode() || hasNativeSelection() || isNativeTextControl(document.activeElement) || document.querySelector('dialog[open]')) return;
 
-      const { tsvText, rowCount, colCount, selectedCount } = buildSelectedRangeTsv();
+      const { tsvText } = buildSelectedRangeTsv();
       internalClipboardTsv = tsvText;
-      let copied = false;
       if (e.clipboardData) {
-        try { e.clipboardData.setData('text/plain', tsvText); e.preventDefault(); copied = true; } catch (_) {}
+        try {
+          e.clipboardData.setData('text/plain', tsvText);
+          e.preventDefault();
+          if (keyboardCopyAttempt) keyboardCopyAttempt.nativeEvent = true;
+        } catch (_) {}
       }
-      // Do not call execCommand inside a copy event (it can re-enter copy).
-      showToast(copied ? (selectedCount ? `已複製 ${selectedCount} 格多選資料` : `已複製 ${rowCount} 列 × ${colCount} 欄矩形資料`) : '未能寫入系統剪貼簿；仍可在服事表內貼上');
+      // The copy event alone is not evidence of an OS clipboard write.
+      // Native menu/shortcut copy still works; never recurse via execCommand.
     });
 
     // Google Sheets keyboard shortcuts: Arrow navigation, Shift+Arrow range, Ctrl+A, Ctrl+C, F2 / direct typing, Delete
@@ -887,10 +939,12 @@
         return;
       }
 
-      // Ctrl+C / Cmd+C must retain the browser's trusted copy event.
-      // The copy listener above writes the grid TSV directly to that event;
-      // do not preventDefault here or replace it with an async clipboard write.
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') return;
+      // Use all available clipboard paths without cancelling the native key.
+      // Read-only viewers may copy; only paste/clear/edit require permissions.
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+        if (!e.repeat) performSelectionCopy({ keyboard: true });
+        return;
+      }
 
       // Enter: move down one cell
       if (e.key === 'Enter' && !e.shiftKey) {
