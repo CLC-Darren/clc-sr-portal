@@ -51,21 +51,25 @@ try{
   await page.addScriptTag({content:read('shared/camera/camera.v1.js')});
   await page.addScriptTag({content:read('js/sr-roster.js')});
   await page.evaluate(()=>window.mockAccess({canView:true,isAdmin:true,isStaff:true,scopeGroups:[],leadDistricts:[]}));
+  assert.equal(await page.locator('#cameraPilot').isVisible(),false);
+  if (!pilot) {
+   assert.deepEqual(errors,[]);
+   page.off('pageerror',onError);
+   continue;
+  }
   await page.locator('[data-new]').first().click();
-  const launch=page.locator('[data-photo-camera]');
   assert.deepEqual(errors,[]);
-  assert.equal(await launch.count(),Number(pilot));
   page.off('pageerror',onError);
-  if (!pilot) continue;
+  const launch=page.locator('.m-gallery-edit [data-photo]');
   await launch.click();
-  await page.waitForFunction(()=>document.querySelector('#memberCamera video').readyState>=2);
-  const dialog=page.locator('#memberCamera');
+  await page.waitForFunction(()=>document.querySelector('#photoFallback video').readyState>=2);
+  const dialog=page.locator('#photoFallback');
   await dialog.locator('[data-camera-shoot]').click();
   await page.waitForFunction(()=>window.photoSize>0&&window.photoToast.includes('儲存'));
   assert.equal(await dialog.evaluate(d=>d.open),false);
   assert.equal(await dialog.locator('video').evaluate(v=>v.srcObject===null),true);
   await launch.click();
-  await dialog.locator('[data-camera-close]').click();
+  await dialog.locator('[data-close-camera]').click();
   assert.equal(await dialog.locator('video').evaluate(v=>v.srcObject===null),true);
  }
  await context.close();
