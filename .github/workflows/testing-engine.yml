@@ -77,3 +77,24 @@ jobs:
             node tests/sr-serve/clipboard.browser.cjs
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+      - name: Verify installed Brave against Windows system clipboard
+        shell: pwsh
+        env:
+          SR_WINDOWS_CLIPBOARD: '1'
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'BraveBrowserStandaloneSilentSetup.exe'
+          Invoke-WebRequest -Uri 'https://github.com/brave/brave-browser/releases/download/v1.101.63/BraveBrowserStandaloneSilentSetup.exe' -OutFile $installer
+          $signature = Get-AuthenticodeSignature $installer
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Brave Software') { throw 'Brave installer signature was not verified' }
+          $result = Start-Process -FilePath $installer -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Brave installer exit $($result.ExitCode)" }
+          $candidates = @(
+            (Join-Path $env:ProgramFiles 'BraveSoftware\Brave-Browser\Application\brave.exe'),
+            (Join-Path ${env:ProgramFiles(x86)} 'BraveSoftware\Brave-Browser\Application\brave.exe'),
+            (Join-Path $env:LOCALAPPDATA 'BraveSoftware\Brave-Browser\Application\brave.exe')
+          )
+          $env:CHROMIUM_PATH = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $env:CHROMIUM_PATH) { throw 'Brave executable not found' }
+          Remove-Item Env:SR_BROWSER_CHANNEL -ErrorAction SilentlyContinue
+          node tests/sr-serve/clipboard.browser.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

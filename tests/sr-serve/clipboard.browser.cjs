@@ -77,7 +77,7 @@ const server = http.createServer((req,res)=>{
       await frame.locator('#cell-ctx-copy').click(); await pasted('乙');
       await frame.locator('#native').selectText(); await page.keyboard.press('Control+c'); await pasted('原生文字');
       await frame.locator('#editor').focus(); await page.keyboard.press('Control+a'); await page.keyboard.press('Control+c'); await pasted('編輯文字');
-      console.log('PASS '+(osClipboard?'Windows OS clipboard '+channel+'; ':'')+(embedded?'cross-origin iframe':'direct')+': rectangle, non-contiguous, context copy, native input and contenteditable, all pasted into separate page');
+      console.log('PASS '+(osClipboard?'Windows OS clipboard '+(channel||'brave')+'; ':'')+(embedded?'cross-origin iframe':'direct')+': rectangle, non-contiguous, context copy, native input and contenteditable, all pasted into separate page');
       // Clipboard failure must be explicit, but still retain the SR clipboard.
       await frame.evaluate(()=>{document.execCommand=()=>false;document.getElementById('cell-context-menu').hidden=false;});
       await frame.locator('#cell-ctx-copy').click();

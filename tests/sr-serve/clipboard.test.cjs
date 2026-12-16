@@ -88,3 +88,15 @@ test('keyboard with all routes denied opens manual fallback',async()=>{
   assert.equal(s.el('serve-copy-dialog').open,true);
   assert.equal(s.el('serve-copy-text').value,'甲\t乙\n丙\t丁');
 });
+test('authorized editor can paste external tabular data without bypassing column permissions',()=>{
+  const s=setup({editable:true});
+  s.ctx.canEditCol=key=>key==='a';
+  s.ctx.applyRectangularPaste('新甲\t新乙\n新丙\t新丁');
+  assert.equal(s.ctx.buildSelectedRangeTsv().tsvText,'新甲\t乙\n新丙\t丁');
+  assert.match(s.toasts.at(-1),/已貼上 2 格/);
+});
+test('authorized edit mode can copy the selected grid',async()=>{
+  const s=setup({editable:true,asyncCopy:true});
+  await s.ctx.performSelectionCopy();
+  assert.equal(s.clipboard(),'甲\t乙\n丙\t丁');
+});
