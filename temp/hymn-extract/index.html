@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="https://clc-dx04.pages.dev/shared/icons/hymns.svg">
+<title>敬拜 PPT 節錄</title>
+<style>
+  *{box-sizing:border-box}
+  body{font:1rem/1.55 system-ui,sans-serif;margin:0;padding:24px;background:#f7f5f6;color:#30242a}
+  main{max-width:640px;margin:24px auto;background:white;border-radius:18px;padding:clamp(20px,5vw,36px);box-shadow:0 4px 20px #36202a14}
+  h1{font-size:1.6rem;margin:0 0 1.25rem}
+  label{font-weight:650;display:block;margin:1rem 0 .4rem}
+  textarea,select,input{width:100%;font:inherit;padding:10px;border:1px solid #af9ca7;border-radius:8px}
+  textarea{min-height:110px;resize:vertical}
+  button{background:#803650;color:white;font:inherit;font-weight:700;border:0;border-radius:8px;padding:10px 16px;margin-top:12px;cursor:pointer}
+  button:disabled{opacity:.5;cursor:default}
+  #status{overflow-wrap:anywhere}
+</style>
+<main>
+  <h1>敬拜 PPT 節錄</h1>
+  <label for="file">原始檔案｜加樂敬拜：歌詞總表_251105.pptx</label>
+  <input id="file" type="file" accept=".pptx">
+  <form id="form">
+    <label for="songs">歌名（一行一首）</label>
+    <textarea id="songs" placeholder="願天歡喜&#10;奇妙神蹟&#10;好喜歡與你在一起" required></textarea>
+    <button type="submit">搜尋歌曲</button>
+  </form>
+  <div id="matches"></div>
+  <button id="download" hidden>下載 PPTX</button>
+  <p id="status" role="status"></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+'use strict';
+const songs = [["願天歡喜",5,8],["奇妙神蹟",9,11],["好喜歡與你在一起",12,15],["信耶穌真有福氣",16,18],["再一次",19,24],["主的喜樂是我力量",25,28],["至寶",29,32],["齊來讚美",33,35],["在這裡",36,39],["來歡呼來讚美",40,43],["在祢沒有難成的事",44,45],["這是耶和華所定日子",46,48],["你們要讚美耶和華",49,52],["得釋放",53,56],["喜樂泉源",57,60],["哈利路亞 你要常喜樂",61,64],["生命的源頭",65,68],["我們的腳要跳舞",69,71],["不住感謝不停讚美",72,74],["信實的神",75,76],["讓讚美飛揚",77,80],["一切歌頌讚美",81,83],["好心情",84,87],["專心仰望耶穌",88,91],["不住感謝，不停讚美",92,94],["我要全心讚美",95,97],["你是我生命的亮光",98,99],["耶和華是我牧者",100,102],["腳步",103,107],["將天敞開",108,110],["到各山嶺去傳揚",111,114],["主恩典",115,118],["幸福",119,123],["我有平安如江河",124,127],["來高聲唱",128,129],["屬天的喜樂",130,133],["叫我抬起頭的神",134,136],["恩典已降臨",137,140],["揚聲歡呼讚美",141,143],["不住感謝，不停讚美",144,146],["我要歌頌你的力量",147,150],["唱一首天上的歌",151,152],["真正好",153,155],["當我讚美",156,157],["我們又在一起",158,159],["你是我生命的亮光",160,161],["信心英雄",162,163],["我們成為一家人",164,166],["牽我手",167,168],["心靈深處的渴慕",169,171],["一世人跟隨祢",174,177],["祢是我的一切",178,181],["我要順服",182,184],["唯有耶穌",185,186],["我們愛",187,189],["主啊！我到你面前",190,193],["每當我瞻仰祢",194,196],["讚美之泉",197,198],["成為神蹟的器皿",199,201],["無以回報",202,204],["我的主耶穌我深深愛祢",205,206],["我要一心稱謝祢",207,210],["深觸我心",211,213],["一道江河",214,217],["耶穌愛你",218,220],["聖靈請你來充滿我心",221,223],["你高舉我 (You Raise Me Up)",224,232],["野地的花",234,235],["這一生最美的祝福",236,238],["生命河流",239,241],["祢的愛長闊高深",242,243],["最美的禮物",244,247],["住在你裡面",248,250],["常常喜樂",251,254],["呣免驚耶穌在此",255,257],["以馬內利",258,259],["愛祢到底",260,262],["求主充滿我",263,264],["最近的距離",265,269],["主啊！我要跟隨你",270,272],["一生愛你",273,274],["想起你",275,278],["恩典之路",279,280],["愛中相遇",281,284],["祢歡喜的祭",285,287],["我揚聲敬拜",288,291],["一生一世",292,295],["創造我的耶和華",296,299],["恩典夠用",300,303],["我願觸動你心弦",304,306],["耶和華祢是我的神",307,308],["萬物的結局近了",309,311],["雲上太陽",312,313],["永遠愛你(台語版)",314,315],["永遠愛你",316,317],["深深愛你",318,319],["豐盛的應許",320,322],["耶穌在我裡面",323,326],["我的心你要稱頌耶和華",327,330],["祂一直都在",331,334],["主賜福如春雨",335,337],["永遠敬拜",338,341],["等候神",342,344],["你的恩典夠我用",345,346],["蒙神祝福的人",347,349],["親愛主聖靈",350,352],["一世人跟隨你",353,356],["展開屬天的翅膀",357,358],["一顆謙卑的心",359,360],["我要一生服事我主",361,364],["永遠的依靠",365,369],["超乎所求",370,372],["平安",373,375],["陪我走過春夏秋冬",376,378],["我需要有你在我生命中",379,381],["平安的七月夜",382,384],["恩典的記號",385,389],["主祢是我的一切",390,391],["耶和華祝福滿滿",392,393],["我要愛慕你",394,395],["主你是我力量",396,397],["聖靈的江河",398,399],["我是主的羊",400,401],["何等愛你",402,404],["全然為祢",405,408],["聖靈的江河",409,410],["若是有你在我生命中",411,414],["耶穌知影我的心",415,417],["展開屬天的翅膀",418,420],["愛常常喜樂",421,424],["除你以外",425,426],["我要見到你",427,428],["主啊！我讚美你",429,433],["最美的星星",434,438],["最美的星星",439,441],["愛我的天父(台語版)",442,444],["愛我的天父",445,447],["至寶",448,451],["活出愛",452,455],["帶我進入",456,459],["何等恩典",460,462],["一世人跟隨祢",463,466],["在耶穌腳前",467,468],["永遠不分離",469,471],["保護我的是耶和華",472,474]];
+const byId = id => document.getElementById(id);
+const results = byId('matches');
+const download = byId('download');
+const status = byId('status');
+const normalize = value => value.normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]/gu, '').replace(/祢/g, '你');
+const aliases = new Map([['我們的腳要來跳舞','我們的腳要跳舞'], ['信耶穌真有福氣台','信耶穌真有福氣'], ['真正好台','真正好'], ['youraisemeup','你高舉我youraisemeup']]);
+const indexed = songs.map((song, index) => ({song, index, key:normalize(song[0])}));
+let choices = [];
+
+byId('songs').addEventListener('input', () => {
+  results.replaceChildren();
+  download.hidden = true;
+  status.textContent = '';
+});
+byId('form').addEventListener('submit', event => {
+  event.preventDefault();
+  results.replaceChildren();
+  choices = [];
+  for (const query of byId('songs').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean)) {
+    const raw = normalize(query);
+    const key = aliases.get(raw) || raw;
+    const exact = indexed.filter(item => item.key === key);
+    const hits = exact.length ? exact : indexed.filter(item => key && item.key.includes(key));
+    const label = document.createElement('label');
+    label.textContent = query;
+    results.append(label);
+    const select = document.createElement('select');
+    label.append(select);
+    if (hits.length !== 1) select.add(new Option(hits.length ? '請選擇版本' : '找不到這首歌', ''));
+    for (const {song:[name,start,end],index} of hits) select.add(new Option(name + ' ｜第 ' + start + '–' + end + ' 張', index));
+    choices.push(select);
+  }
+  download.hidden = !choices.length;
+  status.textContent = '';
+});
+
+const parse = text => {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('PPTX 內有無法解析的 XML。');
+  return doc;
+};
+const xml = doc => new XMLSerializer().serializeToString(doc);
+const tags = (parent, name) => Array.from(parent.getElementsByTagNameNS('*', name));
+const relAttr = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const readXml = async (zip,path) => {
+  const part = zip.file(path);
+  if (!part) throw new Error('PPTX 缺少必要部件。');
+  return parse(await part.async('string'));
+};
+function partPath(base, target) {
+  const url = new URL(target, 'https://package.invalid/' + base);
+  return decodeURIComponent(url.pathname.slice(1));
+}
+function relationshipPath(part) {
+  const slash = part.lastIndexOf('/') + 1;
+  return part.slice(0, slash) + '_rels/' + part.slice(slash) + '.rels';
+}
+async function subset(file, pages) {
+  if (!window.JSZip) throw new Error('PPTX 處理元件載入失敗，請重新整理。');
+  if (file.size !== 17622645) throw new Error('請選取原始的 251105 版歌詞總表。');
+  const zip = await JSZip.loadAsync(file);
+  const presentation = 'ppt/presentation.xml';
+  const relPath = relationshipPath(presentation);
+  const [doc, rels, types] = await Promise.all([
+    readXml(zip,presentation), readXml(zip,relPath), readXml(zip,'[Content_Types].xml')
+  ]);
+  const slideList = tags(doc,'sldIdLst')[0];
+  const original = slideList ? Array.from(slideList.children) : [];
+  if (original.length !== 485) throw new Error('這份簡報的頁數與 251105 版歌詞總表不同。');
+  const keepIds = new Set(pages.map(page => original[page - 1].getAttributeNS(relAttr,'id')));
+  const excluded = new Set();
+  for (const relation of tags(rels,'Relationship')) {
+    if (relation.getAttribute('Type').endsWith('/slide') && !keepIds.has(relation.getAttribute('Id'))) {
+      excluded.add(partPath(presentation,relation.getAttribute('Target')));
+    }
+  }
+  slideList.replaceChildren(...pages.map(page => original[page - 1]));
+  for (const name of ['custShowLst','sectionLst']) for (const node of tags(doc,name)) node.remove();
+  zip.file(presentation,xml(doc));
+
+  // Keep parts reachable from package relationships, omitting other slides and the original thumbnail.
+  const visited = new Set(['[Content_Types].xml']);
+  async function visit(part, path) {
+    if (visited.has(path)) return;
+    visited.add(path);
+    if (part) visited.add(part);
+    if (!zip.file(path)) return;
+    const relationships = path === relPath ? rels : await readXml(zip,path);
+    let changed = false;
+    for (const link of tags(relationships,'Relationship')) {
+      if (link.getAttribute('TargetMode') === 'External') continue;
+      const target = partPath(part,link.getAttribute('Target'));
+      if (excluded.has(target) || link.getAttribute('Type').endsWith('/thumbnail')) {
+        link.remove();
+        changed = true;
+      } else if (zip.file(target)) {
+        await visit(target,relationshipPath(target));
+      }
+    }
+    if (changed) zip.file(path,xml(relationships));
+  }
+  await visit('','_rels/.rels');
+  for (const path of Object.keys(zip.files)) if (!zip.files[path].dir && !visited.has(path)) zip.remove(path);
+  for (const override of tags(types,'Override')) {
+    if (!zip.file(partPath('',override.getAttribute('PartName')))) override.remove();
+  }
+  zip.file('[Content_Types].xml',xml(types));
+  return zip.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
+}
+download.addEventListener('click', async () => {
+  const file = byId('file').files[0];
+  if (!file) { status.textContent = '請先選取原始 PPTX。'; byId('file').focus(); return; }
+  if (choices.some(select => select.value === '')) { status.textContent = '請選擇版本，或修正找不到的歌名後再搜尋。'; return; }
+  const selected = new Set(choices.map(select => Number(select.value)));
+  const pages = [...selected].flatMap(index => {
+    const [, start, end] = songs[index];
+    return Array.from({length:end-start+1},(_,i)=>start+i);
+  });
+  download.disabled = true;
+  status.textContent = '正在處理 ' + pages.length + ' 張投影片…';
+  try {
+    const blob = await subset(file,pages);
+    const href = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = href;
+    link.download = '加樂敬拜-選曲.pptx';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(href),60000);
+    status.textContent = '已產生 ' + selected.size + ' 首歌，共 ' + pages.length + ' 張投影片。';
+  } catch (error) {
+    status.textContent = error.message || '無法產生 PPTX。';
+  } finally {
+    download.disabled = false;
+  }
+});
+</script>
+</html>

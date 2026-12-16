@@ -624,17 +624,34 @@
     function buildSelectedRangeTsv() {
       const allRanges = getAllNormalizedRanges();
       const weeks = quarter().weeks;
+      const visibleItems = rosterSchedule().filter(item => !item.announcement);
+      const songKeys = { 3: 'fast', 4: 'slow1', 5: 'slow2' };
+
+      function rowReader(r) {
+        const displayItem = visibleItems[Math.floor(r / 6)];
+        const songKey = songKeys[r % 6];
+        let includedSong = false;
+        return (c) => {
+          // The four-column merged song cell has one value, not four assignment slots.
+          if (songKey && c >= 0 && c <= 3) {
+            if (includedSong) return '';
+            includedSong = true;
+            const song = displayItem && weeks[displayItem.realIdx]?.songs?.[songKey];
+            return String(song || '').trim().replace(/[\t\r\n]+/g, ' ');
+          }
+          const target = resolveGridCoordinate(r, c);
+          return target ? (weeks[target.weekIdx]?.[target.colKey]?.[target.rowIdx] || '') : '';
+        };
+      }
 
       // Single rectangular range (standard behavior)
       if (allRanges.length === 1) {
         const { minR, maxR, minC, maxC } = allRanges[0];
         const tsvRows = [];
         for (let r = minR; r <= maxR; r++) {
+          const read = rowReader(r);
           const rowVals = [];
-          for (let c = minC; c <= maxC; c++) {
-            const target = resolveGridCoordinate(r, c);
-            rowVals.push(target ? (weeks[target.weekIdx][target.colKey][target.rowIdx] || '') : '');
-          }
+          for (let c = minC; c <= maxC; c++) rowVals.push(read(c));
           tsvRows.push(rowVals.join('\t'));
         }
         return {
@@ -665,14 +682,14 @@
       const tsvRows = [];
 
       for (const r of sortedRows) {
+        const read = rowReader(r);
         const rowVals = [];
         for (const c of sortedCols) {
           if (!pickedCoords.has(`${r}:${c}`)) {
             rowVals.push('');
             continue;
           }
-          const target = resolveGridCoordinate(r, c);
-          rowVals.push(target ? (weeks[target.weekIdx][target.colKey][target.rowIdx] || '') : '');
+          rowVals.push(read(c));
         }
         tsvRows.push(rowVals.join('\t'));
       }
@@ -685,15 +702,61 @@
       };
     }
 
-    async function performSelectionCopy() {
-      const { tsvText, rowCount, colCount, selectedCount } = buildSelectedRangeTsv();
-      internalClipboardTsv = tsvText;
-      let copied = false;
+    // Start the modern write inside the actual click/keydown. Do not wait for
+    // its permission result before attempting the native fallback.
+    function writeSelectionToClipboard(text) {
       try {
-        if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(tsvText); copied = true; }
+        if (navigator.clipboard?.writeText) {
+          return Promise.resolve(navigator.clipboard.writeText(text)).then(() => true, () => false);
+        }
       } catch (_) {}
-      if (!copied) copied = copyTextFallback(tsvText);
-      showToast(copied ? (selectedCount ? `已複製 ${selectedCount} 格多選資料` : `已複製 ${rowCount} 列 × ${colCount} 欄矩形資料`) : '系統剪貼簿未授權，僅能在站內貼上');
+      return Promise.resolve(false);
+    }
+
+    function openManualSelectionCopy(text = buildSelectedRangeTsv().tsvText) {
+      if (!text.trim()) {
+        showToast('選取範圍沒有可複製的文字');
+        return;
+      }
+      const dialog = document.getElementById('serve-copy-dialog');
+      const field = document.getElementById('serve-copy-text');
+      if (!dialog || !field) return;
+      if (document.querySelector('dialog[open]') && !dialog.open) return;
+      field.value = text;
+      if (!dialog.open) dialog.showModal();
+      field.focus();
+      field.select();
+    }
+
+    let keyboardCopyAttempt = null;
+    async function performSelectionCopy({ keyboard = false, selection = buildSelectedRangeTsv() } = {}) {
+      const { tsvText, rowCount, colCount, selectedCount } = selection;
+      if (!tsvText.trim()) {
+        showToast('選取範圍沒有可複製的文字');
+        return;
+      }
+      internalClipboardTsv = tsvText;
+      const attempt = keyboard ? { nativeEvent: false } : null;
+      if (attempt) keyboardCopyAttempt = attempt;
+      const apiWrite = writeSelectionToClipboard(tsvText);
+      // The keyboard keeps its own trusted copy event as a third path. The
+      // synchronous fallback also covers browsers where that event never fires.
+      const nativeCopied = copyTextFallback(tsvText);
+      const apiCopied = await apiWrite;
+      // Let the browser dispatch the native default copy after keydown.
+      if (attempt && !apiCopied && !nativeCopied) await new Promise(resolve => setTimeout(resolve, 0));
+      if (attempt && keyboardCopyAttempt === attempt) keyboardCopyAttempt = null;
+      const size = selectedCount ? `${selectedCount} 格` : `${rowCount} 列 × ${colCount} 欄`;
+      if (apiCopied) {
+        showToast(`已送出系統剪貼簿寫入（${size}）；若貼不上，右鍵選「手動複製」`);
+      } else if (nativeCopied || attempt?.nativeEvent) {
+        // execCommand/copy event only signal that a browser accepted the
+        // request; they cannot certify that another Windows app can paste it.
+        showToast('已送出原生複製指令；若貼不上，右鍵選「手動複製」');
+      } else {
+        showToast('無法自動寫入剪貼簿，請手動複製');
+        openManualSelectionCopy(tsvText);
+      }
     }
 
     async function performSelectionPaste() {
@@ -787,6 +850,20 @@
       performSelectionCopy();
     });
 
+    document.getElementById('cell-ctx-manual-copy').addEventListener('click', () => {
+      closeCellContextMenu();
+      openManualSelectionCopy();
+    });
+    const serveCopyDialog = document.getElementById('serve-copy-dialog');
+    document.getElementById('serve-copy-select').addEventListener('click', () => {
+      const field = document.getElementById('serve-copy-text');
+      field.focus();
+      field.select();
+    });
+    serveCopyDialog.addEventListener('close', () => {
+      document.getElementById('serve-copy-text').value = '';
+    });
+
     document.getElementById('cell-ctx-text').addEventListener('click', () => {
       const td = menuTextCell;
       closeCellContextMenu();
@@ -844,16 +921,24 @@
       if (!desktopSection || desktopSection.offsetParent === null) return;
       if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
 
-      if (nativeTextMode() || hasNativeSelection() || isNativeTextControl(document.activeElement)) return;
+      if (nativeTextMode() || hasNativeSelection() || isNativeTextControl(document.activeElement) || document.querySelector('dialog[open]')) return;
 
-      const { tsvText, rowCount, colCount, selectedCount } = buildSelectedRangeTsv();
-      internalClipboardTsv = tsvText;
-      let copied = false;
-      if (e.clipboardData) {
-        try { e.clipboardData.setData('text/plain', tsvText); e.preventDefault(); copied = true; } catch (_) {}
+      const { tsvText } = buildSelectedRangeTsv();
+      if (!tsvText.trim()) {
+        e.preventDefault();
+        showToast('選取範圍沒有可複製的文字');
+        return;
       }
-      if (!copied) copied = copyTextFallback(tsvText);
-      showToast(copied ? (selectedCount ? `已複製 ${selectedCount} 格多選資料` : `已複製 ${rowCount} 列 × ${colCount} 欄矩形資料`) : '系統剪貼簿未授權，僅能在站內貼上');
+      internalClipboardTsv = tsvText;
+      if (e.clipboardData) {
+        try {
+          e.clipboardData.setData('text/plain', tsvText);
+          e.preventDefault();
+          if (keyboardCopyAttempt) keyboardCopyAttempt.nativeEvent = true;
+        } catch (_) {}
+      }
+      // The copy event alone is not evidence of an OS clipboard write.
+      // Native menu/shortcut copy still works; never recurse via execCommand.
     });
 
     // Google Sheets keyboard shortcuts: Arrow navigation, Shift+Arrow range, Ctrl+A, Ctrl+C, F2 / direct typing, Delete
@@ -884,10 +969,12 @@
         return;
       }
 
-      // Ctrl+C / Cmd+C
+      // Use all available clipboard paths without cancelling the native key.
+      // Read-only viewers may copy; only paste/clear/edit require permissions.
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
-        e.preventDefault();
-        performSelectionCopy();
+        const selection = buildSelectedRangeTsv();
+        if (!selection.tsvText.trim()) e.preventDefault();
+        if (!e.repeat) performSelectionCopy({ keyboard: true, selection });
         return;
       }
 

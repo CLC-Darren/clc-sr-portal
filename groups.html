@@ -14,7 +14,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{sans:['"CLC Arial"','Arial','"Microsoft JhengHei"','sans-serif']},colors:{brand:{teal:'#007E8A',tealHover:'#006C77',surface:'#11131B',card:'#161924',border:'rgba(255,255,255,0.1)',muted:'#8A92A6'}}}}};</script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="css/sr-ui.css?v=20261111c">
+  <link rel="stylesheet" href="css/sr-ui.css?v=20261216-save">
   <style>
     .lead-line { font-size: .8rem; color: #5eead4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .lead-none { font-size: .8rem; color: #6b7488; white-space: nowrap; }
@@ -39,6 +39,8 @@
       <div id="readOnlyNote" class="hidden rounded-2xl border border-sky-400/30 bg-sky-400/10 text-sky-200 px-4 py-3 font-bold text-sm">👁️ 只有管理員可以修改牧區設定。</div>
       <p class="sr-help">先建立牧區，再指定每個小組屬於哪個牧區。區長、小組長是誰，在「👤 權限管理」設定；這裡改了牧區，區長看得到的小組會自動跟著改。加樂同工不屬於任何牧區，由管理員管理。</p>
 
+      <p id="saveStatus" class="sr-help admin-only" role="status" aria-live="polite">選擇牧區後自動儲存；改名按 Enter 或離開欄位。新增牧區請按「新增」。</p>
+
       <!-- 牧區 -->
       <section class="space-y-2">
         <h2 class="text-base font-extrabold">牧區</h2>
@@ -53,18 +55,46 @@
       <section class="space-y-2">
         <h2 class="text-base font-extrabold">小組屬於哪個牧區</h2>
         <div id="groupList" class="space-y-2"></div>
-        <p id="saveStatus" class="sr-help" role="status" aria-live="polite"></p>
       </section>
     </section>
   </main>
 
   <script src="header.js?v=20261203-popup"></script><script src="https://clc-dx04.pages.dev/shared/header/site-header.v1.js?v=7"></script>
-  <script src="js/sr-data.js?v=20261112-leaders"></script>
+  <script src="js/sr-data.js?v=20261216-save"></script>
   <script>
   (function () {
     const SR = window.SR;
     const $ = id => document.getElementById(id);
     let access = {}, groups = [], districts = [], accounts = [], unsubs = [];
+
+    let pending = false, saveError = '';
+    const setStatus = msg => { $('saveStatus').textContent = msg; };
+    function beginSave() {
+      if (pending) return false;
+      pending = true; saveError = '';
+      setStatus('儲存中…請勿離開頁面。');
+      render();
+      $('newDistrict').disabled = true;
+      $('addDistrictForm').querySelector('button').disabled = true;
+      return true;
+    }
+    function endSave(error) {
+      pending = false; saveError = error || '';
+      setStatus(saveError || '已儲存 ✓ 所有變更已同步。');
+      $('newDistrict').disabled = !access.isAdmin;
+      $('addDistrictForm').querySelector('button').disabled = !access.isAdmin;
+      render();
+    }
+    window.addEventListener('beforeunload', e => {
+      if (!access.isAdmin) return;
+      const dirtyName = [...document.querySelectorAll('[data-drename]')].some(el => {
+        const d = districts.find(x => x.id === el.dataset.drename);
+        return d && el.value.trim() !== d.name;
+      });
+      if (pending || saveError || dirtyName || $('newDistrict').value.trim()) {
+        e.preventDefault(); e.returnValue = '';
+      }
+    });
 
     const fail = (msg, err) => { console.error(err); SR.toast(msg + '（' + (err.code || err.message) + '）', 'error'); };
 
@@ -96,7 +126,7 @@
 
     function render() {
       if (!access.canView) return;
-      const dis = access.isAdmin ? '' : ' disabled';
+      const dis = access.isAdmin && !pending ? '' : ' disabled';
       const count = {};
       groups.forEach(g => { if (g.districtId) count[g.districtId] = (count[g.districtId] || 0) + 1; });
 
@@ -111,7 +141,7 @@
             ${leaderLine('區長', leadersOf('leadDistricts', d.id))}
           </div>
           <span class="sr-chip shrink-0" style="white-space:nowrap">${count[d.id] || 0} 組</span>
-          ${access.isAdmin && !count[d.id] ? `<button type="button" class="sr-btn sr-btn-danger sr-btn-sm shrink-0" data-ddel="${d.id}">刪除</button>` : ''}
+          ${access.isAdmin && !count[d.id] ? `<button type="button" class="sr-btn sr-btn-danger sr-btn-sm shrink-0" data-ddel="${d.id}"${dis}>刪除</button>` : ''}
         </div>`).join('')
         : `<p class="sr-help sr-card p-4">還沒有牧區。${access.isAdmin ? '在上面輸入名稱新增。' : ''}</p>`;
 
@@ -131,25 +161,18 @@
       }).join('') || '<p class="sr-help sr-card p-4">還沒有小組，請先到「名單後台」建立。</p>';
     }
 
-    // 牧區或小組變動後，重算所有區長看得到的小組
-    async function syncScopes(nextGroups) {
-      try {
-        const n = await SR.recomputeAllScopes(nextGroups);
-        $('saveStatus').textContent = n ? `已更新 ${n} 位區長／小組長的範圍，對方重新整理後生效。` : '';
-      } catch (err) { fail('區長範圍更新失敗，請重新整理後再試', err); }
-    }
-
     $('addDistrictForm').addEventListener('submit', async e => {
       e.preventDefault();
       if (!access.isAdmin) return;
       const name = $('newDistrict').value.trim();
       if (!name) return;
       if (districts.some(d => d.name === name)) { SR.toast('已經有這個牧區了', 'error'); return; }
+      if (!beginSave()) return;
       try {
         await window.db.collection('districts').add({ name, order: districts.length, ...SR.stamp() });
         $('newDistrict').value = '';
-        SR.toast('已新增：' + name);
-      } catch (err) { fail('新增失敗', err); }
+        SR.toast('已新增：' + name); endSave();
+      } catch (err) { fail('新增失敗', err); endSave('新增失敗，請重試。'); }
     });
 
     $('districtList').addEventListener('change', async e => {
@@ -158,30 +181,33 @@
       const d = districts.find(x => x.id === id), name = e.target.value.trim();
       if (!name) { e.target.value = d.name; SR.toast('牧區名稱不能空白', 'error'); return; }
       if (name === d.name) return;
-      try { await window.db.collection('districts').doc(id).update({ name, ...SR.stamp() }); SR.toast('已改名：' + name); }
-      catch (err) { e.target.value = d.name; fail('改名失敗', err); }
+      if (!beginSave()) return;
+      try { await window.db.collection('districts').doc(id).update({ name, ...SR.stamp() }); SR.toast('已改名：' + name); endSave(); }
+      catch (err) { fail('改名失敗', err); endSave('改名失敗，請重試。'); }
     });
     $('districtList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.drename) e.target.blur(); });
 
     $('districtList').addEventListener('click', async e => {
-      const b = e.target.closest('button'); if (!b || !access.isAdmin) return;
+      const b = e.target.closest('button'); if (!b || !access.isAdmin || pending) return;
       try {
         if (b.dataset.dmove) {
           const i = districts.findIndex(d => d.id === b.dataset.dmove), j = i + Number(b.dataset.dir);
           if (j < 0 || j >= districts.length) return;
+          if (!beginSave()) return;
           const order = districts.slice();
           [order[i], order[j]] = [order[j], order[i]];
           const batch = window.db.batch();
           order.forEach((d, k) => { if (d.order !== k) batch.update(window.db.collection('districts').doc(d.id), { order: k, ...SR.stamp() }); });
-          await batch.commit();
+          await batch.commit(); endSave();
         } else if (b.dataset.ddel) {
           const d = districts.find(x => x.id === b.dataset.ddel);
           const heads = leadersOf('leadDistricts', d.id);
           if (!confirm(`確定刪除「${d.name}」嗎？` + (heads.length ? `\n\n${heads.join('、')} 是這個牧區的區長，刪除後他們就不再是區長。` : ''))) return;
+          if (!beginSave()) return;
           await window.db.collection('districts').doc(d.id).delete();
-          SR.toast('已刪除：' + d.name);
+          SR.toast('已刪除：' + d.name); endSave();
         }
-      } catch (err) { fail('操作失敗', err); }
+      } catch (err) { fail('操作失敗', err); endSave('操作失敗，請重試。'); }
     });
 
     $('groupList').addEventListener('change', async e => {
@@ -189,14 +215,16 @@
       if (!id || !access.isAdmin) return;
       const g = groups.find(x => x.id === id), districtId = e.target.value;
       if ((g.districtId || '') === districtId) return;
-      e.target.disabled = true;
+      if (!beginSave()) return;
       try {
-        await window.db.collection('groups').doc(id).update({ districtId, ...SR.stamp() });
+        // 小組與衍生的區長權限同批提交，避免只存了一半。
+        const batch = window.db.batch();
+        batch.update(window.db.collection('groups').doc(id), { districtId, ...SR.stamp() });
+        await SR.recomputeAllScopes(groups.map(x => x.id === id ? { ...x, districtId } : x), batch);
+        await batch.commit();
         const d = districts.find(x => x.id === districtId);
-        SR.toast(`${g.name} → ${d ? d.name : '未指定'}`);
-        await syncScopes(groups.map(x => x.id === id ? { ...x, districtId } : x));
-      } catch (err) { e.target.value = g.districtId || ''; fail('儲存失敗', err); }
-      finally { e.target.disabled = !access.isAdmin; }
+        SR.toast(`${g.name} → ${d ? d.name : '未指定'}`); endSave();
+      } catch (err) { fail('儲存失敗', err); endSave('儲存失敗，牧區與權限未完整提交，請重試。'); }
     });
   })();
   </script>

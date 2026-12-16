@@ -27,6 +27,22 @@
       "timeoutSeconds": 60
     },
     {
+      "id": "serve-clipboard-unit",
+      "path": "tests/sr-serve/clipboard.test.cjs",
+      "kind": "node-test",
+      "profile": "unit",
+      "level": "L2",
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "serve-clipboard-browser",
+      "path": "tests/sr-serve/clipboard.browser.cjs",
+      "kind": "script",
+      "profile": "browser",
+      "level": "L3",
+      "timeoutSeconds": 120
+    },
+    {
       "id": "sr-member-directory",
       "path": "tests/migration/sr-member-directory.test.cjs",
       "kind": "node-test",

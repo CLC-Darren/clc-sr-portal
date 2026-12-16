@@ -44,3 +44,14 @@ test('intakes retain legacy single-selection and do not show quick camera',()=>{
   p.filter.group='g1';assert.deepEqual(Array.from(p.visible(),x=>x.id),['1']);
   assert.equal(p.quickCamera({id:'1',name:'A'}),'');
 });
+test('integration preserves existing QR profiles, attendance rules and both clipboard suites',()=>{
+  const read=p=>fs.readFileSync(path.join(__dirname,'../../',p),'utf8');
+  const html=read('members.html');
+  assert.match(html,/js\/vendor\/qrcode\.js\?v=/);
+  assert.match(html,/js\/attendance-identity\.js\?v=/);
+  assert.equal((source.match(/SRAttendanceIdentity\.profile\(/g)||[]).length,2);
+  const rules=read('firestore.rules');
+  assert.match(rules,/match \/attendanceMeetings\/\{meetingId\}\/days\/\{day\}\/records\/\{personId\}/);
+  const ids=JSON.parse(read('testing-engine/suites.json')).suites.map(s=>s.id);
+  for(const id of ['sr-member-directory','serve-clipboard-unit','serve-clipboard-browser'])assert.ok(ids.includes(id),id);
+});
