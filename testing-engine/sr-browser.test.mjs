@@ -31,12 +31,13 @@ try{
  const page = await context.newPage();
  const directory = read('members.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*>/gi,'');
  await page.route('https://sr.test/members.html*', route => route.fulfill({contentType:'text/html',body:directory}));
- for (const pilot of [false,true]) {
+ for (const cameraDenied of [false,true]) {
   const errors=[];
   const onError=error=>errors.push(error.message);
   page.on('pageerror',onError);
-  await page.goto('https://sr.test/members.html'+(pilot?'?camera=1':''));
-  await page.evaluate(()=>{
+  await page.goto('https://sr.test/members.html');
+  await page.evaluate(denied=>{
+   if (denied) navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Denied','NotAllowedError'); };
    const unsubscribe=()=>{};
    window.SR={
     DEFAULT_OPTIONS:{statuses:[],marital:[],living:[]},
@@ -47,23 +48,26 @@ try{
     toast:message=>{window.photoToast=message;}
    };
    window.db={collection:()=>({onSnapshot:()=>unsubscribe})};
-  });
+  },cameraDenied);
   await page.addScriptTag({content:read('shared/camera/camera.v1.js')});
   await page.addScriptTag({content:read('js/sr-roster.js')});
   await page.evaluate(()=>window.mockAccess({canView:true,isAdmin:true,isStaff:true,scopeGroups:[],leadDistricts:[]}));
-  assert.equal(await page.locator('#cameraPilot').isVisible(),false);
-  if (!pilot) {
-   assert.deepEqual(errors,[]);
-   page.off('pageerror',onError);
-   continue;
-  }
   await page.locator('[data-new]').first().click();
   assert.deepEqual(errors,[]);
   page.off('pageerror',onError);
   const launch=page.locator('.m-gallery-edit [data-photo]');
   await launch.click();
-  await page.waitForFunction(()=>document.querySelector('#photoFallback video').readyState>=2);
   const dialog=page.locator('#photoFallback');
+  assert.equal(await dialog.locator('[data-upload-photo]').isVisible(),true);
+  if (cameraDenied) {
+   await dialog.locator('[data-retry-camera]').waitFor({state:'visible'});
+   await dialog.locator('#photoInput').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:Buffer.from('fixture')});
+   await page.waitForFunction(()=>window.photoSize>0&&window.photoToast.includes('儲存'));
+   assert.equal(await dialog.evaluate(d=>d.open),false);
+   continue;
+  }
+  await page.waitForFunction(()=>document.querySelector('#photoFallback video').readyState>=2);
+  assert.equal(await dialog.locator('[data-retry-camera]').isVisible(),false);
   await dialog.locator('[data-camera-shoot]').click();
   await page.waitForFunction(()=>window.photoSize>0&&window.photoToast.includes('儲存'));
   assert.equal(await dialog.evaluate(d=>d.open),false);
@@ -73,5 +77,5 @@ try{
   assert.equal(await dialog.locator('video').evaluate(v=>v.srcObject===null),true);
  }
  await context.close();
- console.log('PASS gated SR directory capture and cleanup');
+ console.log('PASS SR camera-first preview, cleanup and upload fallback');
 }finally{await browser.close()}
