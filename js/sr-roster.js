@@ -19,9 +19,13 @@
     // 預設只看「聚會小組」，要看其他狀態再從表頭切換
     // 新朋友名單預設看全部、最新的在最上面
     const filter = { q: '', who: '', group: 'all', status: IS_INTAKE ? 'all' : '聚會小組', sort: IS_INTAKE ? 'new' : 'name' };
+    // members only: null = all values, [] = no values; intakes keep their original single-select behavior.
+    const memberFilters = { group: null, status: ['聚會小組'] };
     let selectedId = null;    // 電腦版選取的人
     let editor = null;        // { id|null, draft:{}, photo:{thumb,full}|null, removePhoto:bool, dirty:bool, where:'inspector'|'sheet' }
 
+    const ICON_CAMERA = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="14" r="4"/></svg>';
+    const quickCamera = p => !IS_INTAKE && !p.photoThumb && canEditRec(p) ? `<button type="button" class="m-camera" data-quick-photo="${SR.esc(p.id)}" aria-label="為 ${SR.esc(p.name)} 拍照">${ICON_CAMERA}</button>` : '';
     const ICON_PHONE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>';
     const ICON_MSG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
     const ICON_MAP = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
@@ -59,7 +63,14 @@
       if (key !== scopeKey) { scopeKey = key; stop(); }
       if (a.canView) start(); else stop();
     });
-    function stop() { unsubs.forEach(u => u && u()); unsubs = []; persons = []; loaded = false; }
+    function stop() {
+      unsubs.forEach(u => u && u()); unsubs = []; persons = []; loaded = false;
+      editor = null; selectedId = null;
+      $('tbody').innerHTML = ''; $('cards').innerHTML = '';
+      $('inspector').innerHTML = ''; $('inspector').classList.add('hidden');
+      $('sheetBody').innerHTML = ''; $('sheet').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
     // 牧區／小組長：每個小組各讀一次再合併（資料庫只允許讀自己範圍的小組）
     function watchScoped(fail) {
       const parts = {};
@@ -116,6 +127,11 @@
     }
     function fillSelects() {
       const glist = groupsForWho();
+      if (!IS_INTAKE && memberFilters.group) {
+        const allowed = new Set(glist.map(g => g.id));
+        if (!filter.who && !scopedOnly()) allowed.add('');
+        memberFilters.group = memberFilters.group.filter(v => allowed.has(v));
+      }
       if (filter.group !== 'all' && !(filter.group === '' ? !filter.who && !scopedOnly() : glist.some(g => g.id === filter.group))) filter.group = 'all';
       document.querySelectorAll('[data-filter="group"]').forEach(s => {
         s.innerHTML = `<option value="all">小組：全部</option>` + glist.map(g => `<option value="${g.id}">${SR.esc(g.name)}${g.active === false ? '（停用）' : ''}</option>`).join('') + (filter.who || scopedOnly() ? '' : `<option value="">未分組</option>`);
@@ -141,20 +157,42 @@
       'birth-desc': ['生日 年輕 → 年長', (a, b) => (a.birthday ? 0 : 1) - (b.birthday ? 0 : 1) || byBirth(b, a)],
       'bmonth': ['生日月份 1月 → 12月（找壽星）', (a, b) => md(a).localeCompare(md(b)) || SR.byName(a, b)],
       'new': ['填表日期 新 → 舊', (a, b) => createdMs(b) - createdMs(a) || SR.byName(a, b)],
-      'old': ['填表日期 舊 → 新', (a, b) => createdMs(a) - createdMs(b) || SR.byName(a, b)]
+      'old': ['填表日期 舊 → 新', (a, b) => createdMs(a) - createdMs(b) || SR.byName(a, b)],
+      'group-asc': ['小組名稱 升冪', (a,b) => groupSort(a,b,1)],
+      'group-desc': ['小組名稱 降冪', (a,b) => groupSort(a,b,-1)],
+      'status-asc': ['狀態 升冪', (a,b) => statusSort(a,b,1)],
+      'status-desc': ['狀態 降冪', (a,b) => statusSort(a,b,-1)]
+    };
+    const compareLabel = (a,b,dir) => (a ? 0 : 1) - (b ? 0 : 1) || dir * String(a || '').localeCompare(String(b || ''), 'zh-Hant');
+    const groupSort = (a,b,dir) => compareLabel(groupMap[a.groupId]?.name, groupMap[b.groupId]?.name,dir) || SR.byName(a,b);
+    const statusSort = (a,b,dir) => compareLabel(statusOf(a),statusOf(b),dir) || SR.byName(a,b);
+    const memberItems = col => colItems(col).filter(it => it && it[0] !== 'all');
+    const memberLabel = (col, plain = false) => {
+      const values = memberFilters[col], label = col === 'group' ? '小組' : '狀態';
+      const names = values === null ? [] : values.map(v => col === 'group' ? (v ? groupMap[v]?.name || v : '未分組') : v || EMPTY_STATUS);
+      return plain ? names.join('、') : label + (values === null ? '' : values.length === 1 ? '：' + names[0] : '（' + values.length + '）');
     };
     // ---------- 表頭選單（像試算表的篩選：點表頭就能選） ----------
     const CARET = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
     function renderHeaders() {
       const g = groupMap[filter.group];
       const set = (col, label, active) => {
-        const b = document.querySelector(`.m-th[data-col="${col}"]`);
-        if (b) { b.innerHTML = `<span class="lbl">${SR.esc(label)}</span>` + CARET; b.dataset.active = String(!!active); }
+        document.querySelectorAll(`[data-col="${col}"]`).forEach(b => {
+          b.innerHTML = `<span class="lbl">${SR.esc(label)}</span>` + CARET; b.dataset.active = String(!!active);
+          b.setAttribute('aria-haspopup','menu');
+        });
       };
       const arrow = { 'name': ' ↑', 'name-desc': ' ↓', 'no': '（編號 ↑）', 'no-desc': '（編號 ↓）', 'new': '（最新）', 'old': '（最舊）' }[filter.sort];
       set('sortName', '姓名' + (arrow || ''), ['name-desc', 'no', 'no-desc', 'old'].includes(filter.sort) || (!IS_INTAKE && filter.sort === 'new'));
       const barrow = { 'birth': ' ↑', 'birth-desc': ' ↓', 'bmonth': '（月份）' }[filter.sort];
       set('sortBirth', '生日' + (barrow || ''), !!barrow);
+      if (!IS_INTAKE) {
+        for (const col of ['group','status']) {
+          const arrow = filter.sort === col + '-asc' ? ' ↑' : filter.sort === col + '-desc' ? ' ↓' : '';
+          set(col, memberLabel(col) + arrow, memberFilters[col] !== null || !!arrow);
+        }
+        return;
+      }
       set('group', filter.group === 'all' ? '小組' : (filter.group === '' ? '小組：未分組' : '小組：' + (g ? g.name : '')), filter.group !== 'all');
       set('status', filter.status === 'all' ? '狀態' : '狀態：' + (filter.status || EMPTY_STATUS), filter.status !== 'all');
     }
@@ -171,16 +209,30 @@
       }
       return [['all', '所有狀態'], null, ...statusList().map(x => [x, x]), null, ['', EMPTY_STATUS]];
     }
-    let menuCol = null;
-    function closeColMenu() { $('colMenu').classList.add('hidden'); menuCol = null; }
+    let menuCol = null, menuAnchor = null, menuDraft = null;
+    function closeColMenu() {
+      $('colMenu').classList.add('hidden');
+      if (menuAnchor) menuAnchor.setAttribute('aria-expanded','false');
+      menuCol = null; menuAnchor = null; menuDraft = null;
+    }
+    function multiMenu(col) {
+      const items = memberItems(col);
+      const checked = v => menuDraft.includes(v);
+      const sort = (dir, label) => `<button type="button" role="menuitemradio" aria-checked="${filter.sort === col+'-'+dir}" data-sort="${dir}"><span class="chk">${filter.sort === col+'-'+dir?'✓':''}</span>${label}</button>`;
+      const checkbox = (v,label) => `<button type="button" role="menuitemcheckbox" aria-checked="${checked(v)}" data-check="${SR.esc(v)}"><span class="chk">${checked(v)?'✓':''}</span>${SR.esc(label)}</button>`;
+      return sort('asc','升冪排序 ↑') + sort('desc','降冪排序 ↓') + '<hr>' +
+        '<div class="m-filter-actions"><button type="button" data-all>全選</button><button type="button" data-none>清除</button></div>' +
+        items.map(([v,l]) => checkbox(v,l)).join('') +
+        '<div class="m-filter-actions m-filter-footer"><button type="button" data-cancel-menu>取消</button><button type="button" data-apply>套用</button></div>';
+    }
 
     // ---------- 下載目前看到的名單 ----------
     async function doExport(type) {
       const list = visible();
       if (!list.length) { SR.toast('目前沒有人可以下載', 'error'); return; }
       const g = groupMap[filter.group];
-      const parts = [filter.who || '全部小組', filter.group === 'all' ? '' : (filter.group === '' ? '未分組' : g && g.name),
-        filter.status === 'all' ? '' : (filter.status || EMPTY_STATUS), filter.q ? `搜尋「${filter.q}」` : ''].filter(Boolean);
+      const parts = [filter.who || '全部小組', !IS_INTAKE ? memberLabel('group',true) : filter.group === 'all' ? '' : (filter.group === '' ? '未分組' : g && g.name),
+        !IS_INTAKE ? memberLabel('status',true) : filter.status === 'all' ? '' : (filter.status || EMPTY_STATUS), filter.q ? `搜尋「${filter.q}」` : ''].filter(Boolean);
       const now = new Date(), d = `${now.getFullYear() - 1911}.${now.getMonth() + 1}.${now.getDate()}`;
       SR.toast('正在產生檔案…');
       try {
@@ -194,9 +246,28 @@
       } catch (err) { console.error(err); SR.toast('下載失敗：' + err.message, 'error'); }
     }
     document.addEventListener('click', e => {
-      const th = e.target.closest('.m-th, [data-export]');
+      const th = e.target.closest('[data-col], [data-export]');
       const item = e.target.closest('#colMenu button');
       if (item) {
+        if (!IS_INTAKE && ['group','status'].includes(menuCol)) {
+          const col = menuCol, items = memberItems(col);
+          if (item.hasAttribute('data-cancel-menu')) { closeColMenu(); return; }
+          if (item.hasAttribute('data-apply')) {
+            memberFilters[col] = menuDraft.length === items.length ? null : menuDraft.slice();
+            closeColMenu(); renderHeaders(); render(); return;
+          }
+          if (item.dataset.sort) { filter.sort = col + '-' + item.dataset.sort; closeColMenu(); renderHeaders(); render(); return; }
+          if (item.hasAttribute('data-all')) menuDraft = items.map(it => it[0]);
+          else if (item.hasAttribute('data-none')) menuDraft = [];
+          else if (item.hasAttribute('data-check')) {
+            const v = item.dataset.check;
+            menuDraft = menuDraft.includes(v) ? menuDraft.filter(x => x !== v) : [...menuDraft,v];
+          }
+          $('colMenu').querySelectorAll('[data-check]').forEach(b => {
+            const on = menuDraft.includes(b.dataset.check); b.setAttribute('aria-checked',String(on)); b.querySelector('.chk').textContent = on?'✓':'';
+          });
+          return;
+        }
         const key = COL_KEY[menuCol];
         closeColMenu();
         if (key === 'export') { doExport(item.dataset.v); return; }
@@ -208,28 +279,32 @@
       if (!th) { if (!e.target.closest('#colMenu')) closeColMenu(); return; }
       const col = th.dataset.col || 'export';
       if (menuCol === col) { closeColMenu(); return; }
-      menuCol = col;
+      closeColMenu(); menuCol = col; menuAnchor = th;
+      th.setAttribute('aria-expanded','true');
       const items = colItems(menuCol);
       const cur = filter[COL_KEY[menuCol]];
-      $('colMenu').innerHTML = items.length > 2 || menuCol !== 'group'
+      if (!IS_INTAKE && ['group','status'].includes(col)) {
+        menuDraft = memberFilters[col] === null ? memberItems(col).map(it => it[0]) : memberFilters[col].slice();
+        $('colMenu').innerHTML = multiMenu(col);
+      } else $('colMenu').innerHTML = items.length > 2 || menuCol !== 'group'
         ? items.map(it => it ? `<button type="button" role="menuitemradio" aria-checked="${it[0] === cur}" data-v="${SR.esc(it[0])}"><span class="chk">${it[0] === cur ? '✓' : ''}</span>${SR.esc(it[1])}</button>` : '<hr>').join('')
         : `<p style="padding:10px;color:#6E6E73;font-size:14px;white-space:nowrap">「${SR.esc(filter.who)}」沒有小組可選</p>`;
       const r = th.getBoundingClientRect();
       const m = $('colMenu');
       m.classList.remove('hidden');
-      m.style.top = (r.bottom + 6) + 'px';
-      m.style.left = Math.min(r.left - 6, window.innerWidth - m.offsetWidth - 12) + 'px';
+      m.style.top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - m.offsetHeight - 12)) + 'px';
+      m.style.left = Math.max(8, Math.min(r.left - 6, window.innerWidth - m.offsetWidth - 12)) + 'px';
       m.querySelector('[aria-checked="true"]')?.focus();
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeColMenu(); });
-    window.addEventListener('scroll', closeColMenu, true);
+    window.addEventListener('scroll', e => { if (!$('colMenu').contains(e.target)) closeColMenu(); }, true);
 
     document.addEventListener('change', e => {
       const f = e.target.dataset && e.target.dataset.filter;
       if (!f) return;
       filter[f] = e.target.value;
       document.querySelectorAll(`[data-filter="${f}"]`).forEach(s => { s.value = e.target.value; });
-      if (f === 'who') { filter.group = 'all'; fillSelects(); }
+      if (f === 'who') { filter.group = 'all'; memberFilters.group = null; fillSelects(); }
       render();
     });
     document.addEventListener('input', e => {
@@ -243,8 +318,14 @@
       const q = filter.q.toLowerCase(), qd = SR.phoneDigits(filter.q);
       return persons.filter(p => {
         if (filter.who && SR.personWho(p, groupMap) !== filter.who) return false;
-        if (filter.group !== 'all' && (filter.group === '' ? groupMap[p.groupId] : p.groupId !== filter.group)) return false;
-        if (filter.status !== 'all' && statusOf(p) !== filter.status) return false;
+        if (!IS_INTAKE) {
+          const gid = groupMap[p.groupId] ? p.groupId : '';
+          if (memberFilters.group !== null && !memberFilters.group.includes(gid)) return false;
+          if (memberFilters.status !== null && !memberFilters.status.includes(statusOf(p))) return false;
+        } else {
+          if (filter.group !== 'all' && (filter.group === '' ? groupMap[p.groupId] : p.groupId !== filter.group)) return false;
+          if (filter.status !== 'all' && statusOf(p) !== filter.status) return false;
+        }
         if (!q) return true;
         if (String(p.name || '').toLowerCase().includes(q)) return true;
         if (String(p.address || '').includes(filter.q) || String(p.note || '').includes(filter.q)) return true;
@@ -286,13 +367,14 @@
           <td>${SR.esc(p.mobile || p.phone) || '<span class="m-muted">—</span>'}</td>
           <td>${g ? SR.esc(g.name) : p.category === '全職同工' ? '全職同工' : '<span class="m-muted">未分組</span>'}</td>
           <td>${SR.statusPill(statusOf(p)) || (IS_INTAKE ? SR.statusPill('未處理') : '')}</td>
-          ${IS_INTAKE ? `<td>${p.personId ? '<span class="sr-pill" style="background:#DFF7E5;color:#1B6B34">✓ 已加入</span>' : '<span class="m-muted">未加入</span>'}</td>` : ''}
+          ${!IS_INTAKE ? `<td class="m-camera-cell">${quickCamera(p)}</td>` : ''}
+           ${IS_INTAKE ? `<td>${p.personId ? '<span class="sr-pill" style="background:#DFF7E5;color:#1B6B34">✓ 已加入</span>' : '<span class="m-muted">未加入</span>'}</td>` : ''}
         </tr>`;
       }).join('');
     }
-    $('tbody').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) select(tr.dataset.id); });
+    $('tbody').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr && !e.target.closest('[data-quick-photo]')) select(tr.dataset.id); });
     $('tbody').addEventListener('keydown', e => {
-      const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+      const tr = e.target.closest('tr[data-id]'); if (!tr || e.target.closest('[data-quick-photo]')) return;
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(tr.dataset.id); }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = e.key === 'ArrowDown' ? tr.nextElementSibling : tr.previousElementSibling; if (n) { n.focus(); select(n.dataset.id); } }
     });
@@ -319,6 +401,7 @@
             </span>
           </button>
           ${tel ? `<a class="m-call" href="tel:${tel}" aria-label="撥電話給 ${SR.esc(p.name)}">${ICON_PHONE}</a>` : ''}
+           ${quickCamera(p)}
         </article>`;
       }).join('');
     }
@@ -343,6 +426,7 @@
           <div style="font-size:28px;font-weight:800;color:#fff" class="m-name">${SR.esc(p.name)}</div>
           <div style="font-size:15px;color:rgba(235,235,245,.65)" class="m-sub">${SR.esc([g ? g.name : (IS_INTAKE ? '' : SR.personWho(p, groupMap)), statusOf(p)].filter(Boolean).join('・'))}</div>
         </div>
+        ${!IS_INTAKE && p.photoThumb ? `<div data-member-gallery="${SR.esc(p.id)}" class="m-gallery-wrap"></div>` : ''}
         <div style="display:flex;gap:10px;margin:14px 0">
           ${tel ? `<a class="m-act" href="tel:${tel}" style="background:#007E8A;color:#fff">${ICON_PHONE}撥打</a>` : `<span class="m-act" style="background:#2C2C2E;color:rgba(235,235,245,.4)">${ICON_PHONE}沒有電話</span>`}
           ${sms ? `<a class="m-act" href="sms:${sms}" style="background:#2C2C2E;color:#fff">${ICON_MSG}簡訊</a>` : ''}
@@ -360,10 +444,56 @@
         </div>`;
     }
 
+    // Existing cover data remains compatible; extra photos live in the same private photo document.
+    const validImage = v => typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(v);
+    const photoRef = id => window.db.collection('personPhotos').doc(id);
+    const gallerySignature = d => JSON.stringify([d?.data || '', d?.extra || []]);
+    function unpackPhotos(p,d) {
+      const out = [];
+      const cover = validImage(d?.data) ? d.data : p.photoThumb;
+      if (validImage(cover)) out.push({ thumb: validImage(p.photoThumb) ? p.photoThumb : cover, full: cover });
+      for (const x of (Array.isArray(d?.extra) ? d.extra : []).slice(0,2)) {
+        if (validImage(x?.data) && validImage(x?.thumb)) out.push({ full: x.data, thumb: x.thumb });
+      }
+      return out.slice(0,3);
+    }
+    function galleryHtml(photos) {
+      if (!photos?.length) return '';
+      return `<div class="m-gallery" data-gallery aria-label="組員照片">
+        <div class="m-gallery-stage">${photos.map((p,i) => `<img src="${SR.esc(p.full)}" alt="照片 ${i+1}" ${i?'hidden':''}>`).join('')}
+        ${photos.length > 1 ? '<button type="button" data-slide="-1" class="m-slide prev" aria-label="上一張照片">‹</button><button type="button" data-slide="1" class="m-slide next" aria-label="下一張照片">›</button>' : ''}</div>
+        ${photos.length > 1 ? `<span class="m-gallery-count" aria-live="polite">1 / ${photos.length}</span>` : ''}</div>`;
+    }
+    function slide(g, dir) {
+      const imgs = [...g.querySelectorAll('img')];
+      const i = (imgs.findIndex(x=>!x.hidden)+dir+imgs.length)%imgs.length;
+      imgs.forEach((x,j)=>x.hidden=j!==i);
+      const count = g.querySelector('.m-gallery-count');
+      if (count) count.textContent = (i+1)+' / '+imgs.length;
+    }
+    document.addEventListener('click', e => {
+      const b=e.target.closest('[data-slide]'); if(b) slide(b.closest('[data-gallery]'),Number(b.dataset.slide));
+    });
+    let swipe = null;
+    document.addEventListener('touchstart', e => { const g=e.target.closest('[data-gallery]'); swipe=g?{g,x:e.changedTouches[0].clientX,y:e.changedTouches[0].clientY}:null; }, {passive:true});
+    document.addEventListener('touchend', e => {
+      if(!swipe) return;
+      const dx=e.changedTouches[0].clientX-swipe.x, dy=e.changedTouches[0].clientY-swipe.y;
+      if(Math.abs(dx)>40 && Math.abs(dx)>Math.abs(dy)) slide(swipe.g,dx<0?1:-1);
+      swipe=null;
+    }, {passive:true});
+
     // 有相片時，打開個人資料再讀大圖
     async function loadBigPhoto(p) {
       if (!p || !p.photoThumb) return;
       try {
+        if (!IS_INTAKE) {
+          const snap = await photoRef(p.id).get();
+          if (!access.canView) return;
+          const photos = unpackPhotos(p,snap.exists?snap.data():null);
+          document.querySelectorAll(`[data-member-gallery="${CSS.escape(p.id)}"]`).forEach(el => { el.innerHTML = galleryHtml(photos); });
+          return;
+        }
         const snap = await window.db.collection(PHOTO_COLL).doc(p.id).get();
         const data = snap.exists && snap.data().data;
         if (!data || !/^data:image\//.test(data)) return;
@@ -373,9 +503,24 @@
 
     // ---------- 編輯表單（檢閱器與手機共用） ----------
     function startEditor(p, where) {
-      const defGroup = filter.group !== 'all' ? filter.group : (!access.isAdmin && access.scopeGroups.length === 1 ? access.scopeGroups[0] : '');
+      const defGroup = !IS_INTAKE && memberFilters.group?.length === 1 && memberFilters.group[0] ? memberFilters.group[0] : filter.group !== 'all' ? filter.group : (!access.isAdmin && access.scopeGroups.length === 1 ? access.scopeGroups[0] : '');
       editor = { id: p ? p.id : null, where, dirty: false, photo: null, removePhoto: false, origGroupId: p ? (p.groupId || '') : '',
+        photoList: IS_INTAKE ? null : p && p.photoThumb ? null : [], galleryDirty: false, gallerySignature: gallerySignature(null), galleryError: false,
         draft: p ? { ...p } : { gender: filter.who === '姊妹小組' ? '女' : filter.who === '弟兄小組' ? '男' : '', category: filter.who === '全職同工' ? '全職同工' : '', groupId: defGroup, status: '', memberNo: '' } };
+      if (!IS_INTAKE && p && p.photoThumb) {
+        const current = editor;
+        photoRef(p.id).get({source:'server'}).then(snap => {
+          if (editor !== current || current.saving) return;
+          readForm();
+          const d = snap.exists ? snap.data() : null;
+          current.photoList = unpackPhotos(p,d); current.gallerySignature = gallerySignature(d);
+          formRoot().innerHTML = formHtml();
+        }).catch(err => {
+          if (editor !== current) return;
+          readForm(); current.galleryError = true; formRoot().innerHTML = formHtml();
+          SR.toast('相片讀取失敗，請重新開啟個人資料後再修改照片','error');
+        });
+      }
     }
     // 牧區／小組長能選的小組：自己範圍內的；區長可以把自己牧區的組員改到任何小組。
     function groupChoiceOk(g, selected) {
@@ -399,21 +544,26 @@
         return `<select class="m-in" id="f_${key}" name="${key}"><option value="">${empty}</option>${all.map(v => `<option${v === val ? ' selected' : ''}>${SR.esc(v)}</option>`).join('')}</select>`;
       };
       const gsel = `<select class="m-in" id="f_groupId" name="groupId">${groupOptions(d.gender, d.groupId)}</select>`;
-      const preview = editor.photo ? { ...d, photoThumb: editor.photo.thumb } : (editor.removePhoto ? { ...d, photoThumb: '' } : d);
+      const preview = !IS_INTAKE && editor.photoList !== null ? { ...d, photoThumb: editor.photoList[0]?.thumb || '' } : editor.photo ? { ...d, photoThumb: editor.photo.thumb } : (editor.removePhoto ? { ...d, photoThumb: '' } : d);
       const birthHelp = d.birthday ? `${SR.formatRocLong(d.birthday)}・${SR.age(d.birthday)} 歲` : '民國或西元都可以，例如「45/3/2」';
       return (editor.where === 'inspector' ? CLOSE_BTN : '') + `<form id="editForm" novalidate style="display:flex;flex-direction:column;gap:14px">
         <div style="display:flex;align-items:center;gap:14px">
-          <button type="button" data-photo aria-label="更換相片" style="position:relative;border:0;background:transparent;padding:0;cursor:pointer">${SR.avatarHtml(preview, 72)}
+          <button type="button" data-photo ${!IS_INTAKE && (editor.photoList === null || editor.photoList.length >= 3) ? 'disabled' : ''} aria-label="加入相片" style="position:relative;border:0;background:transparent;padding:0;cursor:pointer">${SR.avatarHtml(preview, 72)}
             <span style="position:absolute;right:-4px;bottom:-4px;width:26px;height:26px;border-radius:50%;background:#007E8A;color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid #F2F2F7"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M3 8h3l2-3h8l2 3h3v12H3z"/><circle cx="12" cy="13" r="4"/></svg></span></button>
           <div style="min-width:0">
             <div class="m-head-name" style="font-size:22px;font-weight:800">${isNew ? (IS_INTAKE ? '新增新朋友' : '新增組員') : SR.esc(d.name)}</div>
             ${IS_INTAKE && !isNew ? `<div style="font-size:13px;color:#6E6E73">填表日期 ${fmtDate(createdMs(d)) || '—'}</div>` : ''}
             <div style="display:flex;gap:10px;margin-top:2px">
-              <button type="button" data-photo class="m-link" style="font-size:14px;padding:0;color:#007E8A">${preview.photoThumb ? '更換相片' : '加入相片'}</button>
-              ${preview.photoThumb ? '<button type="button" data-photo-remove class="m-link" style="font-size:14px;padding:0;color:#D70015">移除</button>' : ''}
+              ${!IS_INTAKE ? `<span style="font-size:13px;color:#6E6E73">${editor.galleryError?'相片讀取失敗':editor.photoList===null?'讀取照片中…':editor.photoList.length+' / 3 張照片'}</span>` : `<button type="button" data-photo class="m-link" style="font-size:14px;padding:0;color:#007E8A">${preview.photoThumb ? '更換相片' : '加入相片'}</button>
+              ${preview.photoThumb ? '<button type="button" data-photo-remove class="m-link" style="font-size:14px;padding:0;color:#D70015">移除</button>' : ''}` }
             </div>
           </div>
         </div>
+        ${!IS_INTAKE && editor.photoList !== null ? `<div class="m-group m-gallery-edit">
+          ${galleryHtml(editor.photoList)}
+          <div class="m-photo-thumbs">${editor.photoList.map((p,i) => `<div><img src="${SR.esc(p.thumb)}" alt="照片 ${i+1}"><button type="button" data-remove-index="${i}" aria-label="移除照片 ${i+1}">×</button></div>`).join('')}</div>
+          ${editor.photoList.length < 3 ? `<button type="button" class="m-btn m-btn-teal" data-photo>${ICON_CAMERA} 拍照加入</button>` : ''}
+        </div>` : ''}
         ${!isNew && (SR.phoneDigits(d.mobile) || SR.phoneDigits(d.phone)) ? `<a class="m-btn m-btn-teal" href="tel:${SR.phoneDigits(d.mobile) || SR.phoneDigits(d.phone)}">${ICON_PHONE.replace(/22/g, '18')} 撥打 ${SR.esc(d.mobile || d.phone)}</a>` : ''}
         ${IS_INTAKE && !isNew ? (d.personId
           ? `<a class="m-btn" href="members.html" style="background:#DFF7E5;color:#1B6B34">✓ 已在組員通訊錄裡</a>`
@@ -510,7 +660,16 @@
           const gs = root.querySelector('#f_groupId');
           if (gs) { const keep = gs.value; gs.innerHTML = groupOptions(editor.draft.gender, ''); gs.value = [...gs.options].some(o => o.value === keep) ? keep : ''; }
         }
-        if (e.target.closest('[data-photo]')) $('photoInput').click();
+        if (e.target.closest('[data-photo]')) {
+          if (IS_INTAKE) $('photoInput').click();
+          else if (editor.photoList && editor.photoList.length < 3 && !editor.saving) beginCapture({editor});
+        }
+        const remove = e.target.closest('[data-remove-index]');
+        if (!IS_INTAKE && remove && editor.photoList && !editor.saving) {
+          if (!confirm('移除這張照片？儲存後生效。')) return;
+          readForm(); editor.photoList.splice(Number(remove.dataset.removeIndex),1);
+          editor.galleryDirty = true; editor.dirty = true; root.innerHTML = formHtml();
+        }
         if (e.target.closest('[data-photo-remove]')) { readForm(); editor.photo = null; editor.removePhoto = true; editor.dirty = true; root.innerHTML = formHtml(); }
         if (e.target.closest('[data-cancel]')) {
           if (editor.dirty && !confirm('要放棄剛剛的修改嗎？')) return;
@@ -524,9 +683,58 @@
       root.addEventListener('submit', e => { e.preventDefault(); save(); });
     });
 
+    // Open the native camera, leaving a fallback dialog if capture was cancelled.
+    let captureTarget = null, captureBusy = false;
+    function beginCapture(target) {
+      if (captureBusy || captureTarget) return;
+      captureTarget = target;
+      $('photoFallback').showModal();
+      $('cameraInput').click();
+    }
+    if (!IS_INTAKE) {
+      $('photoFallback').addEventListener('close', () => { if (!captureBusy) captureTarget = null; });
+      $('photoFallback').addEventListener('click', e => {
+        if (e.target.closest('[data-retry-camera]')) $('cameraInput').click();
+        if (e.target.closest('[data-upload-photo]')) $('photoInput').click();
+        if (e.target.closest('[data-close-camera]')) $('photoFallback').close();
+      });
+      document.addEventListener('click', e => {
+        const b = e.target.closest('[data-quick-photo]');
+        if (!b) return;
+        const p = persons.find(x => x.id === b.dataset.quickPhoto);
+        if (canEditRec(p) && !p.photoThumb) beginCapture({id:p.id});
+      });
+    }
+    async function captureSelected(file) {
+      const target = captureTarget;
+      if (!file || !target || captureBusy) return;
+      captureBusy = true; $('photoFallback').close();
+      try {
+        const photo = await SR.makePhoto(file,220000);
+        if (target.editor) {
+          if (editor !== target.editor || !editor.photoList || editor.photoList.length >= 3 || editor.saving) return;
+          readForm(); editor.photoList.push(photo); editor.galleryDirty = true; editor.dirty = true;
+          formRoot().innerHTML = formHtml(); SR.toast('已加入照片，記得按儲存');
+        } else {
+          const p = persons.find(x=>x.id === target.id);
+          if (!canEditRec(p) || p.photoThumb) throw Error('這位組員已經有照片或你無編輯權限');
+          const personRef = window.db.collection(COLL).doc(p.id);
+          await window.db.runTransaction(async tx => {
+            const snap = await tx.get(personRef), old = await tx.get(photoRef(p.id));
+            if (!snap.exists || snap.data().photoThumb || old.exists) throw Error('照片狀態已變更，請重新開啟個人資料');
+            tx.update(personRef,{photoThumb:photo.thumb,...SR.stamp()});
+            tx.set(photoRef(p.id),{data:photo.full,...SR.stamp()});
+          });
+          SR.toast('照片已儲存');
+        }
+      } catch(err) { SR.toast('照片處理失敗：'+err.message,'error'); }
+      finally { captureBusy=false; captureTarget=null; }
+    }
+    if (!IS_INTAKE) $('cameraInput').addEventListener('change',e=>{const f=e.target.files[0]; e.target.value=''; captureSelected(f);});
     $('photoInput').addEventListener('change', async e => {
       const file = e.target.files[0];
       e.target.value = '';
+      if (!IS_INTAKE) { captureSelected(file); return; }
       if (!file || !editor) return;
       try {
         readForm();
@@ -546,7 +754,7 @@
     }
 
     async function save() {
-      if (!editor) return;
+      if (!editor || editor.saving || captureBusy) return;
       const orig = editor.id ? persons.find(x => x.id === editor.id) : null;
       if (editor.id ? !canEditRec(orig) : !canAdd()) return;
       readForm();
@@ -571,16 +779,46 @@
         data.refPhone = SR.formatPhone(data.refPhone);
         data.groupName = groupMap[data.groupId] ? groupMap[data.groupId].name : '';
       } else if (!editor.id && !data.memberNo && access.isAdmin) data.memberNo = SR.nextMemberNo(persons, data.gender);   // 小組長看不到全部名單，編號留給管理員補
-      if (editor.photo) data.photoThumb = editor.photo.thumb;
+      if (!IS_INTAKE && editor.galleryDirty) {
+        if (editor.photoList.length) data.photoThumb = editor.photoList[0].thumb;
+        else if (editor.id) data.photoThumb = firebase.firestore.FieldValue.delete();
+      }
+      else if (editor.photo) data.photoThumb = editor.photo.thumb;
       else if (editor.removePhoto) data.photoThumb = firebase.firestore.FieldValue.delete();
       const btn = formRoot().querySelector('#saveBtn');
       if (btn) btn.disabled = true;
+      const current = editor; current.saving = true;
       try {
         let id = editor.id;
-        if (id) await window.db.collection(COLL).doc(id).update({ ...data, ...SR.stamp() });
+        if (!IS_INTAKE && editor.galleryDirty) {
+          const pref = id ? window.db.collection(COLL).doc(id) : window.db.collection(COLL).doc();
+          id = pref.id;
+          const photos = await Promise.all(editor.photoList.map(async p => {
+            // A legacy cover can be larger; only recompress it when adding extra photos.
+            if (editor.photoList.length < 2 || p.full.length <= 220000) return p;
+            const raw = p.full.split(',')[1], mime = p.full.split(';')[0].slice(5);
+            const blob = new Blob([Uint8Array.from(atob(raw),c=>c.charCodeAt(0))],{type:mime});
+            return SR.makePhoto(blob,220000);
+          }));
+          if (!editor.id) {
+            const batch=window.db.batch();
+            batch.set(pref,{...data,source:'manual',createdAt:SR.serverTime(),...SR.stamp()});
+            if (photos.length) batch.set(photoRef(id),{data:photos[0].full,extra:photos.slice(1).map(p=>({data:p.full,thumb:p.thumb})),...SR.stamp()});
+            await batch.commit();
+          } else {
+            await window.db.runTransaction(async tx => {
+              const rec=await tx.get(pref), snap=await tx.get(photoRef(id));
+              if (!rec.exists || (rec.data().photoThumb||'') !== (orig.photoThumb||'') || gallerySignature(snap.exists?snap.data():null) !== current.gallerySignature)
+                throw Error('照片已被其他人修改，請重新開啟個人資料');
+              tx.update(pref,{...data,...SR.stamp()});
+              if (photos.length) tx.set(photoRef(id),{data:photos[0].full,extra:photos.slice(1).map(p=>({data:p.full,thumb:p.thumb})),...SR.stamp()});
+              else if (snap.exists) tx.delete(photoRef(id));
+            });
+          }
+        } else if (id) await window.db.collection(COLL).doc(id).update({ ...data, ...SR.stamp() });
         else { const ref = await window.db.collection(COLL).add({ ...data, source: 'manual', createdAt: SR.serverTime(), ...SR.stamp() }); id = ref.id; }
-        if (editor.photo) await window.db.collection(PHOTO_COLL).doc(id).set({ data: editor.photo.full, ...SR.stamp() });
-        else if (editor.removePhoto) await window.db.collection(PHOTO_COLL).doc(id).delete().catch(() => {});
+        if (IS_INTAKE && editor.photo) await window.db.collection(PHOTO_COLL).doc(id).set({ data: editor.photo.full, ...SR.stamp() });
+        else if (IS_INTAKE && editor.removePhoto) await window.db.collection(PHOTO_COLL).doc(id).delete().catch(() => {});
         SR.toast(`已儲存：${data.name}`);
         const where = editor.where;
         editor = null;
@@ -589,6 +827,7 @@
       } catch (err) {
         console.error(err);
         SR.toast('儲存失敗（' + (err.code || err.message) + '）', 'error');
+        if (editor === current) current.saving = false;
         if (btn) btn.disabled = false;
       }
     }

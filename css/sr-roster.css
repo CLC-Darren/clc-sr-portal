@@ -82,3 +82,35 @@ select.m-in { appearance: none; padding-right: 30px;
 #sheetBody [data-foot] { background: #000; }
 #sheetBody .m-head-name { color: #fff; }
 .m-link { border: 0; background: transparent; color: #2DD4DF; font: inherit; font-size: 17px; font-weight: 600; padding: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; }
+
+/* 組員通訊錄：原有樣式不變；多選、相機捷徑及個人照片檢閱 */
+.m-filter-button {display:flex;align-items:center;justify-content:space-between;gap:5px;cursor:pointer}
+.m-filter-button .lbl {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-filter-button svg {flex:none}
+.m-filter-button[data-active="true"] {border-color:#008b95;color:#8EE9EF}
+.m-colmenu {max-width:calc(100vw - 16px)}
+.m-filter-actions {display:flex;gap:4px;justify-content:space-between;padding:4px}
+.m-filter-actions button {justify-content:center;color:#007E8A}
+.m-filter-footer {position:sticky;bottom:0;background:#fff;border-top:1px solid #E5E5EA}
+.m-filter-footer button[data-apply] {background:#007E8A;color:white}
+.m-camera-cell {padding:4px!important;text-align:center!important}
+.m-camera, .m-card > .m-camera {flex:none;width:36px;height:40px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:#E9F4F5;color:#007E8A;cursor:pointer}
+.m-gallery-wrap {margin:12px 0}
+.m-gallery {text-align:center}
+.m-gallery-stage {position:relative;border-radius:14px;overflow:hidden;background:#e6eaec}
+.m-gallery-stage img {width:100%;height:190px;object-fit:contain;display:block}
+.m-gallery-stage img[hidden] {display:none!important}
+.m-slide {position:absolute;top:50%;transform:translateY(-50%);width:40px;height:44px;border:0;border-radius:10px;background:rgba(0,0,0,.6);color:#fff;font-size:28px;cursor:pointer}
+.m-slide.prev {left:8px}.m-slide.next {right:8px}
+.m-gallery-count {display:inline-block;padding:5px;color:#6e6e73;font-size:13px}
+#sheetBody [data-member-gallery] .m-gallery-count {color:#eee}
+.m-gallery-edit {display:grid;gap:10px;padding:10px}
+.m-photo-thumbs {display:flex;gap:12px;justify-content:center}
+.m-photo-thumbs > div {position:relative}
+.m-photo-thumbs img {width:56px;height:56px;object-fit:cover;border-radius:10px}
+.m-photo-thumbs button {position:absolute;right:-6px;top:-6px;border-radius:50%;width:24px;height:24px;background:#222;color:#fff;border:1px solid white;font-size:16px}
+.m-camera-dialog {width:min(350px,90vw);padding:20px;border:0;border-radius:18px;background:#1C1C1E;color:#fff}
+.m-camera-dialog::backdrop {background:rgba(0,0,0,.65)}
+.m-camera-dialog h2 {font-size:20px;font-weight:700;margin-bottom:6px}
+.m-camera-dialog p {font-size:14px;margin-bottom:16px;color:#c8c8cd}
+.m-camera-dialog button {width:100%;margin-top:8px}

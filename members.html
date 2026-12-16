@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   
   <link rel="stylesheet" href="css/sr-ui.css?v=20261111d">
-  <link rel="stylesheet" href="css/sr-roster.css?v=20261112">
+  <link rel="stylesheet" href="css/sr-roster.css?v=20261215-members">
 </head>
 <body class="min-h-screen bg-[#090A0F] text-slate-100" data-mode="members">
   <header id="clc-header"></header>
@@ -60,8 +60,8 @@
           <label class="m-search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="sr-only">搜尋</span><input type="search" data-q placeholder="搜尋姓名或電話"></label>
           <div class="grid grid-cols-3 gap-2">
             <label><span class="sr-only">身分</span><select class="m-dark-field w-full" data-filter="who"><option value="">全部小組</option><option>姊妹小組</option><option>弟兄小組</option><option>加樂同工</option><option>全職同工</option><option>未分組</option></select></label>
-            <label><span class="sr-only">小組</span><select class="m-dark-field w-full" data-filter="group"></select></label>
-            <label><span class="sr-only">狀態</span><select class="m-dark-field w-full" data-filter="status"></select></label>
+            <button class="m-dark-field m-filter-button w-full" type="button" data-col="group">小組</button>
+            <button class="m-dark-field m-filter-button w-full" type="button" data-col="status">狀態</button>
           </div>
         </div>
       </div>
@@ -71,8 +71,8 @@
         <section aria-label="名單" class="flex-1 min-w-0 bg-white rounded-[14px] overflow-hidden flex flex-col" style="height: calc(100vh - 150px)">
           <div class="flex-1 overflow-auto">
             <table class="m-table">
-              <colgroup><col style="width:24%"><col style="width:7%"><col style="width:13%"><col style="width:17%"><col style="width:20%"><col style="width:19%"></colgroup>
-              <thead><tr><th><button type="button" class="m-th" data-col="sortName"></button></th><th>性別</th><th><button type="button" class="m-th" data-col="sortBirth"></button></th><th>手機</th><th><button type="button" class="m-th" data-col="group"></button></th><th><button type="button" class="m-th" data-col="status"></button></th></tr></thead>
+              <colgroup><col style="width:23%"><col style="width:7%"><col style="width:13%"><col style="width:17%"><col style="width:18%"><col><col style="width:46px"></colgroup>
+              <thead><tr><th><button type="button" class="m-th" data-col="sortName"></button></th><th>性別</th><th><button type="button" class="m-th" data-col="sortBirth"></button></th><th>手機</th><th><button type="button" class="m-th" data-col="group"></button></th><th><button type="button" class="m-th" data-col="status"></button></th><th class="m-camera-cell" aria-label="照片"></th></tr></thead>
               <tbody id="tbody"></tbody>
             </table>
             <p id="tableEmpty" class="hidden text-center text-[#6E6E73] py-16"></p>
@@ -98,13 +98,21 @@
     <div id="sheetBody" class="m-light px-4 pb-10 max-w-xl mx-auto"></div>
   </div>
 
-  <input type="file" id="photoInput" accept="image/*" class="hidden">
+  <dialog id="photoFallback" class="m-camera-dialog" aria-label="加入照片">
+    <input type="file" id="photoInput" accept="image/*" class="hidden">
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
+    <h2>加入照片</h2>
+    <p>如果沒有拍照，可以從裝置選擇照片。</p>
+    <button type="button" class="m-btn m-btn-teal" data-retry-camera>開啟相機</button>
+    <button type="button" class="m-btn m-btn-white" data-upload-photo>上傳圖片</button>
+    <button type="button" class="m-btn m-btn-gray" data-close-camera>取消</button>
+  </dialog>
 
   <script src="header.js?v=20261203-popup"></script><script src="https://clc-dx04.pages.dev/shared/header/site-header.v1.js?v=7"></script>
-  <script src="js/sr-data.js?v=20261112-leaders"></script>
+  <script src="js/sr-data.js?v=20261215-members"></script>
   <script src="js/sr-export.js?v=20261112"></script>
   <script src="js/vendor/qrcode.js?v=1"></script>
   <script src="js/attendance-identity.js?v=1"></script>
-  <script src="js/sr-roster.js?v=20261215-qr"></script>
+  <script src="js/sr-roster.js?v=20261216-members-qr"></script>
 </body>
 </html>

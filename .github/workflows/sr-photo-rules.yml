@@ -1,0 +1,33 @@
+name: SR Firestore photo rules
+on:
+  pull_request:
+    paths: ['firestore.rules', 'tests/rules/**', '.github/workflows/sr-photo-rules.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sr-photo-rules-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  firestore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install isolated pinned test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/sr-rules" --no-save --ignore-scripts firebase-tools@13.35.1 firebase@11.1.0 @firebase/rules-unit-testing@4.0.1
+          ln -s "$RUNNER_TEMP/sr-rules/node_modules" node_modules
+      - name: Test rules in isolated emulator (never production)
+        run: |
+          printf '%s\n' '{"firestore":{"rules":"firestore.rules"},"emulators":{"firestore":{"port":8080},"ui":{"enabled":false},"singleProjectMode":true}}' > firebase.rules-ci.json
+          node node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only firestore --project demo-clc-sr --config firebase.rules-ci.json 'node --test tests/rules/sr-photo-rules.test.mjs'

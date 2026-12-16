@@ -274,9 +274,30 @@ service cloud.firestore {
         && d.data.size() <= 900000
         && d.data.matches('^data:image/(jpeg|png|webp);base64,.*');
     }
+    // Keep legacy one-photo documents readable and allow at most two additional photos.
+    // 3 x 220 KB + 2 x 60 KB thumbnails stay safely below Firestore's 1 MiB document limit.
+    function validExtraPhoto(d) {
+      return d is map && d.keys().hasOnly(['data','thumb']) && d.keys().hasAll(['data','thumb'])
+        && d.data is string && d.data.size() <= 220000 && d.data.matches('^data:image/(jpeg|png|webp);base64,.*')
+        && d.thumb is string && d.thumb.size() <= 60000 && d.thumb.matches('^data:image/(jpeg|png|webp);base64,.*');
+    }
+    function validPersonPhoto(d) {
+      return validPhoto(d) || (
+        d.keys().hasOnly(['data','extra','updatedAt','updatedBy'])
+        && d.data is string && d.data.matches('^data:image/(jpeg|png|webp);base64,.*')
+        && d.extra is list && d.extra.size() <= 2
+        && (d.extra.size() == 0 ? d.data.size() <= 900000 : d.data.size() <= 220000)
+        && (d.extra.size() < 1 || validExtraPhoto(d.extra[0]))
+        && (d.extra.size() < 2 || validExtraPhoto(d.extra[1])));
+    }
+    function newPersonScopeOk(personId) {
+      let path = /databases/$(database)/documents/persons/$(personId);
+      return !exists(path) && existsAfter(path) && inScope(getAfter(path).data.get('groupId', ''));
+    }
     match /personPhotos/{docId} {
       allow read: if isAdmin() || isViewer() || personScopeOk(docId);
-      allow create, update: if validPhoto(request.resource.data) && (isAdmin() || personScopeOk(docId));
+      allow create: if validPersonPhoto(request.resource.data) && (isAdmin() || personScopeOk(docId) || newPersonScopeOk(docId));
+      allow update: if validPersonPhoto(request.resource.data) && (isAdmin() || personScopeOk(docId));
       allow delete: if isAdmin() || personScopeOk(docId);
     }
 
