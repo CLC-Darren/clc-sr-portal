@@ -14,7 +14,7 @@ function setup({nativeCopy=true,asyncCopy=false,editable=false}={}){
     createElement(){return {tagName:'TEXTAREA',style:{},focus(){doc.activeElement=this},select(){},remove(){doc.activeElement=body}}},
     execCommand(type){calls.push(type);if(!nativeCopy)return false;clipboard=doc.activeElement.value;return true}};
   const navigator={clipboard:{writeText:async text=>{calls.push('writeText');if(!asyncCopy)throw Error('denied');clipboard=text},readText:async()=>{throw Error('denied')}}};
-  const data={weeks:[{a:['甲','丙'],b:['乙','丁']}]};
+  const data={weeks:[{a:['甲','丙'],b:['乙','丁'],songs:{fast:'快歌甲',slow1:'慢歌乙',slow2:'慢歌丙'}}]};
   const ctx=vm.createContext({document:doc,window:{getSelection:()=>({isCollapsed:true})},navigator,console,setTimeout,
     GRID_COLS:[{type:'editable',key:'a',maxRow:6},{type:'editable',key:'b',maxRow:6}],
     selectionRange:{startR:0,startC:0,endR:1,endC:1},extraRanges:[],internalClipboardTsv:'',
@@ -99,4 +99,36 @@ test('authorized edit mode can copy the selected grid',async()=>{
   const s=setup({editable:true,asyncCopy:true});
   await s.ctx.performSelectionCopy();
   assert.equal(s.clipboard(),'甲\t乙\n丙\t丁');
+});
+
+test('read-only merged song rows paste their three titles from keyboard, menu and manual copy',async()=>{
+  const s=setup({asyncCopy:true});
+  s.ctx.selectionRange={startR:3,endR:5,startC:0,endC:0};
+  const expected='快歌甲\n慢歌乙\n慢歌丙';
+  assert.equal(s.keyboard().defaultPrevented,false);
+  assert.equal(s.clipboard(),expected);
+  await s.ctx.performSelectionCopy();
+  assert.equal(s.clipboard(),expected);
+  s.el('cell-ctx-manual-copy').click();
+  assert.equal(s.el('serve-copy-text').value,expected);
+});
+test('partial intersection and sparse selection copy one title per merged row',()=>{
+  const s=setup();
+  s.ctx.selectionRange={startR:3,endR:4,startC:1,endC:3};
+  assert.equal(s.ctx.buildSelectedRangeTsv().tsvText,'快歌甲\t\t\n慢歌乙\t\t');
+  s.ctx.extraRanges=[{startR:3,endR:3,startC:0,endC:1}];
+  assert.equal(s.ctx.buildSelectedRangeTsv().tsvText,'快歌甲\t\t\t\n\t慢歌乙\t\t');
+});
+test('blank-only selection preserves the clipboard and cannot report successful copy',async()=>{
+  const s=setup({asyncCopy:true});
+  await s.ctx.performSelectionCopy();
+  const previous=s.clipboard(), calls=s.calls.length;
+  s.ctx.selectionRange={startR:2,endR:2,startC:0,endC:1};
+  assert.equal(s.keyboard().defaultPrevented,true);
+  await s.ctx.performSelectionCopy();
+  s.el('cell-ctx-manual-copy').click();
+  assert.equal(s.clipboard(),previous);
+  assert.equal(s.calls.length,calls);
+  assert.equal(s.el('serve-copy-dialog').open,false);
+  assert.match(s.toasts.at(-1),/沒有可複製的文字/);
 });
