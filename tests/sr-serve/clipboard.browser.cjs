@@ -1,0 +1,70 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const dir = process.argv[2] || 'sr-serve';
+const source = fs.readFileSync(path.resolve(dir, 'serve-grid.js'), 'utf8');
+const fixture = `<!doctype html><meta charset="utf-8"><div id="desktop-table-section" style="padding:20px" tabindex="0">選取表格</div>
+<input id="native" value="原生文字"><div contenteditable="true" id="editor">編輯文字</div>
+<div id="cell-context-menu">${['copy','text','paste','undo','redo','clear'].map(id=>'<button id="cell-ctx-'+id+'">'+id+'</button>').join('')}</div>
+<script>
+let selectionRange={startR:0,startC:0,endR:1,endC:1}, extraRanges=[], internalClipboardTsv='';
+let GRID_COLS=[{type:'editable',key:'a',maxRow:6},{type:'editable',key:'b',maxRow:6}];
+let data={weeks:[{a:['甲','丙'],b:['乙','丁']}]};
+const quarter=()=>data, rosterSchedule=()=>[{realIdx:0}], canEditRoster=()=>true, canEditCol=()=>true;
+const showToast=t=>window.lastToast=t;
+const saveRosterDraft=()=>{}, renderDesktopTable=()=>{}, renderMobileCards=()=>{};
+let isDraggingSelection=false;
+window.nativeCopies=0;
+document.addEventListener('copy',e=>{if(e.isTrusted)window.nativeCopies++},true);
+</script><script src="/serve-grid.js"></script>`;
+const server = http.createServer((req,res)=>{
+  const url=new URL(req.url,'http://localhost');
+  res.setHeader('Content-Type',url.pathname.endsWith('.js')?'text/javascript':'text/html; charset=utf-8');
+  if(url.pathname==='/serve-grid.js')res.end(source);
+  else if(url.pathname==='/host')res.end('<iframe style="width:95vw;height:80vh" src="http://localhost:'+server.address().port+'/fixture"></iframe><textarea id="outside"></textarea>');
+  else if(url.pathname==='/paste')res.end('<textarea id="outside"></textarea>');
+  else res.end(fixture);
+});
+(async()=>{
+  await new Promise(r=>server.listen(0,'0.0.0.0',r));
+  const port=server.address().port, origin='http://127.0.0.1:'+port;
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+  try{
+    const context=await browser.newContext();
+    const page=await context.newPage(), paste=await context.newPage();
+    await paste.goto(origin+'/paste');
+    async function pasted(expected){
+      await paste.bringToFront();
+      const el=paste.locator('#outside'); await el.fill(''); await el.focus();
+      await paste.keyboard.press('Control+v');
+      assert.equal(await el.inputValue(),expected);
+      await page.bringToFront();
+    }
+    for (const embedded of [false,true]){
+      await page.goto(origin+(embedded?'/host':'/fixture'));
+      const frame=embedded?page.frames().find(f=>f!==page.mainFrame()):page.mainFrame();
+      await frame.locator('#desktop-table-section').focus();
+      // Deliberately deny the Async Clipboard API to force actual native copy.
+      await frame.evaluate(()=>{Object.defineProperty(navigator.clipboard,'writeText',{configurable:true,value:async()=>{throw new DOMException('Denied','NotAllowedError')}})});
+      await page.keyboard.press('Control+c');
+      assert.equal(await frame.evaluate(()=>nativeCopies),1,'keyboard must invoke exactly one native copy event');
+      await pasted('甲\t乙\n丙\t丁');
+      await frame.evaluate(()=>{selectionRange={startR:1,startC:1,endR:1,endC:1};extraRanges=[{startR:0,startC:0,endR:0,endC:0}]});
+      await frame.locator('#desktop-table-section').focus(); await page.keyboard.press('Control+c');
+      await pasted('甲\t\n\t丁');
+      await frame.evaluate(()=>{selectionRange={startR:0,startC:1,endR:0,endC:1};extraRanges=[];document.getElementById('cell-context-menu').hidden=false;});
+      await frame.locator('#cell-ctx-copy').click(); await pasted('乙');
+      await frame.locator('#native').selectText(); await page.keyboard.press('Control+c'); await pasted('原生文字');
+      await frame.locator('#editor').focus(); await page.keyboard.press('Control+a'); await page.keyboard.press('Control+c'); await pasted('編輯文字');
+      console.log('PASS '+(embedded?'cross-origin iframe':'direct')+': rectangle, non-contiguous, context copy, native input and contenteditable, all pasted into separate page');
+      // Clipboard failure must be explicit, but still retain the SR clipboard.
+      await frame.evaluate(()=>{document.execCommand=()=>false;document.getElementById('cell-context-menu').hidden=false;});
+      await frame.locator('#cell-ctx-copy').click();
+      await frame.waitForFunction(()=>lastToast.includes('未能寫入系統剪貼簿'));
+      assert.equal(await frame.evaluate(()=>internalClipboardTsv),'乙');
+      console.log('PASS '+(embedded?'iframe':'direct')+': failure is explicit and internal TSV retained');
+    }
+  }finally{await browser.close();server.close();}
+})().catch(e=>{console.error(e);server.close();process.exitCode=1;});

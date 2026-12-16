@@ -688,12 +688,15 @@
     async function performSelectionCopy() {
       const { tsvText, rowCount, colCount, selectedCount } = buildSelectedRangeTsv();
       internalClipboardTsv = tsvText;
-      let copied = false;
-      try {
-        if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(tsvText); copied = true; }
-      } catch (_) {}
-      if (!copied) copied = copyTextFallback(tsvText);
-      showToast(copied ? (selectedCount ? `已複製 ${selectedCount} 格多選資料` : `已複製 ${rowCount} 列 × ${colCount} 欄矩形資料`) : '系統剪貼簿未授權，僅能在站內貼上');
+      // The menu click is a real user gesture. Try native copy synchronously
+      // before an async permission check can lose that gesture in a PWA/iframe.
+      let copied = copyTextFallback(tsvText);
+      if (!copied) {
+        try {
+          if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(tsvText); copied = true; }
+        } catch (_) {}
+      }
+      showToast(copied ? (selectedCount ? `已複製 ${selectedCount} 格多選資料` : `已複製 ${rowCount} 列 × ${colCount} 欄矩形資料`) : '未能寫入系統剪貼簿；仍可在服事表內貼上');
     }
 
     async function performSelectionPaste() {
@@ -844,7 +847,7 @@
       if (!desktopSection || desktopSection.offsetParent === null) return;
       if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
 
-      if (nativeTextMode() || hasNativeSelection() || isNativeTextControl(document.activeElement)) return;
+      if (nativeTextMode() || hasNativeSelection() || isNativeTextControl(document.activeElement) || document.querySelector('dialog[open]')) return;
 
       const { tsvText, rowCount, colCount, selectedCount } = buildSelectedRangeTsv();
       internalClipboardTsv = tsvText;
@@ -852,8 +855,8 @@
       if (e.clipboardData) {
         try { e.clipboardData.setData('text/plain', tsvText); e.preventDefault(); copied = true; } catch (_) {}
       }
-      if (!copied) copied = copyTextFallback(tsvText);
-      showToast(copied ? (selectedCount ? `已複製 ${selectedCount} 格多選資料` : `已複製 ${rowCount} 列 × ${colCount} 欄矩形資料`) : '系統剪貼簿未授權，僅能在站內貼上');
+      // Do not call execCommand inside a copy event (it can re-enter copy).
+      showToast(copied ? (selectedCount ? `已複製 ${selectedCount} 格多選資料` : `已複製 ${rowCount} 列 × ${colCount} 欄矩形資料`) : '未能寫入系統剪貼簿；仍可在服事表內貼上');
     });
 
     // Google Sheets keyboard shortcuts: Arrow navigation, Shift+Arrow range, Ctrl+A, Ctrl+C, F2 / direct typing, Delete
@@ -884,12 +887,10 @@
         return;
       }
 
-      // Ctrl+C / Cmd+C
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
-        e.preventDefault();
-        performSelectionCopy();
-        return;
-      }
+      // Ctrl+C / Cmd+C must retain the browser's trusted copy event.
+      // The copy listener above writes the grid TSV directly to that event;
+      // do not preventDefault here or replace it with an async clipboard write.
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') return;
 
       // Enter: move down one cell
       if (e.key === 'Enter' && !e.shiftKey) {
