@@ -100,11 +100,23 @@
 
   <input type="file" id="photoInput" accept="image/*" class="hidden">
 
+  <dialog id="memberCamera" aria-labelledby="memberCameraTitle" style="width:min(92vw,480px);max-height:90dvh;color:#18272b;background:white;border:0;border-radius:16px;padding:16px">
+    <h2 id="memberCameraTitle" style="font-weight:700">拍攝通訊錄相片</h2>
+    <video muted playsinline aria-label="相機預覽" style="display:block;width:100%;max-height:55dvh;background:#111;margin:10px 0"></video>
+    <p role="status"></p>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button type="button" class="m-btn m-btn-white" data-camera-close>取消</button>
+      <button type="button" class="m-btn m-btn-white" data-camera-picker>選擇相片</button>
+      <button type="button" class="m-btn m-btn-teal" data-camera-shoot disabled>拍照</button>
+    </div>
+  </dialog>
+  <script src="shared/camera/camera.v1.js?v=1"></script>
+
   <script src="header.js?v=20261203-popup"></script><script src="https://clc-dx04.pages.dev/shared/header/site-header.v1.js?v=7"></script>
   <script src="js/sr-data.js?v=20261112-leaders"></script>
   <script src="js/sr-export.js?v=20261112"></script>
   <script src="js/vendor/qrcode.js?v=1"></script>
   <script src="js/attendance-identity.js?v=1"></script>
-  <script src="js/sr-roster.js?v=20261215-qr"></script>
+  <script src="js/sr-roster.js?v=20261216-camera"></script>
 </body>
 </html>
