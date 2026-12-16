@@ -761,5 +761,5 @@
       if (!p || !canEditRec(p)) return;
       startEditor(p, 'sheet'); $('sheetBody').innerHTML = formHtml(); $('sheetEdit').classList.add('hidden'); $('sheet').scrollTop = 0;
     });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').classList.contains('hidden') && !(editor && editor.dirty)) closeSheet(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !cameraDialog?.open && !$('sheet').classList.contains('hidden') && !(editor && editor.dirty)) closeSheet(); });
   })();
