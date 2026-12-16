@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   
   <link rel="stylesheet" href="css/sr-ui.css?v=20261111d">
-  <link rel="stylesheet" href="css/sr-roster.css?v=20261215-members">
+  <link rel="stylesheet" href="css/sr-roster.css?v=20261216-camera-first">
 </head>
 <body class="min-h-screen bg-[#090A0F] text-slate-100" data-mode="members">
   <header id="clc-header"></header>
@@ -98,19 +98,22 @@
     <div id="sheetBody" class="m-light px-4 pb-10 max-w-xl mx-auto"></div>
   </div>
 
-  <dialog id="photoFallback" class="m-camera-dialog" aria-label="加入照片">
+  <dialog id="photoFallback" class="m-camera-dialog" aria-labelledby="srCameraTitle">
     <input type="file" id="photoInput" accept="image/*" class="hidden">
     <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
-    <h2>加入照片</h2>
-    <div id="cameraPilot" hidden>
-      <video muted playsinline aria-label="相機預覽" style="display:block;width:100%;max-height:50dvh;background:#111"></video>
+    <header class="m-camera-header">
+      <h2 id="srCameraTitle">拍攝組員照片</h2>
+      <button type="button" class="m-camera-close" data-close-camera aria-label="取消拍照">✕</button>
+    </header>
+    <div class="m-camera-view">
+      <video muted playsinline aria-label="相機預覽"></video>
       <p role="status"></p>
-      <button type="button" class="m-btn m-btn-teal" data-camera-shoot disabled>拍照</button>
     </div>
-    <p>如果沒有拍照，可以從裝置選擇照片。</p>
-    <button type="button" class="m-btn m-btn-teal" data-retry-camera>開啟相機</button>
-    <button type="button" class="m-btn m-btn-white" data-upload-photo>上傳圖片</button>
-    <button type="button" class="m-btn m-btn-gray" data-close-camera>取消</button>
+    <div class="m-camera-controls">
+      <button type="button" class="m-btn m-btn-white" data-upload-photo>上傳圖片</button>
+      <button type="button" class="m-camera-shutter" data-camera-shoot aria-label="拍照" disabled></button>
+      <button type="button" class="m-btn m-btn-white" data-retry-camera hidden>裝置相機</button>
+    </div>
   </dialog>
 
   <script src="header.js?v=20261203-popup"></script><script src="https://clc-dx04.pages.dev/shared/header/site-header.v1.js?v=7"></script>
@@ -119,6 +122,6 @@
   <script src="js/vendor/qrcode.js?v=1"></script>
   <script src="js/attendance-identity.js?v=1"></script>
   <script src="shared/camera/camera.v1.js?v=1"></script>
-  <script src="js/sr-roster.js?v=20261216-members-camera"></script>
+  <script src="js/sr-roster.js?v=20261216-camera-first"></script>
 </body>
 </html>

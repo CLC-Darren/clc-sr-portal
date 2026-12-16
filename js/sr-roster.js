@@ -51,14 +51,13 @@
     const canJoin = p => !!p && IS_INTAKE && !p.personId && (access.isAdmin || inScope(p.groupId));
     // 只讀得到自己範圍的人（不是管理員、也不是檢視者）
     const scopedOnly = () => !IS_INTAKE && !access.isStaff;
-    const pilotPreview = !IS_INTAKE && window.CLCCameraV1 && new URLSearchParams(window.location.search).get('camera') === '1'
-      ? $('cameraPilot') : null;
-    const camera = pilotPreview
-      ? window.CLCCameraV1.createSession(pilotPreview.querySelector('video')) : null;
+    const cameraDialog = !IS_INTAKE ? $('photoFallback') : null;
+    const camera = cameraDialog && window.CLCCameraV1
+      ? window.CLCCameraV1.createSession(cameraDialog.querySelector('video')) : null;
     let scopeKey = '';
     SR.onAccess(a => {
       access = a;
-      if (camera && (!a.canView || !a.isAdmin) && !pilotPreview.hidden) $('photoFallback').close();
+      if (cameraDialog?.open && !canCapture(captureTarget)) closeCamera();
       $('gateChecking').classList.add('hidden');
       $('gateLogin').classList.toggle('hidden', a.canView);
       $('app').classList.toggle('hidden', !a.canView);
@@ -688,94 +687,100 @@
       root.addEventListener('submit', e => { e.preventDefault(); save(); });
     });
 
-    // Open the native camera, leaving a fallback dialog if capture was cancelled.
-    let captureTarget = null, captureBusy = false;
-    function beginCapture(target) {
-      if (captureBusy || captureTarget) return;
-      captureTarget = target;
-      $('photoFallback').showModal();
-      if (camera && access.isAdmin && target.editor) {
-        void previewCapture(target);
-      } else {
-        $('cameraInput').click();
+    let captureTarget = null, captureBusy = false, choosingPhoto = false;
+
+    function canCapture(target) {
+      if (!target || !access.canView) return false;
+      if (!target.editor) return canEditRec(persons.find(p => p.id === target.id && !p.photoThumb));
+      if (editor !== target.editor || editor.saving || !editor.photoList || editor.photoList.length >= 3) return false;
+      return editor.id ? canEditRec(persons.find(p => p.id === editor.id)) : canAdd();
+    }
+
+    function closeCamera() {
+      camera?.stop();
+      choosingPhoto = false;
+      if (!captureBusy) captureTarget = null;
+      cameraDialog.close();
+    }
+
+    function cameraStatus(message, ready = false, fallback = false) {
+      cameraDialog.querySelector('[role=status]').textContent = message;
+      cameraDialog.querySelector('[data-camera-shoot]').disabled = !ready;
+      cameraDialog.querySelector('[data-retry-camera]').hidden = !fallback;
+    }
+
+    async function previewCapture(target) {
+      if (!camera) {
+        cameraStatus('此瀏覽器無法預覽相機，請使用裝置相機或上傳圖片。', false, true);
+        return;
+      }
+      cameraStatus('正在開啟相機…');
+      try {
+        if (await camera.start() && captureTarget === target && cameraDialog.open) cameraStatus('', true);
+      } catch (err) {
+        if (captureTarget !== target || !cameraDialog.open) return;
+        cameraStatus(err.name === 'NotAllowedError' ? '請允許相機權限，或上傳圖片。'
+          : '無法開啟相機，可使用裝置相機或上傳圖片。', false, true);
       }
     }
-    async function previewCapture(target) {
-      const shoot = pilotPreview.querySelector('[data-camera-shoot]');
-      const status = pilotPreview.querySelector('[role=status]');
-      pilotPreview.hidden = false;
-      shoot.disabled = true;
-      status.textContent = '等待相機權限…';
-      shoot.onclick = async () => {
+
+    function beginCapture(target) {
+      if (captureBusy || captureTarget || !canCapture(target)) return;
+      captureTarget = target;
+      cameraDialog.showModal();
+      void previewCapture(target);
+    }
+
+    if (cameraDialog) {
+      cameraDialog.addEventListener('cancel', event => {
+        event.preventDefault();
+        closeCamera();
+      });
+      window.addEventListener('pagehide', () => { if (cameraDialog.open) closeCamera(); });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && cameraDialog.open && !choosingPhoto) closeCamera();
+      });
+      for (const id of ['cameraInput', 'photoInput']) {
+        $(id).addEventListener('cancel', () => {
+          choosingPhoto = false;
+          if (cameraDialog.open && canCapture(captureTarget)) void previewCapture(captureTarget);
+        });
+      }
+      cameraDialog.addEventListener('click', async event => {
+        if (event.target.closest('[data-close-camera]')) return closeCamera();
+        const native = event.target.closest('[data-retry-camera]');
+        if (native || event.target.closest('[data-upload-photo]')) {
+          choosingPhoto = true;
+          camera?.stop();
+          cameraStatus('請選擇照片。', false, true);
+          $(native ? 'cameraInput' : 'photoInput').click();
+          return;
+        }
+        const shoot = event.target.closest('[data-camera-shoot]');
+        if (!shoot || !canCapture(captureTarget)) return;
+        const target = captureTarget;
         shoot.disabled = true;
         try {
           const file = await camera.capture();
-          if ($('photoFallback').open && captureTarget === target && access.isAdmin && access.canView) {
-            await captureSelected(file);
-          }
+          if (cameraDialog.open && captureTarget === target) await captureSelected(file);
         } catch (err) {
-          status.textContent = err.message;
-          shoot.disabled = false;
-        }
-      };
-      try {
-        if (await camera.start() && captureTarget === target) {
-          shoot.disabled = false;
-          status.textContent = '';
-        }
-      } catch (err) {
-        status.textContent = err.name === 'NotAllowedError'
-          ? '請允許相機權限，或選擇照片。'
-          : '無法預覽相機，可使用「開啟相機」或「上傳圖片」。';
-      }
-    }
-    if (!IS_INTAKE) {
-      const fallback = $('photoFallback');
-      fallback.addEventListener('close', () => {
-        camera?.stop();
-        if (pilotPreview) pilotPreview.hidden = true;
-        if (!captureBusy) captureTarget = null;
-      });
-      if (camera) {
-        const closePreview = () => {
-          if (!pilotPreview.hidden && fallback.open) {
-            camera.stop();
-            fallback.close();
-          }
-        };
-        document.addEventListener('visibilitychange', () => { if (document.hidden) closePreview(); });
-        window.addEventListener('pagehide', closePreview);
-      }
-      $('photoFallback').addEventListener('click', e => {
-        const retry = e.target.closest('[data-retry-camera]');
-        const upload = e.target.closest('[data-upload-photo]');
-        if (retry || upload) {
-          camera?.stop();
-          if (pilotPreview) pilotPreview.hidden = true;
-          $(retry ? 'cameraInput' : 'photoInput').click();
-        }
-        if (e.target.closest('[data-close-camera]')) {
-          camera?.stop();
-          fallback.close();
+          if (cameraDialog.open && captureTarget === target) cameraStatus(err.message, true, true);
         }
       });
-      document.addEventListener('click', e => {
-        const b = e.target.closest('[data-quick-photo]');
-        if (!b) return;
-        const p = persons.find(x => x.id === b.dataset.quickPhoto);
-        if (canEditRec(p) && !p.photoThumb) beginCapture({id:p.id});
+      document.addEventListener('click', event => {
+        const button = event.target.closest('[data-quick-photo]');
+        if (button) beginCapture({id:button.dataset.quickPhoto});
       });
     }
     async function captureSelected(file) {
       const target = captureTarget;
-      if (!file || !target || captureBusy) return;
+      if (!file || captureBusy || !canCapture(target)) return;
       captureBusy = true;
-      camera?.stop();
-      $('photoFallback').close();
+      closeCamera();
       try {
         const photo = await SR.makePhoto(file,220000);
         if (target.editor) {
-          if (editor !== target.editor || !editor.photoList || editor.photoList.length >= 3 || editor.saving) return;
+          if (!canCapture(target)) return;
           readForm(); editor.photoList.push(photo); editor.galleryDirty = true; editor.dirty = true;
           formRoot().innerHTML = formHtml(); SR.toast('已加入照片，記得按儲存');
         } else {
