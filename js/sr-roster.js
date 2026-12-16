@@ -754,7 +754,10 @@
           if (pilotPreview) pilotPreview.hidden = true;
           $(retry ? 'cameraInput' : 'photoInput').click();
         }
-        if (e.target.closest('[data-close-camera]')) $('photoFallback').close();
+        if (e.target.closest('[data-close-camera]')) {
+          camera?.stop();
+          fallback.close();
+        }
       });
       document.addEventListener('click', e => {
         const b = e.target.closest('[data-quick-photo]');
@@ -766,7 +769,9 @@
     async function captureSelected(file) {
       const target = captureTarget;
       if (!file || !target || captureBusy) return;
-      captureBusy = true; $('photoFallback').close();
+      captureBusy = true;
+      camera?.stop();
+      $('photoFallback').close();
       try {
         const photo = await SR.makePhoto(file,220000);
         if (target.editor) {
