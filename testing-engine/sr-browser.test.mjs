@@ -38,7 +38,7 @@ try{
    window.SR={
     DEFAULT_OPTIONS:{statuses:[],marital:[],living:[]},
     onAccess(fn){window.mockAccess=fn;},
-    watchOptions:()=>unsubscribe,watchGroups:()=>unsubscribe,
+    watchOptions:()=>unsubscribe,watchGroups:()=>unsubscribe,groupsFor:()=>[],
     esc:value=>String(value??''),phoneDigits:()=>'',formatRoc:()=>'',avatarHtml:()=>'<span>avatar</span>',
     makePhoto:async blob=>{window.photoSize=blob.size;return {thumb:'fixture',full:'fixture'};},
     toast:message=>{window.photoToast=message;}
