@@ -81,6 +81,18 @@
       if(target||revoke)schedule({siteLogout:Boolean(before&&!user)});
     }
   });
+  // Avoid leaving a live bridge session when the App is closed or SR is left.
+  const observer=new MutationObserver(()=>{
+    if(target&&!target.frame.isConnected){
+      target=null;++generation;
+      serial=serial.catch(()=>{}).then(clear).catch(()=>{});
+    }
+  });
+  observer.observe(document.body,{childList:true,subtree:true});
+  window.addEventListener('pagehide',()=>{
+    target=null;++generation;
+    void clear().catch(()=>{});
+  });
   window.addEventListener('storage',event=>{
     if(event.key==='clc_logout'&&window.auth?.currentUser===null&&revoke)schedule({siteLogout:true});
   });
