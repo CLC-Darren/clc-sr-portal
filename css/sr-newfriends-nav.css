@@ -42,32 +42,30 @@
 .nf-nav-btn:hover, .nf-nav-btn[aria-expanded="true"] { background: var(--nf-hover); }
 .nf-nav-btn:focus-visible { outline: 2px solid #007e8a; outline-offset: 2px; }
 .nf-nav-btn svg { width: 18px; height: 18px; flex: none; }
+.nf-switch { width: 80px; }
 .nf-gear { width: 40px; padding: 0; }
 .nf-nav #pageMenuDropdown { width: 192px; max-width: calc(100vw - 32px); margin-top: 8px; z-index: 50; }
 .nf-nav #pageMenuDropdown > a { padding: 10px 16px; font-size: 15px; line-height: 20px; white-space: nowrap; }
 
-/* 前台原本 max-w-xl 的表單內容寬度保持不變；外層與通訊錄同樣以 1500px 為上限。 */
-.nf-join-page { container-type: inline-size; }
+/* 共用工具列定位：相對於共用 Header 下方的頁面頂端，前後台完全相同。 */
+.nf-join-page, .nf-roster-page { --nf-toolbar-top: 16px; }
+.nf-join-page { position: relative; }
+.nf-roster-page { padding-top: var(--nf-toolbar-top); }
+/* 保留原本表單及 Banner 寬度；獨立導覽不再跟著表單標題的位置。 */
 .nf-form-width { width: 100%; max-width: calc(36rem - 2 * var(--clc-pad, 16px)); margin-inline: auto; }
-.nf-title-row { position: relative; }
-.nf-title-row .nf-nav {
+.nf-join-page #formView > .nf-nav {
   position: absolute;
-  top: 50%;
-  right: calc((100% - min(100vw, 1500px)) / 2 + var(--clc-pad, 24px));
-  transform: translateY(-50%);
+  top: var(--nf-toolbar-top);
+  right: var(--clc-pad, 16px);
 }
-@supports (width: 1cqw) {
-  .nf-title-row .nf-nav { right: calc((100% - 100cqw) / 2); }
-}
-/* 表單兩旁不夠寬才上移到江翠加樂這一列；不增加前台獨立工具列。 */
+/* 窄版側邊空間不足時，僅在已授權且控制可見時為 Banner 讓出空間。 */
 @media (max-width: 959px) {
-  .j-title:has(.nf-nav:not([hidden])) .nf-front-kicker { display: flex; align-items: center; min-height: 40px; }
-  .nf-title-row .nf-nav { right: 0; top: auto; bottom: 100%; transform: none; }
+  .nf-join-page #formView:has(> .nf-nav:not([hidden])) { padding-top: 46px; }
 }
 /* 保留通訊錄式工具列，僅將現有欄位與按鈕調成同高。 */
 .nf-roster-desktop-actions :is(.m-dark-field, .m-search, .m-btn) { box-sizing: border-box; height: 40px; }
 .nf-roster-desktop-actions #gearDesktopSlot { display: flex; align-items: center; flex: none; }
-.nf-roster-mobile-actions { flex: none; }
+.nf-roster-mobile-actions { flex: none; align-self: flex-start; }
 .nf-roster-mobile-actions .m-round { width: 40px; height: 40px; }
 @media (max-width: 480px) {
   .nf-nav { gap: 6px; }
@@ -79,5 +77,5 @@
 }
 @media (max-width: 360px) {
   .nf-roster-title-row h1 { font-size: 20px; }
-  .nf-roster-mobile-actions, .nf-roster-mobile-actions .nf-nav { gap: 4px; }
+  .nf-nav, .nf-roster-mobile-actions { gap: 4px; }
 }

@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/sr-ui.css?v=20261111d">
   <link rel="stylesheet" href="join.css?v=1">
-  <link rel="stylesheet" href="css/sr-newfriends-nav.css?v=1">
+  <link rel="stylesheet" href="css/sr-newfriends-nav.css?v=2">
 </head>
 <body class="j-body min-h-screen">
   <header id="clc-header"></header>
@@ -25,15 +25,15 @@
   <main class="nf-join-page max-w-[1500px] mx-auto px-4 sm:px-6 clc-pad pt-5 pb-16">
     <!-- 填寫畫面 -->
     <section id="formView" class="nf-form-width">
+      <div class="nf-nav relative" data-nf-nav hidden>
+        <a class="nf-nav-btn nf-switch" href="intakes.html" title="前往新朋友名單後台" aria-label="前往新朋友名單後台"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H4m0 0 4-4M4 7l4 4M4 17h16m0 0-4-4m4 4-4 4"/></svg><span class="nf-switch-label">後台</span></a>
+        <button id="pageMenuGear" data-menu="newfriends-unified" type="button" onclick="togglePageMenu()" class="nf-nav-btn nf-gear" title="新朋友選單" aria-label="新朋友選單"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      </div>
       <img class="j-banner" src="images/join-banner.jpg" alt="加樂團契・長輩是教會的寶！" width="691" height="171">
       <div class="j-title mt-4 relative">
         <p class="nf-front-kicker text-[17px] font-extrabold" style="color:var(--warm)">江翠加樂</p>
         <div class="nf-title-row">
           <h1 class="text-[30px] font-extrabold leading-tight text-center">新朋友留名單</h1>
-          <div class="nf-nav relative" data-nf-nav hidden>
-            <a class="nf-nav-btn nf-switch" href="intakes.html" title="前往新朋友名單後台" aria-label="前往新朋友名單後台"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H4m0 0 4-4M4 7l4 4M4 17h16m0 0-4-4m4 4-4 4"/></svg><span class="nf-switch-label">後台</span></a>
-            <button id="pageMenuGear" data-menu="newfriends-unified" type="button" onclick="togglePageMenu()" class="nf-nav-btn nf-gear" title="新朋友選單" aria-label="新朋友選單"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-          </div>
         </div>
         <p class="text-[18px] mt-2 leading-relaxed" style="color:var(--muted)">歡迎您來到加樂團契！請留下您的資料，讓我們可以認識您、關心您。</p>
       </div>
