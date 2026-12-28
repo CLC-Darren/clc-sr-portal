@@ -125,7 +125,7 @@ DX 內的 SR 由同源 iframe 載入；iframe 自身 VisualViewport 不代表外
 實測待辦：直接 SR、DX 內 SR、Android Chrome/Brave/PWA、iPhone；姓名格一至四行、複製貼上、中文候選字、Undo/Redo、點其他格與完成、原長按／範圍選取、桌面雙擊及權限。程式與 Chromium 元件測試通過，不宣稱正式部署或手機整合已驗收。
 
 ## 站內原生短網址（2026-12-06）
-- 新增或修改分享入口時，先讀 [Core AI｜Native Short Share URLs](https://github.com/DX04L/core-AI/blob/main/KNOWLEDGE-GOVERNANCE.md#native-short-share-urls)。本站短路徑優先，直接複製，不另建短網址服務或改動既有權限。開發及驗收規則見本站開發指引。
+- 新增或修改分享入口時，先讀 [Core AI｜Native Short Share URLs](https://github.com/DX04L/core-AI/blob/main/governance/standards/CORE.STD.KNOWLEDGE-GOVERNANCE.000027.md#native-short-share-urls)。本站短路徑優先，直接複製，不另建短網址服務或改動既有權限。開發及驗收規則見本站開發指引。
 - 本站案例：`https://clc-sr-portal.pages.dev/s?openExternalBrowser=1` → `/events/sr-christmas-2026/view/`（原有 `/seats/` 保留）；Copy link 不經 94s、不依賴 SEAT_SHARES KV。公開座位投影與管理名單分離，僅發布必要桌次欄位，原管理資料權限不變。程式提交 `f34f12c`、`808c638`、`0e86c81`，正式站、剪貼簿、資料同步與 LINE 實機驗收待確認。
 
 
