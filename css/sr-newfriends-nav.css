@@ -1,0 +1,83 @@
+/* CLC SR｜新朋友前台／後台共用切換、齒輪及頁面選單。 */
+.nf-nav {
+  --nf-bg: #1c1c1e;
+  --nf-fg: rgba(235,235,245,.9);
+  --nf-line: rgba(255,255,255,.08);
+  --nf-hover: #2c2c2e;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  z-index: 10;
+}
+.nf-nav[hidden] { display: none !important; }
+.j-body .nf-nav {
+  --nf-bg: #f6eee2;
+  --nf-fg: #9a6c39;
+  --nf-line: #e6d9c6;
+  --nf-hover: #f0e3d2;
+}
+.nf-nav-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 6px;
+  height: 40px;
+  min-width: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--nf-line);
+  border-radius: 10px;
+  background: var(--nf-bg);
+  color: var(--nf-fg);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.nf-nav-btn:hover, .nf-nav-btn[aria-expanded="true"] { background: var(--nf-hover); }
+.nf-nav-btn:focus-visible { outline: 2px solid #007e8a; outline-offset: 2px; }
+.nf-nav-btn svg { width: 18px; height: 18px; flex: none; }
+.nf-gear { width: 40px; padding: 0; }
+.nf-nav #pageMenuDropdown { width: 192px; max-width: calc(100vw - 32px); margin-top: 8px; z-index: 50; }
+.nf-nav #pageMenuDropdown > a { padding: 10px 16px; font-size: 15px; line-height: 20px; white-space: nowrap; }
+
+/* 前台原本 max-w-xl 的表單內容寬度保持不變；外層與通訊錄同樣以 1500px 為上限。 */
+.nf-join-page { container-type: inline-size; }
+.nf-form-width { width: 100%; max-width: calc(36rem - 2 * var(--clc-pad, 16px)); margin-inline: auto; }
+.nf-title-row { position: relative; }
+.nf-title-row .nf-nav {
+  position: absolute;
+  top: 50%;
+  right: calc((100% - min(100vw, 1500px)) / 2 + var(--clc-pad, 24px));
+  transform: translateY(-50%);
+}
+@supports (width: 1cqw) {
+  .nf-title-row .nf-nav { right: calc((100% - 100cqw) / 2); }
+}
+/* 表單兩旁不夠寬才上移到江翠加樂這一列；不增加前台獨立工具列。 */
+@media (max-width: 959px) {
+  .j-title:has(.nf-nav:not([hidden])) .nf-front-kicker { display: flex; align-items: center; min-height: 40px; }
+  .nf-title-row .nf-nav { right: 0; top: auto; bottom: 100%; transform: none; }
+}
+/* 保留通訊錄式工具列，僅將現有欄位與按鈕調成同高。 */
+.nf-roster-desktop-actions :is(.m-dark-field, .m-search, .m-btn) { box-sizing: border-box; height: 40px; }
+.nf-roster-desktop-actions #gearDesktopSlot { display: flex; align-items: center; flex: none; }
+.nf-roster-mobile-actions { flex: none; }
+.nf-roster-mobile-actions .m-round { width: 40px; height: 40px; }
+@media (max-width: 480px) {
+  .nf-nav { gap: 6px; }
+  .nf-switch { width: 40px; padding: 0; }
+  .nf-switch-label { display: none; }
+  .nf-roster-title-row { gap: 8px; }
+  .nf-roster-title-row h1 { font-size: 23px; }
+  .nf-roster-mobile-actions { gap: 6px; }
+}
+@media (max-width: 360px) {
+  .nf-roster-title-row h1 { font-size: 20px; }
+  .nf-roster-mobile-actions, .nf-roster-mobile-actions .nf-nav { gap: 4px; }
+}

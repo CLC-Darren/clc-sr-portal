@@ -41,6 +41,13 @@ window.CLC_PAGE_MENUS = {
     { page: 'groups', href: 'groups.html', label: '🗺️ 牧區與小組' },
     { page: 'members-admin', href: 'admin-members.html', label: '📋 名單後台', staff: true }
   ],
+  // 新朋友前台／名單後台共用；前後台切換由獨立按鈕處理。
+  'newfriends-unified': [
+    { page: 'members', href: 'members.html', label: '📖 組員通訊錄' },
+    { page: 'groups', href: 'groups.html', label: '🗺️ 牧區與小組' },
+    { page: 'members-admin', href: 'admin-members.html', label: '📋 名單後台', staff: true },
+    { page: 'join-admin', href: 'admin-join.html', label: '🎨 表單設定', staff: true }
+  ],
   newfriends: [
     { page: 'join', href: 'join.html', label: '📝 新朋友留名單（表單）' },
     { page: 'intakes', href: 'intakes.html', label: '🌱 新朋友名單（後台）' },
