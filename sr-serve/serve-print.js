@@ -1,7 +1,7 @@
-/* SR Serve：列印／下載 PDF 選單（齒輪左邊的印表機）。
+/* SR Serve：列印／下載 PDF、JPG 選單（齒輪左邊的印表機）。
    表格：月份全選＝整季含表頭 A3 直式一張；只選部分月份＝每月一張 A4 橫式。
    卡片：一週一張 A4 直式，不含表頭；只列這一季、跳過休會。
-   下載 PDF 用 html2pdf（跟 YA 歌詞同一版），按下才載入。 */
+   PDF 用 html2pdf；JPG 用 html2canvas（最高 400 DPI）。按下才載入。 */
 (function () {
   const MM = 96 / 25.4, MARGIN = 5; // mm（Henry：留最小邊框，盡量滿版）
   const PAPER = { A3: [297, 420], A4: [210, 297] };
@@ -60,7 +60,7 @@
           <span>${esc(displayDate(i.date))}</span><small>${esc((i.week.speaker || '').trim())}</small></label>`).join('') || '<p class="sp-empty">這一季沒有聚會週</p>'}</div>`;
     }
     menu.innerHTML = `<div class="sp-seg" role="group" aria-label="列印內容">${seg('cards', '卡片')}${seg('table', '表格')}</div>${body}
-      <div class="sp-actions"><button type="button" data-act="print">🖨️ 列印</button><button type="button" data-act="pdf">⬇️ 下載為 PDF</button></div>`;
+      <div class="sp-actions"><button type="button" data-act="print">🖨️ 列印</button><button type="button" data-act="pdf">⬇️ 下載為 PDF</button><button type="button" data-act="jpg">🖼️ 下載為 JPG（高解析度）</button></div>`;
     menu.onclick = onMenuClick;
     menu.onchange = e => {
       const w = e.target.dataset.week; if (!w) return;
@@ -222,10 +222,106 @@
     }
   }
 
+  // ---------- 下載高解析度 JPG（沿用已排版的列印頁面） ----------
+  const jpgLibraries = new Map();
+  function loadJpgLibrary(name, src) {
+    if (typeof window[name] === 'function') return Promise.resolve(window[name]);
+    if (!jpgLibraries.has(name)) {
+      jpgLibraries.set(name, new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.onload = () => {
+          if (typeof window[name] === 'function') resolve(window[name]);
+          else reject(new Error(name + ' unavailable'));
+        };
+        script.onerror = () => reject(new Error(name + ' load failed'));
+        document.head.append(script);
+      }).catch(err => { jpgLibraries.delete(name); throw err; }));
+    }
+    return jpgLibraries.get(name);
+  }
+
+  async function jpgPage(page, render) {
+    const width = page.clientWidth, height = page.clientHeight;
+    // 手機 Safari Canvas 約有 16MP 上限，先用 300 DPI；其他裝置先嘗試 400 DPI。
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const resolutions = ios ? [300, 240] : [400, 300, 240];
+    let lastError;
+    for (const dpi of resolutions) {
+      let canvas;
+      try {
+        canvas = await render(page, {
+          scale: dpi / 96, width, height, useCORS: true, backgroundColor: '#ffffff',
+          scrollX: 0, scrollY: 0, logging: false,
+          // 原始列印 DOM 在畫面外，僅移動截圖複本，保留實際樣式與 fitPages 縮放。
+          onclone: doc => {
+            const root = doc.getElementById('serve-print-root');
+            if (root) root.style.left = '0px';
+          }
+        });
+        if (canvas.width < Math.floor(width * dpi / 96) - 1 ||
+            canvas.height < Math.floor(height * dpi / 96) - 1) throw new Error('JPG canvas size');
+        const blob = await new Promise((resolve, reject) => {
+          canvas.toBlob(result => result && result.size ? resolve(result) : reject(new Error('JPG encoding')), 'image/jpeg', 0.98);
+        });
+        return { blob, dpi };
+      } catch (err) {
+        lastError = err;
+      } finally {
+        // 逐頁釋放大 Canvas，避免多週卡片累積數百 MB 記憶體。
+        if (canvas) { canvas.width = 0; canvas.height = 0; }
+      }
+    }
+    throw lastError;
+  }
+
+  function saveJpgBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    a.addEventListener('click', e => e.stopPropagation(), { once: true });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  async function doJpg(job, btn) {
+    const old = btn.textContent;
+    btn.disabled = true; btn.textContent = '產生中…';
+    const pages = [...job.root.children];
+    const names = pages.map(page => page.querySelector('.sp-heading h1').textContent.trim()
+      .replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, '_') + '.jpg');
+    const archiveName = `${quarter().year}加樂團契服事${st.mode === 'table' ? '表' : '卡片'}_JPG.zip`;
+    try {
+      const render = await loadJpgLibrary('html2canvas', 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+      // 多頁一次下載 ZIP，避免瀏覽器攔截連續自動下載；每頁仍是獨立 JPG。
+      const zip = pages.length > 1 ? new (await loadJpgLibrary('JSZip', 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'))() : null;
+      if (document.fonts) await document.fonts.ready;
+      fitPages(job.root);
+      let lowestDpi = 400;
+      for (let i = 0; i < pages.length; i++) {
+        btn.textContent = `產生中… ${i + 1}/${pages.length}`;
+        const { blob, dpi } = await jpgPage(pages[i], render);
+        lowestDpi = Math.min(lowestDpi, dpi);
+        if (zip) zip.file(names[i], blob);
+        else saveJpgBlob(blob, names[i]);
+      }
+      if (zip) saveJpgBlob(await zip.generateAsync({ type: 'blob', compression: 'STORE' }), archiveName);
+      if (typeof showToast === 'function') showToast(`已產生 JPG（約 ${lowestDpi} DPI 畫質）`);
+    } catch (err) {
+      console.error(err);
+      if (typeof showToast === 'function') showToast('JPG 產生失敗，請重試或改用 PDF');
+    } finally {
+      job.root.remove(); btn.disabled = false; btn.textContent = old;
+    }
+  }
+
   function run(act, btn) {
+    if (document.getElementById('serve-print-root')) return;
     const job = buildPages();
     if (job.error) { if (typeof showToast === 'function') showToast(job.error); return; }
     if (act === 'print') { closeMenu(); doPrint(job); }
+    else if (act === 'jpg') doJpg(job, btn);
     else doPdf(job, btn);
   }
 })();
