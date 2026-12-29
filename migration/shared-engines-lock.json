@@ -6,6 +6,12 @@
     {
       "path": "shared/desktop/desktop.v1.css",
       "sha": "ec063902918afc35bf9ff3490117aa063e34f9e5"
+    },
+    {
+      "path": "shared/engines/export/export.v1.js",
+      "sha": "3ec4953ee86e073341163cacd4b9cd923ce26eb8",
+      "source_path": "engines/export/export.v1.js",
+      "revision": "a91f1c266f85b7f539a69981491b42299f75c5cc"
     }
   ],
   "remaining": "Header, auth, APIs, routing and other assets unchanged."

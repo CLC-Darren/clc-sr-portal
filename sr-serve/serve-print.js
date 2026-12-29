@@ -127,7 +127,7 @@
     wrap.append(table);
     return wrap;
   }
-  function buildPages() {
+  function buildPages(act) {
     const pages = [];
     let paper, landscape;
     if (st.mode === 'table') {
@@ -160,6 +160,16 @@
     }
     const root = document.createElement('div');
     root.id = 'serve-print-root';
+    if (act === 'jpg') {
+      // Same print DOM, but freeze interactive controls as normal paper content.
+      root.classList.add('sp-jpg');
+      pages.forEach(page => page.querySelectorAll('input[data-song-row]').forEach(input => {
+        const text = document.createElement('span');
+        text.className = 'sp-song-text';
+        text.textContent = input.value;
+        input.replaceWith(text);
+      }));
+    }
     root.append(...pages);
     document.body.append(root);
     fitPages(root);
@@ -222,92 +232,25 @@
     }
   }
 
-  // ---------- 下載高解析度 JPG（沿用已排版的列印頁面） ----------
-  const jpgLibraries = new Map();
-  function loadJpgLibrary(name, src) {
-    if (typeof window[name] === 'function') return Promise.resolve(window[name]);
-    if (!jpgLibraries.has(name)) {
-      jpgLibraries.set(name, new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = src;
-        script.onload = () => {
-          if (typeof window[name] === 'function') resolve(window[name]);
-          else reject(new Error(name + ' unavailable'));
-        };
-        script.onerror = () => reject(new Error(name + ' load failed'));
-        document.head.append(script);
-      }).catch(err => { jpgLibraries.delete(name); throw err; }));
-    }
-    return jpgLibraries.get(name);
-  }
-
-  async function jpgPage(page, render) {
-    const width = page.clientWidth, height = page.clientHeight;
-    // 手機 Safari Canvas 約有 16MP 上限，先用 300 DPI；其他裝置先嘗試 400 DPI。
-    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const resolutions = ios ? [300, 240] : [400, 300, 240];
-    let lastError;
-    for (const dpi of resolutions) {
-      let canvas;
-      try {
-        canvas = await render(page, {
-          scale: dpi / 96, width, height, useCORS: true, backgroundColor: '#ffffff',
-          scrollX: 0, scrollY: 0, logging: false,
-          // 原始列印 DOM 在畫面外，僅移動截圖複本，保留實際樣式與 fitPages 縮放。
-          onclone: doc => {
-            const root = doc.getElementById('serve-print-root');
-            if (root) root.style.left = '0px';
-          }
-        });
-        if (canvas.width < Math.floor(width * dpi / 96) - 1 ||
-            canvas.height < Math.floor(height * dpi / 96) - 1) throw new Error('JPG canvas size');
-        const blob = await new Promise((resolve, reject) => {
-          canvas.toBlob(result => result && result.size ? resolve(result) : reject(new Error('JPG encoding')), 'image/jpeg', 0.98);
-        });
-        return { blob, dpi };
-      } catch (err) {
-        lastError = err;
-      } finally {
-        // 逐頁釋放大 Canvas，避免多週卡片累積數百 MB 記憶體。
-        if (canvas) { canvas.width = 0; canvas.height = 0; }
-      }
-    }
-    throw lastError;
-  }
-
-  function saveJpgBlob(blob, name) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = name;
-    a.addEventListener('click', e => e.stopPropagation(), { once: true });
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  }
-
+  // ---------- 高解析度 JPG：同一份列印 DOM，交由 Shared Export Engine ----------
   async function doJpg(job, btn) {
     const old = btn.textContent;
     btn.disabled = true; btn.textContent = '產生中…';
-    const pages = [...job.root.children];
-    const names = pages.map(page => page.querySelector('.sp-heading h1').textContent.trim()
-      .replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, '_') + '.jpg');
-    const archiveName = `${quarter().year}加樂團契服事${st.mode === 'table' ? '表' : '卡片'}_JPG.zip`;
+    const pages = [...job.root.children].map(page => ({
+      page, content: page.firstElementChild,
+      name: page.querySelector('.sp-heading h1').textContent.trim().replace(/\s+/g, '_')
+    }));
+    const name = `${quarter().year}加樂團契服事${st.mode === 'table' ? '表' : '卡片'}_JPG`;
     try {
-      const render = await loadJpgLibrary('html2canvas', 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
-      // 多頁一次下載 ZIP，避免瀏覽器攔截連續自動下載；每頁仍是獨立 JPG。
-      const zip = pages.length > 1 ? new (await loadJpgLibrary('JSZip', 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'))() : null;
+      if (!window.CLCExport) throw new Error('Export Engine unavailable');
       if (document.fonts) await document.fonts.ready;
+      pages.forEach(({content}) => { content.style.transform = 'none'; content.style.left = '0px'; });
       fitPages(job.root);
-      let lowestDpi = 400;
-      for (let i = 0; i < pages.length; i++) {
-        btn.textContent = `產生中… ${i + 1}/${pages.length}`;
-        const { blob, dpi } = await jpgPage(pages[i], render);
-        lowestDpi = Math.min(lowestDpi, dpi);
-        if (zip) zip.file(names[i], blob);
-        else saveJpgBlob(blob, names[i]);
-      }
-      if (zip) saveJpgBlob(await zip.generateAsync({ type: 'blob', compression: 'STORE' }), archiveName);
-      if (typeof showToast === 'function') showToast(`已產生 JPG（約 ${lowestDpi} DPI 畫質）`);
+      const sizes = await window.CLCExport.jpg(pages, {
+        name, rootId: job.root.id, dpi: 400, quality: 0.98,
+        onProgress: (i, total) => { btn.textContent = `產生中… ${i}/${total}`; }
+      });
+      if (typeof showToast === 'function') showToast(`已產生 JPG（約 ${Math.min(...sizes.map(s => s.dpi))} DPI 畫質）`);
     } catch (err) {
       console.error(err);
       if (typeof showToast === 'function') showToast('JPG 產生失敗，請重試或改用 PDF');
@@ -318,7 +261,7 @@
 
   function run(act, btn) {
     if (document.getElementById('serve-print-root')) return;
-    const job = buildPages();
+    const job = buildPages(act);
     if (job.error) { if (typeof showToast === 'function') showToast(job.error); return; }
     if (act === 'print') { closeMenu(); doPrint(job); }
     else if (act === 'jpg') doJpg(job, btn);
