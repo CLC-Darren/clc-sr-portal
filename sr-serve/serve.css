@@ -625,9 +625,10 @@
     #serve-print-menu .sp-weeks input { accent-color: #3D7A47; width: 16px; height: 16px; }
     #serve-print-menu .sp-weeks small { margin-left: auto; color: #6C8570; font-weight: 600; }
     #serve-print-menu .sp-empty { padding: 8px; color: #6C8570; }
-    #serve-print-menu .sp-actions { display: flex; gap: 6px; margin-top: 10px; }
+    #serve-print-menu .sp-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
     #serve-print-menu .sp-actions button { flex: 1; padding: 8px 0; border-radius: 10px; border: 1px solid #C5DEC8; color: #2C5E34; font-weight: 900; }
     #serve-print-menu .sp-actions button:first-child { background: #3D7A47; border-color: #3D7A47; color: #fff; }
+    #serve-print-menu .sp-actions button[data-act="jpg"] { flex-basis: 100%; }
     #serve-print-menu .sp-actions button:disabled { opacity: .6; }
 
     /* 要印的頁面：平常放在畫面外量尺寸／給 html2pdf 截圖 */
