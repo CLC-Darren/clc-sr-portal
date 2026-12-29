@@ -645,6 +645,38 @@
     #serve-print-root .sp-heading h1 { font-size: 30px; font-weight: 900; color: #1E3323; }
     #serve-print-root .sp-heading h1 b { color: #3D7A47; font-size: 40px; margin-right: 6px; }
     #serve-print-root .sp-legend { display: flex; gap: 6px; font-size: 14px; font-weight: 800; }
+    /* JPG：共用列印內容，解除 sticky/absolute 互動定位及固定列高裁切。
+       PDF 與原網頁樣式保持不變。 */
+    #serve-print-root.sp-jpg .sp-page { overflow: visible; }
+    #serve-print-root.sp-jpg .sp-table thead,
+    #serve-print-root.sp-jpg .sp-table tbody { position: static !important; z-index: auto !important; }
+    #serve-print-root.sp-jpg .sp-table th,
+    #serve-print-root.sp-jpg .sp-table td { z-index: auto !important; box-shadow: none !important; }
+    #serve-print-root.sp-jpg .roster-table tbody tr.roster-row,
+    #serve-print-root.sp-jpg .roster-table tbody tr.roster-row > td { max-height: none !important; }
+    #serve-print-root.sp-jpg .roster-table tbody tr.roster-row > td.activity-span-cell {
+      position: relative !important; height: 186px !important; overflow: visible;
+    }
+    #serve-print-root.sp-jpg .activity-span-inner {
+      position: static; inset: auto; min-height: 186px; padding: 5px 8px 2px;
+      box-sizing: border-box; overflow: visible; gap: 4px;
+    }
+    #serve-print-root.sp-jpg .desktop-event-stack { top: auto; padding-bottom: 0; }
+    #serve-print-root.sp-jpg .desktop-event-row { grid-template-columns: 6px minmax(0,1fr); }
+    #serve-print-root.sp-jpg .desktop-event-action,
+    #serve-print-root.sp-jpg button[onclick^="openActivityActionMenu"],
+    #serve-print-root.sp-jpg button[onclick^="cycleSpeakerType"],
+    #serve-print-root.sp-jpg .serve-ann-remove { display: none !important; }
+    #serve-print-root.sp-jpg .roster-name-editor {
+      height: auto !important; max-height: none !important; min-height: 31px !important;
+      line-height: 1.35 !important; padding: 4px 2px; white-space: pre-wrap !important;
+      overflow-wrap: anywhere; overflow: visible !important;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #serve-print-root.sp-jpg .sp-song-text {
+      flex: 1; min-width: 0; padding: 2px 4px; font-size: 14px; font-weight: 700;
+      line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; color: #1E3323;
+    }
     @media print {
       html.serve-printing body > *:not(#serve-print-root) { display: none !important; }
       html.serve-printing body { min-height: 0 !important; display: block !important; background: #fff !important; }
