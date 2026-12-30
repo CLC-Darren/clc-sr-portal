@@ -125,7 +125,7 @@
           <div class="px-4 py-3 bg-[#FCFDFB] border-b border-[#E3EDE4] space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="text-[22px] font-black text-[#2C5E34] tracking-tight${canManageRoster() ? ' editable-cell px-1 rounded' : ''}" contenteditable="${canManageRoster()}"
-                data-empty-label="日期未定" onblur="updateActivityField(${item.realIdx}, 'date', this.innerText, this)" onclick="pickWeekDate(this, ${item.realIdx})">${escapeHtml(week.date) || (canManageRoster() ? '' : '日期未定')}</span>
+                data-empty-label="日期未定" data-serve-week-date>${escapeHtml(week.date) || (canManageRoster() ? '' : '日期未定')}</span>
               <span class="text-[16px] font-black px-3 py-0.5 rounded-2xl border-2 ${spStyle.cls}">
                 ${escapeHtml(week.speaker) || '講員待定'}
               </span>
@@ -150,6 +150,7 @@
           </div>
         `;
 
+        bindWeekDateEditor(card.querySelector('[data-serve-week-date]'), item.realIdx);
         container.appendChild(card);
       });
     }

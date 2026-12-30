@@ -136,9 +136,7 @@
                   <!-- Line 1: Month & Day + Top-Right Admin Action Down Arrow -->
                   <div class="flex items-center justify-between gap-1">
                     <span contenteditable="${canManageRoster()}"
-                      data-empty-label="輸入日期"
-                      onblur="updateActivityField(${realIdx}, 'date', this.innerText, this)
-                      onclick="pickWeekDate(this, ${realIdx})"
+                      data-empty-label="輸入日期" data-serve-week-date
                       class="editable-cell inline-block text-[16px] font-black px-1 rounded leading-tight min-w-[68px] ${
                         (week.date || '').trim() ? 'text-[#2C5E34]' : 'text-[#5C7260]/60'
                       }">${(week.date || '').trim() ? escapeHtml(week.date) : (canManageRoster() ? '' : '日期未定')}</span>
@@ -188,6 +186,7 @@
                 </div>
               </div>
             `;
+            bindWeekDateEditor(tdActivity.querySelector('[data-serve-week-date]'), realIdx);
             tr.appendChild(tdActivity);
           }
 

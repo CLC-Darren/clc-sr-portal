@@ -218,15 +218,20 @@
       return { month, day, display: `${month}月${day}日`, iso: `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}` };
     }
     // 點日期 → 日期正下方跳出小日曆（像 Google 表單），選了就寫回這個日期格；也可以直接打字
-    function openDatePick(el, iso) {
+    function openDatePick(el, iso, fallbackMonth) {
       closeDatePick();
-      const base = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? new Date(iso + 'T00:00') : new Date(Number(quarter().year), (Number(currentQuarterKey.split('-Q')[1]) - 1) * 3, 1);
+      // An inserted blank week inherits its neighbor's month, not Q1's first month.
+      const month = Number(fallbackMonth);
+      const defaultMonth = month >= 1 && month <= 12 ? month - 1 : (Number(currentQuarterKey.split('-Q')[1]) - 1) * 3;
+      const base = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? new Date(iso + 'T00:00') : new Date(Number(quarter().year), defaultMonth, 1);
+      if (document.activeElement !== el) el.focus({preventScroll:true});
       let y = base.getFullYear(), m = base.getMonth();
       const pop = document.createElement('div');
       pop.id = 'serve-date-pop';
       pop.className = 'fixed z-50 bg-white border border-[#C5DEC8] rounded-xl shadow-lg p-2 text-[#1E3323] select-none';
       pop.style.width = '252px';
-      pop.onmousedown = e => e.preventDefault(); // 不讓日期格失焦
+      // Preserve the editable field and its blur-to-save on both mouse and touch.
+      pop.onpointerdown = pop.onmousedown = e => e.preventDefault();
       const draw = () => {
         const first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
         let h = `<div class="flex items-center justify-between mb-1"><button type="button" data-n="-1" class="w-8 h-8 rounded-full hover:bg-[#EEF6EE] font-black text-[#2C5E34]">‹</button>` +
@@ -258,7 +263,24 @@
     function closeDatePick() { const p = document.getElementById('serve-date-pop'); if (p) p.remove(); }
     function pickWeekDate(el, weekIdx) {
       if (!canManageRoster()) return;
-      openDatePick(el, isoWeek(quarter().weeks[weekIdx]));
+      const week = quarter().weeks[weekIdx];
+      if (week) openDatePick(el, isoWeek(week), week.month);
+    }
+    // Bind actual DOM events rather than building inline handlers with string
+    // quotes; desktop, mobile and newly inserted rows share the same behavior.
+    function bindWeekDateEditor(el, weekIdx) {
+      if (!el || !el.isContentEditable) return;
+      const editQuarter = currentQuarterKey, weekId = quarter().weeks[weekIdx]?.id;
+      const liveIndex = () => currentQuarterKey === editQuarter && canManageRoster()
+        ? quarter().weeks.findIndex(week => week.id === weekId) : -1;
+      el.addEventListener('click', () => {
+        const idx = liveIndex();
+        if (idx >= 0) pickWeekDate(el, idx);
+      });
+      el.addEventListener('blur', () => {
+        const idx = liveIndex();
+        if (idx >= 0) updateActivityField(idx, 'date', el.innerText, el);
+      });
     }
     // 全站規則：可編輯文字按 Enter＝結束（離開格子），Shift+Enter 才換行（格子自己處理過的就不管）
     document.addEventListener('keydown', e => {
