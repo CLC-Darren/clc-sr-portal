@@ -143,7 +143,7 @@
                       }">${(week.date || '').trim() ? escapeHtml(week.date) : (canManageRoster() ? '輸入日期' : '日期未定')}</span>
                     <button type="button" ${canManageRoster() ? '' : 'hidden'}
                       onclick="openActivityActionMenu(event, ${realIdx})"
-                      title="當週活動操作（休會 / 特殊活動 / 向下新增 / 向上新增）"
+                      title="當週活動操作（休會 / 特殊活動 / 向上新增 / 向下新增）"
                       class="w-5 h-5 rounded-md bg-[#EEF6EE] hover:bg-[#3D7A47] text-[#2C5E34] hover:text-white border border-[#C5DEC8] flex items-center justify-center transition-colors shrink-0">
                       <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
                         <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
