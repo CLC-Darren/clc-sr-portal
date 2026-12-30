@@ -43,7 +43,7 @@
     };
   </script>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;900&amp;family=Quicksand:wght@600;700&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="serve.css?v=18">
+  <link rel="stylesheet" href="serve.css?v=19">
   <link rel="stylesheet" href="https://linfamily.pages.dev/shared/ui/cell-editor.v1.css?v=3">
 </head>
 <body class="min-h-screen flex flex-col">
@@ -286,7 +286,7 @@
     </div>
   </section>
 
-  <!-- WYSIWYG Activity Cell Admin Action Dropdown (休會 / 特殊活動 / 向下新增 / 向上新增 / 刪除) -->
+  <!-- WYSIWYG Activity Cell Admin Action Dropdown (休會 / 特殊活動 / 向上新增 / 向下新增 / 刪除) -->
   <div id="activity-action-menu" hidden role="menu" aria-label="當週活動操作選單"
     class="fixed z-50 min-w-[148px] bg-[#FCFDFB] border-2 border-[#3D7A47] rounded-xl shadow-xl p-1.5 text-[13px] font-bold text-[#1E3323]">
     <button type="button" role="menuitem" onclick="handleActivityMenuAction('pause')"
@@ -298,13 +298,13 @@
       <span>✨ 特殊活動</span>
     </button>
     <div class="my-1 border-t border-[#E3EDE4]"></div>
-    <button type="button" role="menuitem" onclick="handleActivityMenuAction('insertBelow')"
-      class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#EEF6EE] text-[#2C5E34] flex items-center gap-2">
-      <span>⬇️ 向下新增</span>
-    </button>
     <button type="button" role="menuitem" onclick="handleActivityMenuAction('insertAbove')"
       class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#EEF6EE] text-[#2C5E34] flex items-center gap-2">
       <span>⬆️ 向上新增</span>
+    </button>
+    <button type="button" role="menuitem" onclick="handleActivityMenuAction('insertBelow')"
+      class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#EEF6EE] text-[#2C5E34] flex items-center gap-2">
+      <span>⬇️ 向下新增</span>
     </button>
     <div class="my-1 border-t border-[#E3EDE4]"></div>
     <button type="button" role="menuitem" onclick="handleActivityMenuAction('deleteWeek')"
@@ -328,24 +328,24 @@
   <script src="https://clc-dx04.pages.dev/shared/auth/split-store.v1.js?v=1"></script>
   <script src="serve-data.js?v=1"></script>
   <script src="serve-seed.js?v=1"></script>
-  <script src="serve-state.js?v=1"></script>
+  <script src="serve-state.js?v=2"></script>
   <script src="serve-store.js?v=12"></script>
-  <script src="serve-calendar.js?v=15"></script>
+  <script src="serve-calendar.js?v=16"></script>
   <script src="https://clc-dx04.pages.dev/shared/search/voice-input.v1.js?v=1"></script>
   <script src="serve-search.js?v=7"></script>
-  <script src="serve-nav.js?v=4"></script>
-  <script src="serve-table.js?v=12"></script>
-  <script src="serve-grid.js?v=17"></script>
-  <script src="serve-admin.js?v=5"></script>
-  <script src="serve-mobile.js?v=7"></script>
-  <script src="serve-main.js?v=14"></script>
+  <script src="serve-nav.js?v=5"></script>
+  <script src="serve-table.js?v=13"></script>
+  <script src="serve-grid.js?v=18"></script>
+  <script src="serve-admin.js?v=6"></script>
+  <script src="serve-mobile.js?v=8"></script>
+  <script src="serve-main.js?v=15"></script>
   <script src="serve-scrollbars.js?v=1"></script>
   <script src="../shared/engines/export/export.v1.js?v=1"></script>
   <script src="serve-print.js?v=5"></script>
   <script src="serve-undo.js?v=2"></script>
   <script src="serve-namefix.js?v=1"></script>
   <script src="https://linfamily.pages.dev/shared/ui/cell-editor.v1.js?v=3"></script>
-  <script src="serve-editbar.js?v=14"></script>
+  <script src="serve-editbar.js?v=15"></script>
   <script src="serve-presence.js?v=2"></script>
 
   <script>window.CLC_PAGE_ROOT = "../"; window.CLC_SHARE_URL = "https://clc-sr-portal.pages.dev/sr-serve/";</script>

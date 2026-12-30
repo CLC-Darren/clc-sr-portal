@@ -57,6 +57,22 @@
       "profile": "unit",
       "level": "L2",
       "timeoutSeconds": 60
+    },
+    {
+      "id": "serve-editing-unit",
+      "path": "tests/sr-serve/editing.test.cjs",
+      "kind": "node-test",
+      "profile": "unit",
+      "level": "L2",
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "serve-editing-browser",
+      "path": "tests/sr-serve/editing.browser.cjs",
+      "kind": "script",
+      "profile": "browser",
+      "level": "L3",
+      "timeoutSeconds": 120
     }
   ]
 }

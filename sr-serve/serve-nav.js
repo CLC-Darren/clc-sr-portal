@@ -37,7 +37,7 @@
       renderRosterSettings();
       resetRosterSearch();
       selectedMonthFilter = 'ALL';
-      selectionRange = { startR: 0, startC: 0, endR: 0, endC: 0 };
+      selectionRange = null; extraRanges = [];
       updateQuarterHeaderAndTabs();
       renderDesktopTable();
       renderMobileCards();
@@ -159,7 +159,7 @@
 
     function setMonthFilter(monthVal) {
       selectedMonthFilter = monthVal;
-      selectionRange = { startR: 0, startC: 0, endR: 0, endC: 0 };
+      selectionRange = null; extraRanges = [];
       updateQuarterHeaderAndTabs();
       renderDesktopTable();
       renderMobileCards();

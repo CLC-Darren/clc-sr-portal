@@ -194,21 +194,33 @@
     function updateTagArray(weekIdx, arrayKey, rowIdx, rawText) {
       if (!canEditCol(TAG_COL[arrayKey] || '')) return;
       const weeks = quarter().weeks;
-      weeks[weekIdx][arrayKey][rowIdx] = rawText.replace(/\s+/g, ' ').trim();
+      const cleaned = rawText.replace(/\s+/g, ' ').trim();
+      if ((weeks[weekIdx][arrayKey][rowIdx] || '') === cleaned) return;
+      weeks[weekIdx][arrayKey][rowIdx] = cleaned;
       saveRosterDraft();
       renderDesktopTable();
       renderMobileCards();
     }
 
-    // 日期：認得 2/11、2.11、2-11、2月11日 → 2月11日
-    function normDate(s) {
-      const m = /(\d{1,2})\s*[\/.\-月]\s*(\d{1,2})/.exec(String(s || ''));
-      return m ? `${+m[1]}月${+m[2]}日` : String(s || '').trim();
+    // Storage is M月D日; the active quarter supplies the year. Reject
+    // explicit years that cannot be represented without changing their meaning.
+    function parseServeDate(value, rosterYear = quarter().year) {
+      const text = String(value ?? '').normalize('NFKC').trim().replace(/\s+/g, '');
+      let m = /^(?:(民國)?(\d{2,4})[年/.\-])?(\d{1,2})[月/.\-](\d{1,2})(?:日|號|号)?$/.exec(text);
+      if (!m) return null;
+      const expectedYear = Number(rosterYear);
+      let year = m[2] ? Number(m[2]) : expectedYear;
+      if (m[2] && (m[1] || m[2].length < 4)) year += 1911;
+      const month = Number(m[3]), day = Number(m[4]);
+      if (year !== expectedYear || month < 1 || month > 12 || day < 1) return null;
+      const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      if (day > days) return null;
+      return { month, day, display: `${month}月${day}日`, iso: `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}` };
     }
     // 點日期 → 日期正下方跳出小日曆（像 Google 表單），選了就寫回這個日期格；也可以直接打字
     function openDatePick(el, iso) {
       closeDatePick();
-      const base = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? new Date(iso + 'T00:00') : new Date();
+      const base = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? new Date(iso + 'T00:00') : new Date(Number(quarter().year), (Number(currentQuarterKey.split('-Q')[1]) - 1) * 3, 1);
       let y = base.getFullYear(), m = base.getMonth();
       const pop = document.createElement('div');
       pop.id = 'serve-date-pop';
@@ -230,7 +242,10 @@
       pop.onclick = e => {
         const n = e.target.closest('[data-n]'), d = e.target.closest('[data-d]');
         if (n) { m += +n.dataset.n; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } draw(); }
-        else if (d) { closeDatePick(); el.textContent = `${m + 1}月${d.dataset.d}日`; el.blur(); }
+        else if (d) {
+          if (y !== Number(quarter().year)) { showToast('請選擇目前服事表年度的日期'); return; }
+          closeDatePick(); el.textContent = `${m + 1}月${d.dataset.d}日`; el.blur();
+        }
       };
       draw();
       document.body.append(pop);
@@ -252,20 +267,33 @@
       if (t && t.isContentEditable) { e.preventDefault(); t.blur(); }
     });
 
-    function updateActivityField(weekIdx, field, val) {
+    function updateActivityField(weekIdx, field, val, editor) {
       if (!canManageRoster()) return;
-      const weeks = quarter().weeks;
-      const cleaned = val.trim();
-      if (field === 'speaker' && cleaned === '輸入講員') {
-        weeks[weekIdx][field] = '';
-      } else if (field === 'date' && (cleaned === '輸入日期' || cleaned === '日期未定')) {
-        weeks[weekIdx][field] = '';
-      } else {
-        weeks[weekIdx][field] = field === 'date' ? normDate(cleaned) : cleaned;
-        if (field === 'date') {
-          weeks[weekIdx].month = inferMonthFromDateStr(cleaned, weeks[weekIdx].month);
+      const week = quarter().weeks[weekIdx];
+      if (!week) return;
+      let cleaned = val.trim();
+      let monthChanged = false;
+      if (field === 'speaker' && ['輸入講員', '輸入講員...'].includes(cleaned)) cleaned = '';
+      if (field === 'date') {
+        if (['輸入日期', '日期未定'].includes(cleaned)) cleaned = '';
+        if (cleaned) {
+          const parsed = parseServeDate(cleaned);
+          if (!parsed) {
+            if (editor) editor.textContent = week.date || '';
+            showToast('日期無效，請輸入本年度日期（例如 2/5）');
+            return;
+          }
+          cleaned = parsed.display;
+          if (editor) editor.textContent = cleaned;
+          monthChanged = Number(week.month) !== parsed.month;
+          week.month = parsed.month;
         }
       }
+      if ((week[field] || '') === cleaned && !monthChanged) {
+        if (editor) editor.textContent = cleaned;
+        return;
+      }
+      week[field] = cleaned;
       saveRosterDraft();
       renderDesktopTable();
       renderMobileCards();

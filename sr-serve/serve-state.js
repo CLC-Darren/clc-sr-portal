@@ -4,7 +4,7 @@
     let selectedMonthFilter = 'ALL';
     let versionStatus = '確認版';
     // Rectangular & Ctrl multi-range selection state across the 17-column grid
-    let selectionRange = { startR: 0, startC: 12, endR: 0, endC: 12 };
+    let selectionRange = null;
     let extraRanges = []; // Additional non-contiguous ranges added via Ctrl/Cmd + Click/Drag
     let isDraggingSelection = false;
     let lastDragClientX = 0;
