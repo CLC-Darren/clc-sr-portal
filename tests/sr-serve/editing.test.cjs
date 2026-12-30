@@ -48,3 +48,12 @@ test('menu order preserves handler direction and blank editable placeholders are
   assert.match(read('serve-table.js'),/hasSpeaker \? escapeHtml\(week.speaker\) : ''/);
   assert.match(read('serve-table.js'),/canManageRoster\(\) \? '' : '日期未定'/);
 });
+
+test('both generated date fields bind real DOM listeners, not malformed inline attributes',()=>{
+  for(const file of ['serve-table.js','serve-mobile.js']) {
+    const source=read(file);
+    assert.match(source,/data-serve-week-date/);
+    assert.match(source,/bindWeekDateEditor\([^;]+querySelector\('\[data-serve-week-date\]'\)/);
+    assert.doesNotMatch(source,/onblur="updateActivityField\([^"\n]+, 'date'/);
+  }
+});
