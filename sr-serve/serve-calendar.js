@@ -50,8 +50,9 @@
       if (canEdit) {
         dateSpan.onclick = () => openDatePick(dateSpan, item.announcement.date);
         dateSpan.onblur = () => {
-          const m = /^(\d+)月(\d+)日$/.exec(normDate(dateSpan.innerText));
-          setDate(m ? item.announcement.date.slice(0, 5) + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : '');
+          const parsed = parseServeDate(dateSpan.innerText, Number(item.announcement.date.slice(0,4)));
+          if (!parsed) showToast('日期無效，請輸入本年度日期（例如 2/5）');
+          setDate(parsed?.iso || '');
         };
       }
       date.append(dateSpan);
@@ -268,7 +269,7 @@
       // Also persist calendar entries inside quarterStore & sync to Firebase
       quarter().calendar = entries;
       saveRosterDraft();
-      selectionRange = { startR: 0, startC: 0, endR: 0, endC: 0 };
+      selectionRange = null; extraRanges = [];
       updateQuarterHeaderAndTabs();
       renderDesktopTable();
       renderMobileCards();

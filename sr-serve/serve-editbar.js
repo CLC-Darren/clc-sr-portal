@@ -26,6 +26,9 @@
       onCancel:()=>{cleanup();preview(binding.read());},
       onBoundary:name=>{if(canEditRoster())window.ServeUndo?.[name]();}
     });
+    // The shared editor retains its native caret for other consumers; SR
+    // explicitly requests replacement on a newly opened cell only.
+    ui.field.select();
     return true;
   }
   // Preserve the old native editing behavior for date pickers, activity and

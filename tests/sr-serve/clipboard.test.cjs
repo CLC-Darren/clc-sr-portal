@@ -10,14 +10,14 @@ function setup({nativeCopy=true,asyncCopy=false,editable=false}={}){
   const el=id=>nodes[id]??=( {id,tagName:'BUTTON',offsetParent:{},isConnected:true,addEventListener(type,fn){this[type]=fn},contains:()=>false,style:{},value:'',open:false,showModal(){this.open=true},select(){this.selected=true},focus(){doc.activeElement=this},blur(){doc.activeElement=body}} );
   let clipboard='';
   const doc={body,activeElement:body,getElementById:el,querySelector:s=>s==='dialog[open]'&&el('serve-copy-dialog').open?el('serve-copy-dialog'):null,
-    addEventListener(type,fn){(listeners[type]??=[]).push(fn)},
+    querySelectorAll:()=>[], addEventListener(type,fn){(listeners[type]??=[]).push(fn)},
     createElement(){return {tagName:'TEXTAREA',style:{},focus(){doc.activeElement=this},select(){},remove(){doc.activeElement=body}}},
     execCommand(type){calls.push(type);if(!nativeCopy)return false;clipboard=doc.activeElement.value;return true}};
   const navigator={clipboard:{writeText:async text=>{calls.push('writeText');if(!asyncCopy)throw Error('denied');clipboard=text},readText:async()=>{throw Error('denied')}}};
   const data={weeks:[{a:['甲','丙'],b:['乙','丁'],songs:{fast:'快歌甲',slow1:'慢歌乙',slow2:'慢歌丙'}}]};
   const ctx=vm.createContext({document:doc,window:{getSelection:()=>({isCollapsed:true})},navigator,console,setTimeout,
     GRID_COLS:[{type:'editable',key:'a',maxRow:6},{type:'editable',key:'b',maxRow:6}],
-    selectionRange:{startR:0,startC:0,endR:1,endC:1},extraRanges:[],internalClipboardTsv:'',
+    selectionRange:{startR:0,startC:0,endR:1,endC:1},extraRanges:[],internalClipboardTsv:'',isDraggingSelection:false,autoScrollRafId:null,
     rosterSchedule:()=>[{realIdx:0}],quarter:()=>data,showToast:t=>toasts.push(t),
     canEditRoster:()=>editable,canEditCol:()=>editable,saveRosterDraft:()=>{},renderDesktopTable:()=>{},renderMobileCards:()=>{}});
   vm.runInContext(source,ctx);
@@ -131,4 +131,18 @@ test('blank-only selection preserves the clipboard and cannot report successful 
   assert.equal(s.calls.length,calls);
   assert.equal(s.el('serve-copy-dialog').open,false);
   assert.match(s.toasts.at(-1),/沒有可複製的文字/);
+});
+
+test('outside pointer clears all ranges, and Delete/Backspace/paste cannot change a formerly selected cell',()=>{
+  const s=setup({editable:true});
+  s.ctx.extraRanges=[{startR:0,endR:0,startC:1,endC:1}];
+  s.event('pointerdown',{target:{closest:()=>null},button:0});
+  assert.equal(s.ctx.selectionRange,null);assert.equal(s.ctx.extraRanges.length,0);
+  assert.equal(s.ctx.buildSelectedRangeTsv().tsvText,'');
+  for(const key of ['Delete','Backspace','a','x','Enter','F2','ArrowDown']) assert.equal(s.event('keydown',{key}).defaultPrevented,false,key);
+  assert.equal(s.event('paste',{clipboardData:{getData:()=> '禁止'}}).defaultPrevented,false);
+  s.ctx.applyRectangularPaste('禁止');
+  assert.equal(s.ctx.performSelectionClear(),false);
+  s.ctx.selectionRange={startR:0,startC:0,endR:1,endC:1};
+  assert.equal(s.ctx.buildSelectedRangeTsv().tsvText,'甲\t乙\n丙\t丁');
 });

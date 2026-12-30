@@ -136,11 +136,12 @@
                   <!-- Line 1: Month & Day + Top-Right Admin Action Down Arrow -->
                   <div class="flex items-center justify-between gap-1">
                     <span contenteditable="${canManageRoster()}"
-                      onblur="updateActivityField(${realIdx}, 'date', this.innerText)
+                      data-empty-label="輸入日期"
+                      onblur="updateActivityField(${realIdx}, 'date', this.innerText, this)
                       onclick="pickWeekDate(this, ${realIdx})"
                       class="editable-cell inline-block text-[16px] font-black px-1 rounded leading-tight min-w-[68px] ${
                         (week.date || '').trim() ? 'text-[#2C5E34]' : 'text-[#5C7260]/60'
-                      }">${(week.date || '').trim() ? escapeHtml(week.date) : (canManageRoster() ? '輸入日期' : '日期未定')}</span>
+                      }">${(week.date || '').trim() ? escapeHtml(week.date) : (canManageRoster() ? '' : '日期未定')}</span>
                     <button type="button" ${canManageRoster() ? '' : 'hidden'}
                       onclick="openActivityActionMenu(event, ${realIdx})"
                       title="當週活動操作（休會 / 特殊活動 / 向上新增 / 向下新增）"
@@ -155,11 +156,11 @@
                   <div>
                     <div class="inline-flex items-center max-w-full rounded-lg border-2 px-1.5 py-0 shadow-2xs ${spStyle.cls}">
                       <span contenteditable="${canManageRoster()}"
-                        data-placeholder="輸入講員..."
-                        onblur="updateActivityField(${realIdx}, 'speaker', this.innerText)"
+                        data-placeholder="輸入講員..." data-empty-label="輸入講員"
+                        onblur="updateActivityField(${realIdx}, 'speaker', this.innerText, this)"
                         class="editable-cell text-[16px] font-extrabold tracking-wide px-0.5 rounded leading-tight min-w-[74px] ${
                           hasSpeaker ? '' : 'text-[#5C7260]/60'
-                        }">${hasSpeaker ? escapeHtml(week.speaker) : '輸入講員'}</span>
+                        }">${hasSpeaker ? escapeHtml(week.speaker) : ''}</span>
                       <button type="button" ${canManageRoster() ? '' : 'hidden'} onclick="cycleSpeakerType(${realIdx})"
                         title="切換講員分類底色（${spStyle.label}）"
                         class="ml-1 w-4 h-4 rounded-full bg-white/85 hover:bg-white border border-[#3D7A47]/40 flex items-center justify-center text-[10px] font-black text-[#2C5E34] shrink-0">
@@ -266,7 +267,7 @@
           tdUsherTag.dataset.gridCol = 5;
           tdUsherTag.dataset.isFixed = 'true';
           tdUsherTag.className = 'px-0.5 h-[31px] align-middle text-center bg-[#F7FAF7] select-none';
-          attachGridCellEvents(tdUsherTag, globalRow, 5, false);
+          attachGridCellEvents(tdUsherTag, globalRow, 5, canEditCol('usher'));
           tdUsherTag.innerHTML = usherTagText
             ? `<span contenteditable="${canEditCol('usher')}"
                 onblur="updateTagArray(${realIdx}, 'usherTags', ${r}, this.innerText)"
@@ -292,7 +293,7 @@
           tdCar.dataset.gridCol = 8;
           tdCar.dataset.isFixed = 'true';
           tdCar.className = 'px-0.5 h-[31px] align-middle text-center bg-[#F7FAF7] select-none';
-          attachGridCellEvents(tdCar, globalRow, 8, false);
+          attachGridCellEvents(tdCar, globalRow, 8, canEditCol('shuttle'));
 
           if (carLabel) {
             let innerCarHtml = escapeHtml(carLabel);

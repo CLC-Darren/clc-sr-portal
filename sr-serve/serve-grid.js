@@ -20,6 +20,43 @@
     document.addEventListener('pointerdown', e => {
       if (nativeTextMode() && !nativeTextCell.contains(e.target)) endNativeTextMode(true);
     }, true);
+    // Select once on entry, not on subsequent clicks while editing. The first
+    // native pointer click can reset a focus selection, so reapply after it.
+    const serveEditorSelector = '#roster-tbody [contenteditable="true"], #mobile-cards-list [contenteditable="true"], #roster-tbody input[data-song-row]:not([readonly]):not([disabled])';
+    function selectServeEditor(el) {
+      if (!el?.matches(serveEditorSelector) || document.activeElement !== el) return;
+      if (el.matches('input')) { el.select(); return; }
+      const selection = window.getSelection(), range = document.createRange();
+      range.selectNodeContents(el);
+      if (selection) { selection.removeAllRanges(); selection.addRange(range); }
+    }
+    let enteringEditor = null, lastEntryClick = null;
+    document.addEventListener('pointerdown', e => {
+      const el = e.target.closest?.(serveEditorSelector);
+      enteringEditor = el && el !== document.activeElement && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey
+        ? { el, x:e.clientX, y:e.clientY } : null;
+      if (!e.target.closest?.('#roster-tbody td[data-global-row], #roster-tbody td[data-global-row-start], #cell-context-menu, #serve-cell-editor-host, #serve-copy-dialog')) {
+        clearGridSelection();
+      }
+    }, true);
+    document.addEventListener('focusin', e => selectServeEditor(e.target));
+    document.addEventListener('click', e => {
+      const entry = enteringEditor;
+      enteringEditor = null;
+      lastEntryClick = null;
+      if (entry && entry.el.contains(e.target) && Math.hypot(e.clientX-entry.x,e.clientY-entry.y) <= 10) {
+        selectServeEditor(entry.el);
+        if (document.activeElement === entry.el) lastEntryClick = entry.el;
+      }
+    }, true);
+    function clearGridSelection() {
+      if (!selectionRange && !extraRanges.length) return;
+      selectionRange = null;
+      extraRanges = [];
+      isDraggingSelection = false;
+      stopDesktopDragAutoScroll();
+      updateSelectionVisuals();
+    }
     function selectCellText(td) {
       if (!td?.isConnected) return;
       endNativeTextMode(true);
@@ -93,6 +130,7 @@
         return;
       }
 
+      if (!selectionRange) return;
       if (selectionRange.endR !== targetR || selectionRange.endC !== targetC) {
         selectionRange.endR = targetR;
         selectionRange.endC = targetC;
@@ -186,18 +224,12 @@
     ['mousedown', 'mouseup', 'click', 'dblclick'].forEach(type =>
       document.addEventListener(type, suppressGridTouchMouse, true));
     function startTouchEdit(td) {
-      const target = td.querySelector('.roster-name-editor[contenteditable="true"], input[data-song-row]:not([readonly]):not([disabled])');
+      const target = td.querySelector('.roster-name-editor[contenteditable="true"], .editable-cell[contenteditable="true"], input[data-song-row]:not([readonly]):not([disabled])');
       if (!target) return;
       if (target.matches('input[data-song-row]') && !canEditCol('worship')) return;
       if (window.ServeCellEditor?.open(td, target)) return;
       target.focus();
-      if (target.matches('input[data-song-row]')) {
-        target.setSelectionRange(target.value.length, target.value.length);
-        return;
-      }
-      const sel = window.getSelection(), range = document.createRange();
-      range.selectNodeContents(target); range.collapse(false);
-      if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+      selectServeEditor(target);
     }
     const isEditingCell = td => { const a = document.activeElement; return !!(a && td.contains(a) && (a.isContentEditable || (/^(INPUT|TEXTAREA)$/.test(a.tagName) && !a.readOnly && !a.disabled))); };
     function attachGridCellEvents(td, globalRow, gridCol, isEditableName) {
@@ -416,14 +448,14 @@
         lastDragClientX = e.clientX;
         lastDragClientY = e.clientY;
 
-        if (e.shiftKey) {
+        if (e.shiftKey && selectionRange) {
           selectionRange.endR = globalRow;
           selectionRange.endC = gridCol;
           updateSelectionVisuals();
           return;
         }
 
-        if (e.ctrlKey || e.metaKey) {
+        if ((e.ctrlKey || e.metaKey) && selectionRange) {
           // Ctrl/Cmd + Click: keep previous ranges and start an additional selection range
           extraRanges.push({ ...selectionRange });
           selectionRange = { startR: globalRow, startC: gridCol, endR: globalRow, endC: gridCol };
@@ -444,8 +476,14 @@
       td.addEventListener('dblclick', (e) => {
         if (nativeCellGesture(td) || e.shiftKey || e.ctrlKey || e.metaKey) return;
         if (isEditableName) {
-          const song = td.querySelector('input[data-song-row]');
-          if (song && !isEditingCell(td)) startTouchEdit(td);
+          // A double-click is the existing desktop entry gesture; prevent
+          // native word-selection only when it has just opened this editor.
+          if (!isEditingCell(td)) startTouchEdit(td);
+          const target = document.activeElement;
+          if (td.contains(target) && target === lastEntryClick && target.matches(serveEditorSelector) && e.detail === 2) {
+            e.preventDefault();
+            selectServeEditor(target);
+          }
           return;
         }
         requestServeCellEdit(td);
@@ -488,17 +526,17 @@
     }
 
     function getNormalizedRange() {
-      return normalizeOneRange(selectionRange);
+      return selectionRange ? normalizeOneRange(selectionRange) : null;
     }
 
     function getAllNormalizedRanges() {
-      return [...extraRanges.map(normalizeOneRange), normalizeOneRange(selectionRange)];
+      return selectionRange ? [...extraRanges.map(normalizeOneRange), normalizeOneRange(selectionRange)] : [];
     }
 
     function updateSelectionVisuals() {
       const allRanges = getAllNormalizedRanges();
       const activeNorm = getNormalizedRange();
-      const isSingleActiveCell = activeNorm.minR === activeNorm.maxR && activeNorm.minC === activeNorm.maxC;
+      const isSingleActiveCell = !!activeNorm && activeNorm.minR === activeNorm.maxR && activeNorm.minC === activeNorm.maxC;
 
       document.querySelectorAll('#roster-tbody td').forEach(td => {
         td.classList.remove(
@@ -553,7 +591,7 @@
 
     function navigateGridByArrow(key, extendShift = false, editableOnly = false) {
       const totalRows = getTotalGridRows();
-      if (totalRows <= 0) return;
+      if (!selectionRange || totalRows <= 0) return;
       const maxCol = GRID_COLS.length - 1;
 
       let r = extendShift ? selectionRange.endR : selectionRange.startR;
@@ -760,6 +798,8 @@
     }
 
     async function performSelectionPaste() {
+      if (!selectionRange) return;
+      const originalRange = selectionRange;
       if (!canEditRoster()) {
         showToast('目前為唯讀檢視模式');
         return;
@@ -777,10 +817,11 @@
         showToast('剪貼簿目前沒有可貼上的文字');
         return;
       }
-      applyRectangularPaste(clipText);
+      if (selectionRange === originalRange) applyRectangularPaste(clipText);
     }
 
     function performSelectionClear() {
+      if (!selectionRange) return false;
       if (!canEditRoster()) {
         showToast('目前為唯讀檢視模式');
         return false;
@@ -894,7 +935,7 @@
       }
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeCellContextMenu(); endNativeTextMode(true); }
+      if (e.key === 'Escape') { closeCellContextMenu(); endNativeTextMode(true); if (!isNativeTextControl(document.activeElement)) clearGridSelection(); }
     });
 
     function copyTextFallback(text) {
@@ -918,7 +959,7 @@
     // Standard Ctrl+C / Cmd+C for rectangular or Ctrl multi-cell selection
     document.addEventListener('copy', (e) => {
       const desktopSection = document.getElementById('desktop-table-section');
-      if (!desktopSection || desktopSection.offsetParent === null) return;
+      if (!selectionRange || !desktopSection || desktopSection.offsetParent === null) return;
       if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
 
       if (nativeTextMode() || hasNativeSelection() || isNativeTextControl(document.activeElement) || document.querySelector('dialog[open]')) return;
@@ -944,7 +985,7 @@
     // Google Sheets keyboard shortcuts: Arrow navigation, Shift+Arrow range, Ctrl+A, Ctrl+C, F2 / direct typing, Delete
     document.addEventListener('keydown', (e) => {
       const desktopSection = document.getElementById('desktop-table-section');
-      if (!desktopSection || desktopSection.offsetParent === null) return;
+      if (!selectionRange || !desktopSection || desktopSection.offsetParent === null) return;
       if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
       if (document.activeElement && document.activeElement.isContentEditable) return;
 
@@ -1021,7 +1062,7 @@
 
     // Multi-row & multi-column rectangular paste (supports filling Ctrl multi-selected cells if 1 value copied)
     function applyRectangularPaste(rawText) {
-      if (!canEditRoster()) return;
+      if (!selectionRange || !canEditRoster()) return;
       const cleanText = rawText.replace(/\r\n/g, '\n').replace(/\n$/, '');
       if (!cleanText) return;
 
@@ -1091,7 +1132,7 @@
 
     document.addEventListener('paste', (e) => {
       const desktopSection = document.getElementById('desktop-table-section');
-      if (!desktopSection || desktopSection.offsetParent === null) return;
+      if (!selectionRange || !desktopSection || desktopSection.offsetParent === null) return;
       if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
       if (document.activeElement && document.activeElement.isContentEditable) return;
 

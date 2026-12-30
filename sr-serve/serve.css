@@ -339,6 +339,10 @@
       outline: none;
       transition: background-color 0.08s ease;
     }
+    .editable-cell[data-empty-label]:empty:not(:focus)::before {
+      content: attr(data-empty-label);
+      pointer-events: none;
+    }
     .editable-cell:focus {
       background-color: #FFFFFF !important;
       box-shadow: inset 0 0 0 2px #3D7A47 !important;
