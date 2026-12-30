@@ -286,7 +286,7 @@
     </div>
   </section>
 
-  <!-- WYSIWYG Activity Cell Admin Action Dropdown (休會 / 特殊活動 / 向下新增 / 向上新增 / 刪除) -->
+  <!-- WYSIWYG Activity Cell Admin Action Dropdown (休會 / 特殊活動 / 向上新增 / 向下新增 / 刪除) -->
   <div id="activity-action-menu" hidden role="menu" aria-label="當週活動操作選單"
     class="fixed z-50 min-w-[148px] bg-[#FCFDFB] border-2 border-[#3D7A47] rounded-xl shadow-xl p-1.5 text-[13px] font-bold text-[#1E3323]">
     <button type="button" role="menuitem" onclick="handleActivityMenuAction('pause')"
@@ -298,13 +298,13 @@
       <span>✨ 特殊活動</span>
     </button>
     <div class="my-1 border-t border-[#E3EDE4]"></div>
-    <button type="button" role="menuitem" onclick="handleActivityMenuAction('insertBelow')"
-      class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#EEF6EE] text-[#2C5E34] flex items-center gap-2">
-      <span>⬇️ 向下新增</span>
-    </button>
     <button type="button" role="menuitem" onclick="handleActivityMenuAction('insertAbove')"
       class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#EEF6EE] text-[#2C5E34] flex items-center gap-2">
       <span>⬆️ 向上新增</span>
+    </button>
+    <button type="button" role="menuitem" onclick="handleActivityMenuAction('insertBelow')"
+      class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#EEF6EE] text-[#2C5E34] flex items-center gap-2">
+      <span>⬇️ 向下新增</span>
     </button>
     <div class="my-1 border-t border-[#E3EDE4]"></div>
     <button type="button" role="menuitem" onclick="handleActivityMenuAction('deleteWeek')"
