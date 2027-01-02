@@ -2,12 +2,25 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
+  <script>
+    /* 詩歌已搬到 Hymn System（2027-01-02）。舊網址保留參數與 hash 轉過去；本頁原程式留著，拿掉這段即可回退。 */
+    (function () {
+      var P = window.CLCPath, path = P ? P.v(location.pathname) : location.pathname;
+      var mounted = /^\/(ya|sr)\//.test(path); // 掛在 DX 底下：走同網域 /hymn/，登入跟著站台
+      if (!mounted && !/\.pages\.dev$/.test(location.hostname)) return; // 本機測試照舊
+      var q = new URLSearchParams(location.search); q.delete('app'); q.delete('neutral');
+      var base = mounted ? (P ? P.r('/hymn/admin-hymns.html') : '/hymn/admin-hymns.html') : 'https://hymn-system.pages.dev/admin-hymns.html';
+      var s = q.toString();
+      window.__hymnMoved = true;
+      location.replace(base + (s ? '?' + s : '') + location.hash);
+    })();
+  </script>
   <title>CLC YA | 歌詞管理</title>
   <script>
     const P = window.CLCPath; // LF 網域掛載（/dx/sr/）時同樣留在同網域
     const target = location.hostname === 'clc-dx04.pages.dev' || (P && P.mount)
       ? (P ? P.r('/ya/admin-hymns') : '/ya/admin-hymns') : 'https://clc-ya-portal.pages.dev/admin-hymns';
-    location.replace(target + location.search + location.hash);
+    if (!window.__hymnMoved) location.replace(target + location.search + location.hash);
   </script>
 </head>
 <body><a href="https://clc-ya-portal.pages.dev/admin-hymns">前往 YA 歌詞管理</a></body>
